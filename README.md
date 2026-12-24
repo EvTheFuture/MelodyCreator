@@ -89,6 +89,8 @@ With Loop on you can add more each time round. One Undo removes the whole record
 - Or choose a chord for each bar under the grid, or let **Suggest chords** find plain ones that fit the
   melody. They follow along when the key is changed.
 - **Arpeggio** plays the notes of the chords one by one, in four patterns and three speeds.
+  Its length is how many notes the pattern has before it repeats, from 2 to 8. A longer one reaches into the
+  octaves above. The pattern starts again at each bar.
 - Each track has an on/off button and a volume.
 
 ## Sounds

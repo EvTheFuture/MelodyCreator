@@ -1012,6 +1012,7 @@ input[type="range"] {
                     <option value="2">Eighths</option>
                     <option value="1">Sixteenths</option>
                 </select>
+                <select class="field" id="arpLength" aria-label="Arpeggio length" title="How many notes the pattern has before it repeats. It starts again at each bar"></select>
             </div>
         </div>
 
@@ -1078,13 +1079,18 @@ const METERS = {
     "6/8": {bar: 12, beat: 6, click: 2, strong: 6},
 };
 
-// Which of the four notes of a chord an arpeggio plays, in order
+// The patterns of an arpeggio. usual: how many notes it has before it repeats
+// when no length is chosen, note: which note of the chord comes at a place in a
+// pattern of a length, counted from the lowest and on into the octaves above
 const PATTERNS = {
-    up: [0, 1, 2, 3],
-    down: [3, 2, 1, 0],
-    updown: [0, 1, 2, 3, 2, 1],
-    broken: [0, 2, 1, 2],
+    up: {usual: 4, note: i => i},
+    down: {usual: 4, note: (i, length) => length - 1 - i},
+    updown: {usual: 6, note: (i, length) => Math.min(i, length - i)},
+    broken: {usual: 4, note: i => [0, 2, 1, 2][i % 4] + Math.floor(i / 4)},
 };
+
+// The lengths to choose from, where 0 is the usual one of the pattern
+const ARP_LENGTHS = [0, 2, 3, 4, 5, 6, 7, 8];
 
 // How welcome each chord of the key is when chords are suggested
 const LIKED = {
@@ -1243,7 +1249,7 @@ function freshTracks() {
     return {
         melody: {on: true, volume: 90, synth: clone(PRESETS["Voice"])},
         chords: {on: true, volume: 60, synth: clone(PRESETS["Soft pad"])},
-        arp: {on: false, volume: 60, pattern: "up", rate: 2, synth: clone(PRESETS["Pluck"])},
+        arp: {on: false, volume: 60, pattern: "up", rate: 2, length: 0, synth: clone(PRESETS["Pluck"])},
     };
 }
 
@@ -1315,6 +1321,11 @@ function readMelody(raw) {
 
     if ([1, 2, 4].includes(raw.tracks?.arp?.rate)) {
         tracks.arp.rate = raw.tracks.arp.rate;
+    }
+
+    // Melodies from before there was a length keep the usual one
+    if (ARP_LENGTHS.includes(raw.tracks?.arp?.length)) {
+        tracks.arp.length = raw.tracks.arp.length;
     }
 
     const saved = raw.settings ?? {};
@@ -1411,11 +1422,25 @@ function chordPitches(chord, lowest, m = melody) {
     return KINDS[kind].steps.map(up => lowest + (midiOf(step + up, m) - lowest + 120) % 12).sort((a, b) => a - b);
 }
 
+// The first notes of the arpeggio of a chord, as many as asked for
+function arpPitches(chord, count, m = melody) {
+    const {usual, note} = PATTERNS[m.tracks.arp.pattern];
+    const length = m.tracks.arp.length || usual;
+    const some = chordPitches(chord, 60, m);
+
+    return Array.from({length: count}, (_, i) => {
+        const n = note(i % length, length);
+
+        // After the highest note of the chord comes its lowest, an octave up
+        return some[n % some.length] + 12 * Math.floor(n / some.length);
+    });
+}
+
 // Everything that is played, as pitches: the melody, the chords with a bass
 // note under them, and the arpeggio made from the chords
 function allParts(m = melody) {
     const {bar} = METERS[m.meter];
-    const {pattern, rate} = m.tracks.arp;
+    const {rate} = m.tracks.arp;
     const parts = heardNotes(m).map(n => ({track: "melody", pitch: midiOf(n.d, m), s: n.s, l: n.l}));
 
     m.chords.slice(0, m.bars).forEach((chord, i) => {
@@ -1430,14 +1455,9 @@ function allParts(m = melody) {
             parts.push({track: "chords", pitch, s: i * bar, l: bar});
         }
 
-        // A chord of three notes gets its lowest again on top
-        const some = chordPitches(chord, 60, m);
-        const four = [...some, some[0] + 12].slice(0, 4);
-
-        for (let t = 0; t < bar; t += rate) {
-            const pitch = four[PATTERNS[pattern][t / rate % PATTERNS[pattern].length]];
-            parts.push({track: "arp", pitch, s: i * bar + t, l: rate});
-        }
+        arpPitches(chord, bar / rate, m).forEach((pitch, n) => {
+            parts.push({track: "arp", pitch, s: i * bar + n * rate, l: rate});
+        });
     });
 
     return parts;
@@ -1973,6 +1993,14 @@ function draw() {
     $("pattern").value = m.tracks.arp.pattern;
     $("rate").value = m.tracks.arp.rate;
 
+    // The pattern starts again at each bar, so a longer one than that is no use
+    $("arpLength").replaceChildren(...ARP_LENGTHS.map(length => {
+        const option = new Option(length ? length + " notes" : `Auto (${PATTERNS[m.tracks.arp.pattern].usual} notes)`, length);
+        option.disabled = length > METERS[m.meter].bar / m.tracks.arp.rate;
+        return option;
+    }));
+    $("arpLength").value = m.tracks.arp.length;
+
     for (const [name, track] of Object.entries(m.tracks)) {
         $(name + "On").setAttribute("aria-pressed", track.on);
         $(name + "Volume").value = track.volume;
@@ -2098,8 +2126,11 @@ function drawChords() {
         return e;
     }));
 
-    const bits = allParts().filter(p => p.track === "arp").map(p =>
-        `<rect x="${p.s * wide + 1}" y="${40 - (p.pitch - 60) * 1.6}" width="${Math.max(2, p.l * wide - 2)}" height="3" rx="1" fill="#8ab8e2"/>`);
+    // Drawn closer together when a long pattern reaches above the lane
+    const arp = allParts().filter(p => p.track === "arp");
+    const tall = Math.min(1.6, 38 / (Math.max(61, ...arp.map(p => p.pitch)) - 60));
+    const bits = arp.map(p =>
+        `<rect x="${p.s * wide + 1}" y="${40 - (p.pitch - 60) * tall}" width="${Math.max(2, p.l * wide - 2)}" height="3" rx="1" fill="#8ab8e2"/>`);
     $("arp").innerHTML = `<svg aria-hidden="true">${bits.join("")}</svg>`;
 }
 
@@ -2955,9 +2986,7 @@ function trySound() {
     } else if (shownTrack === "chords") {
         chordPitches(chord, 52).forEach(pitch => playNote(audio, out, "chords", pitch, at, 2, long, pitch));
     } else {
-        const some = chordPitches(chord, 60);
-        const four = [...some, some[0] + 12].slice(0, 4);
-        [...four, ...four].forEach((pitch, i) => playNote(audio, out, "arp", pitch, at + i * rate * long, rate * long, long, i * 7));
+        arpPitches(chord, 8).forEach((pitch, i) => playNote(audio, out, "arp", pitch, at + i * rate * long, rate * long, long, i * 7));
     }
 }
 
@@ -3604,6 +3633,7 @@ $("closeSynth").onclick = () => {
 
 $("pattern").onchange = () => changeTrack("arp", {pattern: $("pattern").value});
 $("rate").onchange = () => changeTrack("arp", {rate: Number($("rate").value)});
+$("arpLength").onchange = () => changeTrack("arp", {length: Number($("arpLength").value)});
 
 // After a choice from a list the letters play notes again
 document.addEventListener("change", e => e.target.matches("select") && e.target.blur());
