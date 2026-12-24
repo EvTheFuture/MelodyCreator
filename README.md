@@ -33,7 +33,7 @@ This starts a small web server on this computer only and opens the page in the b
 **Inspire me** makes a random melody in the key you have picked and plays it. Press it again for another.
 
 - It follows the chords under the grid and keeps them. A progression shorter than the melody is repeated.
-- Without chords it picks a common progression too. **Clear** beside the chords and press again for a new one.
+- Without chords it makes a progression too. **Inspire chords** gives another one.
 - It uses the beat, the length and the squares (eighths or sixteenths) that are set.
 - It replaces the notes that are there. Undo brings them back.
 
@@ -62,8 +62,10 @@ With Loop on you can add more each time round. One Undo removes the whole record
 
 ## Chords and arpeggio
 
-- Choose a chord for each bar under the grid, from the seven chords of the key, or let **Suggest chords**
-  find ones that fit the melody. They follow along when the key is changed.
+- **Inspire chords** makes a random progression and plays it. It mixes plain chords with sevenths, sus chords
+  and added ninths, all from the notes of the key. If there is a melody, it picks one that suits it.
+- Or choose a chord for each bar under the grid, or let **Suggest chords** find plain ones that fit the
+  melody. They follow along when the key is changed.
 - **Arpeggio** plays the notes of the chords one by one, in four patterns and three speeds.
 - Each track has an on/off button and a volume.
 
