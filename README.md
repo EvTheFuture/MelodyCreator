@@ -118,6 +118,19 @@ With Loop on you can add more each time round. One Undo removes the whole record
 - In another beat a template is changed for one made for that beat. Drums you have changed keep their squares.
 - The drums are in the MP3, and on the drum channel in the MIDI file. **Melody alone** leaves them out.
 
+## More tracks
+
+**+ Melody**, **+ Chords** and **+ Arpeggio** under the tracks add another of each, up to five of a kind. Every
+track has its own sound, volume and on/off button. **Remove** takes an added track away, and Undo brings it back.
+
+- With several melodies, the buttons above the grid choose which one is on it. The others are seen behind it in blue.
+  Recording, Inspire me, quantize, the octave and Clear all notes are for the melody on the grid.
+- **Lower** under **More** makes a melody into a bass line.
+- Added chords are the same as the first ones, to put two sounds together. Choose **Its own chords** to give them a
+  lane of their own under the grid.
+- An arpeggio can follow any of the chords, and chords and arpeggios can be moved an octave up or down.
+- To name a track, press **Sound** on it and write the name at the top.
+
 ## Sounds
 
 Each track but the drums has a synthesizer of its own. Press **Sound** on the track to open it. Choose a ready-made sound,
@@ -149,6 +162,6 @@ The sounds are saved in the project and are in the MP3. A MIDI file has only the
 
 The file goes to the browser's downloads and to the melody's project folder.
 
-The export has the tracks that are on, or the melody alone, and never the metronome. In the MIDI file
+The export has the tracks that are on, or only the melody on the grid, and never the metronome. In the MIDI file
 each track is its own. Empty bars at the end are left out. **Repeat** makes a
 short melody longer. In 6/8 the tempo counts two beats to a bar.
