@@ -1480,8 +1480,10 @@ async function deleteMelody(gone) {
     // A write under way would bring it back
     await saving;
 
+    let kept = null;
+
     try {
-        await send("/api/melodies/" + gone.id, {method: "DELETE"});
+        kept = (await (await send("/api/melodies/" + gone.id, {method: "DELETE"})).json()).kept;
     } catch (e) {
         toast("Could not delete it: " + e.message);
         return;
@@ -1495,7 +1497,7 @@ async function deleteMelody(gone) {
         drawList();
     }
 
-    toast("Deleted " + gone.title, "Undo", () => {
+    toast("Deleted " + gone.title + (kept ? ". Its exports and other files are still in " + kept : ""), "Undo", () => {
         melodies.push(gone);
         waiting.set(gone.id, gone);
         openMelody(gone);
@@ -2369,7 +2371,10 @@ function drawExport() {
 }
 
 function fileName(ending) {
-    const title = melody.title.trim().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "melody";
+    const words = melody.title.trim().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+
+    // A longer name may be refused by the disk, as a Thai letter takes three bytes
+    const title = [...words].slice(0, 60).join("") || "melody";
     const key = ROOTS[melody.scale][melody.root].replace("#", "s") + (melody.scale === "minor" ? "m" : "");
     const alone = $("what").value === "melody" && hasChords() ? "-melody" : "";
 
@@ -2382,7 +2387,21 @@ function download(blob, name) {
     a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    toast("Exported " + name);
+}
+
+// An exported file goes to the browser's downloads and to the melody's folder
+async function deliver(id, blob, name) {
+    download(blob, name);
+
+    try {
+        // The folder is there once the melody has been saved
+        await saveNow();
+        const answer = await send(`/api/melodies/${id}/exports?name=${encodeURIComponent(name)}`, {method: "POST", body: blob});
+        const {path} = await answer.json();
+        toast("Exported " + name + ". Also saved as " + path);
+    } catch (e) {
+        toast("Exported " + name + ", but not saved in the project folder: " + e.message);
+    }
 }
 
 // The tracks without the metronome, as a 16 bit mono WAV
@@ -2660,12 +2679,12 @@ $("mp3").onclick = async () => {
 
     // Named first, as the melody may be changed or left meanwhile
     const name = fileName("mp3");
-    const title = melody.title;
+    const {id, title} = melody;
 
     try {
         const wav = await renderWav();
         const answer = await send("/api/mp3?title=" + encodeURIComponent(title), {method: "POST", body: wav});
-        download(await answer.blob(), name);
+        await deliver(id, await answer.blob(), name);
     } catch (e) {
         toast("No MP3 was made: " + e.message);
     }
@@ -2674,7 +2693,7 @@ $("mp3").onclick = async () => {
     drawExport();
 };
 
-$("midi").onclick = () => download(makeMidi(), fileName("mid"));
+$("midi").onclick = () => deliver(melody.id, makeMidi(), fileName("mid"));
 
 $("describe").onclick = async () => {
     const chords = melody.chords.slice(0, melody.bars).filter(c => c !== null).map(c => chordName(c));

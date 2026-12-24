@@ -45,8 +45,10 @@ export. Hold the mouse over **Saved** to see where the folder is.
 
 - Renaming the melody renames its folder. The id in front stays, and is how the program knows it.
 - To back up a melody or take it to another computer, copy its folder into `projects` there and reload the page.
+- Exported MP3 and MIDI files are saved in the folder too. A new export never replaces an older one: it gets
+  a number after its name.
 - Your own files can be put in the folder. Deleting the melody removes `project.json`, and the folder only
-  if nothing else is in it.
+  if nothing else is in it, so exports are kept.
 - `projects/settings.json` remembers which melody was open last.
 
 Melodies from version 0.3.0 or older are moved from `melodies` into project folders at the first start.
@@ -83,6 +85,8 @@ With Loop on you can add more each time round. One Undo removes the whole record
 | Delete, on a note | Remove it |
 
 ## Exporting
+
+The file goes to the browser's downloads and to the melody's project folder.
 
 The export has the tracks that are on, or the melody alone, and never the metronome. In the MIDI file
 each track is its own. Empty bars at the end are left out. **Repeat** makes a

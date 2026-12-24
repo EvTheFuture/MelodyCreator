@@ -21,7 +21,7 @@ import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "melody_creator.html")
 
@@ -35,6 +35,10 @@ SETTINGS_FILE = "settings.json"
 
 PROJECT_NAME = re.compile(r"[0-9a-f]{12}(-.*)?")
 MELODY_PATH = re.compile(r"/api/melodies/([0-9a-f]{12})")
+EXPORTS_PATH = re.compile(r"/api/melodies/([0-9a-f]{12})/exports")
+
+# The names an exported file may have: never a path, nor a hidden file
+EXPORT_NAME = re.compile(r"([^./\\\0-\x1f:][^/\\\0-\x1f:]*)\.(mp3|mid)")
 
 
 class Problem(Exception):
@@ -158,14 +162,53 @@ class Library:
 
             return folder
 
+    def save_export(self, melody_id, name, content):
+        """Write an exported file into the melody's folder and return its path. No earlier one is replaced."""
+
+        match = EXPORT_NAME.fullmatch(name)
+
+        if not match:
+            raise Problem(400, "not a name for an exported file")
+
+        with self.lock:
+            project = self.find(melody_id)
+
+            if project is None:
+                raise Problem(404, "the melody has no folder")
+
+            stem, ending = match.groups()
+            number = 1
+
+            while True:
+                path = os.path.join(self.folder, project, name)
+
+                try:
+                    with open(path, "rb") as f:
+
+                        # The same export once more needs no second file
+                        if f.read() == content:
+                            return path
+                except FileNotFoundError:
+                    break
+
+                number += 1
+                name = "%s-%d.%s" % (stem, number, ending)
+
+            with open(path + ".tmp", "wb") as f:
+                f.write(content)
+
+            os.replace(path + ".tmp", path)
+
+            return path
+
     def delete(self, melody_id):
-        """Remove a melody. Other files put in its folder are not the program's to delete."""
+        """Remove a melody. Exports and other files in its folder stay, and then the folder is returned."""
 
         with self.lock:
             name = self.find(melody_id)
 
             if name is None:
-                return
+                return None
 
             folder = os.path.join(self.folder, name)
 
@@ -175,9 +218,11 @@ class Library:
                 pass
 
             if os.listdir(folder):
-                print("kept %s: there are other files in it" % folder, file=sys.stderr)
-            else:
-                os.rmdir(folder)
+                return folder
+
+            os.rmdir(folder)
+
+            return None
 
     def settings(self):
         """What belongs to no single melody: the one that was open last."""
@@ -325,6 +370,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path)
         what = (self.command, url.path)
         melody = MELODY_PATH.fullmatch(url.path)
+        exports = EXPORTS_PATH.fullmatch(url.path)
 
         if what == ("GET", "/"):
 
@@ -351,8 +397,13 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, json.dumps({"folder": folder}).encode())
 
         elif self.command == "DELETE" and melody:
-            self.library.delete(melody[1])
-            self.answer(200, b"{}")
+            kept = self.library.delete(melody[1])
+            self.answer(200, json.dumps({"kept": kept}).encode())
+
+        elif self.command == "POST" and exports:
+            name = urllib.parse.parse_qs(url.query).get("name", [""])[0]
+            path = self.library.save_export(exports[1], name, self.body(MAX_WAV))
+            self.answer(200, json.dumps({"path": path}).encode())
 
         else:
             raise Problem(404, "nothing here")
