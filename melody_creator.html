@@ -25,6 +25,7 @@
     --ruler: 24px;
     --names: 62px;
     --chords: 37px;
+    --drum: 20px;
     color-scheme: dark;
 }
 
@@ -349,7 +350,7 @@ input[type="range"] {
     font-size: 12px;
 }
 
-#chords, #arp {
+#chords, #arp, #drumLane {
     position: relative;
     border-top: 1px solid var(--line-strong);
     background: var(--desk);
@@ -359,7 +360,7 @@ input[type="range"] {
     height: var(--chords);
 }
 
-#arp, #names .arp {
+#arp, #names .arp, #drumLane, #names .drums {
     height: 45px;
 }
 
@@ -398,7 +399,11 @@ input[type="range"] {
     color: var(--text);
 }
 
-#arp svg {
+#drumLane {
+    cursor: pointer;
+}
+
+#arp svg, #drumLane svg {
     display: block;
     width: 100%;
     height: 100%;
@@ -482,6 +487,131 @@ input[type="range"] {
     width: 100%;
     height: 48px;
     margin-bottom: 4px;
+}
+
+/* ------------------------------------------------------------ the drums */
+
+#drumPanel {
+    margin-bottom: 14px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+#drumPanel h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#drumPanel p {
+    margin: 10px 0 0;
+}
+
+#drumBoard {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+#drumNames {
+    padding-top: var(--row);
+    background: var(--desk);
+    border-right: 1px solid var(--line-strong);
+}
+
+#drumNames button {
+    display: block;
+    width: 100%;
+    height: var(--row);
+    padding: 0 0 0 8px;
+    background: none;
+    border: 0;
+    color: var(--dim);
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+#drumNames button:hover {
+    background: var(--raised);
+    color: var(--text);
+}
+
+#drumScroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
+
+#drumGrid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    grid-auto-rows: var(--row);
+    min-width: calc(var(--columns) * var(--drum));
+}
+
+#drumGrid span {
+    padding: 3px 0 0 4px;
+    background: var(--desk);
+    color: var(--dim);
+    font-size: 12px;
+}
+
+#drumGrid button {
+    position: relative;
+    min-width: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-top: 1px solid #212b38;
+    border-left: 1px solid #1d2632;
+}
+
+#drumGrid .beat {
+    border-left-color: #3a485c;
+}
+
+#drumGrid .bar {
+    border-left: 1px solid #5a6c85;
+}
+
+#drumGrid button:hover {
+    background: var(--raised);
+}
+
+#drumGrid button:focus-visible {
+    outline-offset: -2px;
+}
+
+/* A soft hit is a smaller mark, so that it is not told by its colour alone */
+#drumGrid button::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border-radius: 4px;
+}
+
+#drumGrid [data-hit="x"]::after {
+    background: var(--good);
+}
+
+#drumGrid [data-hit="o"]::after {
+    inset: 30% 22%;
+    background: var(--good);
+    opacity: 0.65;
+}
+
+#drumHead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    background: var(--steel);
+    opacity: 0.2;
+    pointer-events: none;
 }
 
 #record[aria-pressed="true"] {
@@ -668,6 +798,7 @@ input[type="range"] {
         --row: 32px;
         --ruler: 32px;
         --chords: 48px;
+        --drum: 32px;
     }
 
     .btn, .field, #synthParts select {
@@ -859,7 +990,7 @@ input[type="range"] {
         flex: 1;
     }
 
-    #synth {
+    #synth, #drumPanel {
         scroll-margin-bottom: calc(80px + env(safe-area-inset-bottom));
     }
 
@@ -1030,6 +1161,7 @@ input[type="range"] {
                 <div id="grid"></div>
                 <div id="chords"></div>
                 <div id="arp"></div>
+                <div id="drumLane" title="Click to change the drums"></div>
                 <div id="head"></div>
             </div>
         </div>
@@ -1085,6 +1217,13 @@ input[type="range"] {
                 </select>
                 <select class="field" id="arpLength" aria-label="Arpeggio length" title="How many notes the pattern has before it repeats. It starts again at each bar"></select>
             </div>
+            <div class="group track">
+                <button class="btn" id="drumsOn">Drums</button>
+                <input id="drumsVolume" type="range" min="5" max="100" aria-label="Drums volume">
+                <select class="field" id="drumTemplate" aria-label="Drum template" title="A ready-made pattern to use or to change"></select>
+                <button class="btn" id="inspireDrums" title="Random drums with a fill at the end, that suit the melody if there is one. Press again for others">Inspire drums</button>
+                <button class="btn" id="editDrums" aria-expanded="false" aria-controls="drumPanel" title="Change the pattern and choose the drum kit">Edit drums</button>
+            </div>
         </div>
 
         <div id="synth" hidden>
@@ -1095,6 +1234,31 @@ input[type="range"] {
                 <button class="btn push" id="closeSynth">Close</button>
             </div>
             <div id="synthParts"></div>
+        </div>
+
+        <div id="drumPanel" hidden>
+            <div class="line">
+                <h2>Drums</h2>
+                <div class="group">
+                    <label for="kit">Kit</label>
+                    <select class="field" id="kit"></select>
+                </div>
+                <div class="group" title="The pattern is repeated through the melody">
+                    <label for="drumBars">Pattern</label>
+                    <select class="field" id="drumBars">
+                        <option value="1">1 bar</option>
+                        <option value="2">2 bars</option>
+                        <option value="4">4 bars</option>
+                    </select>
+                </div>
+                <button class="btn" id="clearDrums">Clear drums</button>
+                <button class="btn push" id="closeDrums">Close</button>
+            </div>
+            <div id="drumBoard">
+                <div id="drumNames"></div>
+                <div id="drumScroll"><div id="drumGrid"></div></div>
+            </div>
+            <p class="dim">Press a square for a hit, again for a soft one, and once more to remove it. <span id="drumTempo"></span></p>
         </div>
 
         <div class="line" id="export">
@@ -1366,6 +1530,7 @@ function freshMelody() {
 
     return {id, title: "Melody " + number, root: 9, scale: "minor", tempo: 90, meter: "4/4", bars: 8, step: 2,
         octave: 0, notes: [], chords: Array(16).fill(null), tracks: freshTracks(),
+        drums: freshDrums(),
         settings: freshSettings(), updated: 0};
 }
 
@@ -1437,6 +1602,7 @@ function readMelody(raw) {
         octave: whole(raw.octave, -1, 2, 0),
         chords: base.chords.map((_, i) => Number.isInteger(chords[i]) && chords[i] >= 0 && chords[i] < 7 * KINDS.length ? chords[i] : null),
         tracks,
+        drums: readDrums(raw.drums),
         settings,
         notes: notes.filter(n => n && Number.isInteger(n.d) && Number.isFinite(n.s) && Number.isFinite(n.l)
             && n.d >= 0 && n.d < ROWS && n.s >= 0 && n.s < 256 && n.l > 0 && n.l <= 256)
@@ -1996,7 +2162,7 @@ function withParts(m, parts) {
 // What a step changes, in the words on the page
 function stepName(parts) {
     const words = {title: "name", root: "key", scale: "key", tempo: "tempo", meter: "beat", bars: "length",
-        step: "squares", octave: "octave", notes: "notes", chords: "chords"};
+        step: "squares", octave: "octave", notes: "notes", chords: "chords", drums: "drums"};
     const inTrack = {on: "on or off", rate: "speed", volume: "volume", synth: "sound"};
     const names = Object.keys(parts).filter(key => key !== "tracks").map(key => words[key] ?? key);
 
@@ -2386,6 +2552,7 @@ function draw() {
 
     drawBoard();
     drawNotes(m.notes);
+    drawDrums();
     drawExport();
 }
 
@@ -2415,6 +2582,12 @@ function drawBoard() {
         lane.textContent = words;
         names.push(lane);
     }
+
+    const drumLane = document.createElement("div");
+    drumLane.className = "lane drums";
+    drumLane.id = "drumLaneName";
+    drumLane.textContent = "Drums";
+    names.push(drumLane);
 
     $("names").replaceChildren(...names);
 
@@ -2984,7 +3157,7 @@ function tailOf(synth) {
 
 // The longest of those, among the tracks that are given
 function longestTail(names) {
-    return Math.max(0.2, ...names.map(name => tailOf(synthOf(name))));
+    return Math.max(0.2, ...names.map(name => name === "drums" ? drumTail() : tailOf(synthOf(name))));
 }
 
 // The filter of a synthesizer. A vowel is the resonances of an "ah", with the
@@ -3176,7 +3349,7 @@ function playNote(ctx, out, track, midi, at, seconds = null, long = tickSeconds(
 
 // A volume for each track, on the way to one output
 function makeMixer(ctx, out) {
-    return Object.fromEntries(Object.keys(LEVELS).map(name => {
+    return Object.fromEntries([...Object.keys(LEVELS), "drums"].map(name => {
         const gain = ctx.createGain();
         gain.connect(out);
         return [name, gain];
@@ -3184,7 +3357,7 @@ function makeMixer(ctx, out) {
 }
 
 function trackLevel(name) {
-    const {on, volume} = melody.tracks[name];
+    const {on, volume} = name === "drums" ? melody.drums : melody.tracks[name];
     return on ? volume / 100 : 0;
 }
 
@@ -3470,6 +3643,8 @@ function play(from = startTick, recording = false) {
     wakeAudio();
     from = from < totalTicks() ? from : 0;
 
+    readyDrums();
+
     const out = audio.createGain();
     out.connect(speaker);
 
@@ -3532,7 +3707,7 @@ function schedule() {
 
             if (!melody.settings.loop) {
                 // The last notes may ring out
-                playing.end ??= playing.at + longestTail(Object.keys(LEVELS).filter(name => melody.tracks[name].on));
+                playing.end ??= playing.at + longestTail(Object.keys(playing.mixer).filter(name => trackLevel(name)));
                 return;
             }
 
@@ -3556,6 +3731,10 @@ function schedule() {
             if (Math.floor(p.s) === tick && !(p.track === "melody" && take?.fresh.has(p.s))) {
                 playNote(audio, mixer[p.track], p.track, p.pitch, at + (p.s - tick) * long, p.l * long, long, seedOf(p));
             }
+        }
+
+        for (const p of lead || !melody.drums.on ? [] : drumsAt(tick)) {
+            playDrum(audio, mixer.drums, p, at, long);
         }
 
         // The clicks before a recording are heard with the metronome off too
@@ -3628,6 +3807,7 @@ function lightBeat(which) {
 }
 
 function markSounding(tick) {
+    markDrums(tick);
 
     for (const e of $("notes").children) {
         e.classList.toggle("on", e.dataset.s <= tick && tick < e.dataset.end);
@@ -3769,7 +3949,15 @@ function exportPlan() {
     const alone = $("what").value === "melody";
     const parts = allParts().filter(p => alone ? p.track === "melody" : melody.tracks[p.track].on);
     const bar = METERS[melody.meter].bar;
-    const bars = Math.ceil(Math.max(0, ...parts.map(p => p.s + p.l)) / bar);
+    const drums = !alone && melody.drums.on && hasDrums();
+
+    // The drums go on for as long as the rest, or all the way when they are alone
+    const bars = !parts.length && drums ? melody.bars : Math.ceil(Math.max(0, ...parts.map(p => p.s + p.l)) / bar);
+
+    if (drums) {
+        parts.push(...drumParts(bars));
+    }
+
     const times = Number($("times").value);
     const all = [];
 
@@ -3785,7 +3973,7 @@ function drawExport() {
     const empty = !parts.length;
 
     $("mp3").disabled = $("midi").disabled = empty;
-    $("what").hidden = !hasChords();
+    $("what").hidden = !hasChords() && !hasDrums();
     $("length").textContent = empty ? "Nothing to export yet" : `${bars} bars, ${seconds.toFixed(1)} seconds`
         + (seconds < 10 ? ". Mureka may refuse less than 10, so try Repeat" : "");
 }
@@ -3796,7 +3984,7 @@ function fileName(ending) {
     // A longer name may be refused by the disk, as a Thai letter takes three bytes
     const title = [...words].slice(0, 60).join("") || "melody";
     const key = ROOTS[melody.scale][melody.root].replace("#", "s") + (melody.scale === "minor" ? "m" : "");
-    const alone = $("what").value === "melody" && hasChords() ? "-melody" : "";
+    const alone = $("what").value === "melody" && (hasChords() || hasDrums()) ? "-melody" : "";
 
     return `${title}-${key}-${melody.tempo}bpm${alone}.${ending}`;
 }
@@ -3839,6 +4027,12 @@ async function renderWav() {
     }
 
     for (const p of parts) {
+
+        if (p.track === "drums") {
+            playDrum(ctx, mixer.drums, p, p.s * long, long);
+            continue;
+        }
+
         playNote(ctx, mixer[p.track], p.track, p.pitch, p.s * long, p.l * long, long, seedOf(p));
     }
 
@@ -3906,8 +4100,10 @@ function makeMidi() {
         0, 0xff, 0x51, 3, ...split(quarter, 3),
     ];
 
-    // Channel, General MIDI sound (Voice Oohs, Warm Pad, Harp) and loudness
-    const kinds = {melody: ["Melody", 0, 53, 96], chords: ["Chords", 1, 89, 64], arp: ["Arpeggio", 2, 46, 76]};
+    // Channel, General MIDI sound (Voice Oohs, Warm Pad, Harp) and loudness. The
+    // tenth channel, 9 when counted from 0, is always drums
+    const kinds = {melody: ["Melody", 0, 53, 96], chords: ["Chords", 1, 89, 64], arp: ["Arpeggio", 2, 46, 76],
+        drums: ["Drums", 9, 0, 100]};
     const used = Object.keys(kinds).filter(track => parts.some(p => p.track === track));
 
     const events = track => {
@@ -3917,15 +4113,15 @@ function makeMidi() {
         let last = 0;
 
         for (const p of parts.filter(p => p.track === track)) {
-            all.push({at: Math.round(p.s * perTick), on: 1, pitch: p.pitch});
+            all.push({at: Math.round(p.s * perTick), on: 1, pitch: p.pitch, soft: p.soft});
             all.push({at: Math.round((p.s + p.l) * perTick), on: 0, pitch: p.pitch});
         }
 
         // A note ends before the next begins, also where it is the same one
         all.sort((a, b) => a.at - b.at || a.on - b.on);
 
-        for (const {at, on, pitch} of all) {
-            bytes.push(...wait(at - last), (on ? 0x90 : 0x80) | channel, pitch, on ? loud : 0);
+        for (const {at, on, pitch, soft} of all) {
+            bytes.push(...wait(at - last), (on ? 0x90 : 0x80) | channel, pitch, on ? (soft ? loud >> 1 : loud) : 0);
             last = at;
         }
 
@@ -3947,6 +4143,724 @@ function makeMidi() {
 
     return new Blob([new Uint8Array(file)], {type: "audio/midi"});
 }
+
+/* ------------------------------------------------------------ drums */
+
+// The drums, from the top row to the bottom one, with their General MIDI notes
+const DRUMS = {
+    crash: {label: "Crash", midi: 49},
+    ride: {label: "Ride", midi: 51},
+    openhat: {label: "Open hat", midi: 46},
+    hat: {label: "Hi-hat", midi: 42},
+    hightom: {label: "High tom", midi: 50},
+    lowtom: {label: "Low tom", midi: 45},
+    clap: {label: "Clap", midi: 39},
+    rim: {label: "Rim", midi: 37},
+    snare: {label: "Snare", midi: 38},
+    kick: {label: "Kick", midi: 36},
+};
+
+// A pattern has a text for each drum in it, with a letter for each sixteenth:
+// x is a hit, o a soft one and . none. Every bar takes this many letters, also
+// where the beat has fewer sixteenths, so that a change of beat loses nothing
+const DRUM_BAR = 16;
+const DRUM_LENGTHS = [1, 2, 4];
+const NEXT_HIT = {".": "x", x: "o", o: "."};
+const HIT_NAMES = {".": "off", x: "on", o: "soft"};
+
+// Patterns to start from, for each beat. A text for each bar, and the tempo that
+// is usual for it
+const DRUM_TEMPLATES = {
+    "4/4": {
+        "Pop": {kit: "Studio", tempo: [90, 125], hits: {
+            hat: ["x.o.x.o.x.o.x.o."],
+            snare: ["....x.......x..."],
+            kick: ["x......xx......."]}},
+        "Rock": {kit: "Studio", tempo: [100, 150], hits: {
+            crash: ["x...............", "................"],
+            openhat: ["................", "..............x."],
+            hat: ["..x.x.x.x.x.x.x.", "x.x.x.x.x.x.x..."],
+            snare: ["....x.......x...", "....x.......x..."],
+            kick: ["x.....x.x.......", "x.....x.x.x....."]}},
+        "Ballad": {kit: "Studio", tempo: [60, 85], hits: {
+            hat: ["x.o.x.o.x.o.x.o."],
+            rim: ["....x.......x..."],
+            kick: ["x.........o....."]}},
+        "Half time": {kit: "Studio", tempo: [120, 160], hits: {
+            ride: ["x...x...x...x..."],
+            snare: ["........x......."],
+            kick: ["x.....x.......x."]}},
+        "Soul": {kit: "Studio", tempo: [95, 130], hits: {
+            hat: ["x.o.x.o.x.o.x.o."],
+            snare: ["x...x...x...x..."],
+            kick: ["x.....x.x.....x."]}},
+        "Funk": {kit: "Studio", tempo: [90, 115], hits: {
+            openhat: ["................", "..............x."],
+            hat: ["xoxoxoxoxoxoxoxo", "xoxoxoxoxoxoxo.."],
+            snare: ["....x..o.o..x..o", "....x..o.o..x..."],
+            kick: ["x.x.......x.....", "x.x.......x..x.."]}},
+        "Disco": {kit: "Studio", tempo: [110, 128], hits: {
+            openhat: ["..x...x...x...x."],
+            hat: ["xo..xo..xo..xo.."],
+            snare: ["....x.......x..."],
+            kick: ["x...x...x...x..."]}},
+        "House": {kit: "Club", tempo: [118, 128], hits: {
+            openhat: ["..x...x...x...x."],
+            hat: ["o..oo..oo..oo..o"],
+            clap: ["....x.......x..."],
+            kick: ["x...x...x...x..."]}},
+        "Hip hop": {kit: "Studio", tempo: [80, 100], hits: {
+            hat: ["x.x.x.x.x.x.x.x.", "x.x.x.x.x.x.x.x."],
+            snare: ["....x..o....x...", "....x..o....x..o"],
+            kick: ["x......x..x.....", "x.x....x..x....."]}},
+        "Trap": {kit: "Deep 808", tempo: [130, 160], hits: {
+            openhat: ["................", "..............x."],
+            hat: ["x.x.x.xxx.x.x.x.", "x.x.xxx.x.xxx..."],
+            clap: ["........x.......", "........x......."],
+            kick: ["x.....x....x....", "x.........x..x.."]}},
+        "Lo-fi": {kit: "Lo-fi", tempo: [70, 90], hits: {
+            hat: ["x.o.x.o.x.o.x.oo", "x.o.x.o.x.o.x.o."],
+            snare: ["....x.......x...", "....x.......x..o"],
+            kick: ["x..o......x.....", "x......o..x....."]}},
+        "Reggaeton": {kit: "Club", tempo: [85, 105], hits: {
+            hat: ["x.o.x.o.x.o.x.o."],
+            snare: ["...x..x....x..x."],
+            kick: ["x...x...x...x..."]}},
+        "Reggae": {kit: "Studio", tempo: [65, 90], hits: {
+            hat: ["x.o.x.o.x.o.x.o."],
+            rim: ["........x......."],
+            kick: ["........x......."]}},
+        "Bossa nova": {kit: "Studio", tempo: [60, 80], hits: {
+            hat: ["xoxoxoxoxoxoxoxo"],
+            rim: ["x..x..x...x..x.."],
+            kick: ["x..ox..ox..ox..o"]}},
+        "Drum and bass": {kit: "Club", tempo: [160, 178], hits: {
+            hat: ["x.x.x.x.x.x.x.x.", "x.x.x.x.x.x.x.x."],
+            snare: ["....x..o.o..x...", "....x..o.o..x..o"],
+            kick: ["x.........x.....", "x.x.......x....."]}},
+    },
+    "3/4": {
+        "Waltz": {kit: "Studio", tempo: [80, 180], hits: {
+            hat: ["....x...x..."],
+            snare: ["....o...o..."],
+            kick: ["x..........."]}},
+        "Pop in three": {kit: "Studio", tempo: [80, 130], hits: {
+            hat: ["x.o.x.o.x.o."],
+            snare: ["........x..."],
+            kick: ["x.....x....."]}},
+        "Rock in three": {kit: "Studio", tempo: [100, 160], hits: {
+            ride: ["x.x.x.x.x.x.", "x.x.x.x.x.x."],
+            snare: ["....x...x...", "....x...x.x."],
+            kick: ["x.........x.", "x....x......"]}},
+        "Lo-fi in three": {kit: "Lo-fi", tempo: [70, 100], hits: {
+            hat: ["x.o.x.o.x.oo"],
+            rim: ["....x...x..."],
+            kick: ["x......o...."]}},
+    },
+    "6/8": {
+        "Slow ballad": {kit: "Studio", tempo: [45, 75], hits: {
+            hat: ["x.o.o.x.o.o."],
+            snare: ["......x....."],
+            kick: ["x.........x."]}},
+        "Blues shuffle": {kit: "Studio", tempo: [55, 100], hits: {
+            ride: ["x...x.x...x."],
+            snare: ["......x....."],
+            kick: ["x...x.....x."]}},
+        "African six": {kit: "Studio", tempo: [60, 110], hits: {
+            hat: ["o.o.o.o.o.o."],
+            rim: ["x.x.xx.x.x.x"],
+            lowtom: ["......x.o..."],
+            kick: ["x.....x....."]}},
+        "Trap in six": {kit: "Deep 808", tempo: [60, 80], hits: {
+            hat: ["x.x.x.xxx.x.", "x.x.xxx.xxxx"],
+            clap: ["......x.....", "......x....."],
+            kick: ["x.........x.", "x...x......."]}},
+    },
+};
+
+// Where the main hits may be in random drums, with how likely each way is
+const DRUM_FEELS = {
+    "4/4": [
+        {chance: 5, back: [4, 12], kick: [0, 8], extra: 1},
+        {chance: 2, back: [8], kick: [0], extra: 1.2},
+        {chance: 2, back: [4, 12], kick: [0, 4, 8, 12], extra: 0.25},
+        {chance: 1, back: [3, 6, 11, 14], kick: [0, 4, 8, 12], extra: 0},
+    ],
+    "3/4": [
+        {chance: 3, back: [8], kick: [0], extra: 1},
+        {chance: 3, back: [4, 8], kick: [0], extra: 0.6},
+    ],
+    "6/8": [
+        {chance: 1, back: [6], kick: [0], extra: 1},
+    ],
+};
+
+// One drum sound. It is made of layers that die away on their own, each a tone
+// that falls to its pitch, noise, or the clang of metal. Times are in seconds.
+// level is how loud the whole is, and drive distorts it
+const drumTone = (level, hz, decay, from = hz, drop = 0.02) => ({kind: "tone", level, hz, decay, from, drop});
+const drumNoise = (level, decay, type, hz, q = 0.7, claps = false) => ({kind: "noise", level, decay, filter: [type, hz, q], claps});
+const drumMetal = (level, decay, hz, size = 1) => ({kind: "metal", level, decay, filter: ["highpass", hz, 0.7], size});
+const drumSound = (level, layers, drive = 0) => ({level, drive, layers});
+
+const STUDIO = {
+    kick: drumSound(0.95, [drumTone(1, 52, 0.12, 170, 0.022), drumNoise(0.25, 0.005, "highpass", 1500)], 1.4),
+    snare: drumSound(0.7, [drumTone(0.6, 185, 0.06, 240), drumTone(0.3, 330, 0.035), drumNoise(0.9, 0.075, "highpass", 1300)]),
+    rim: drumSound(0.45, [drumTone(0.7, 1700, 0.01), drumTone(0.6, 480, 0.014), drumNoise(0.4, 0.006, "bandpass", 3000)]),
+    clap: drumSound(0.6, [drumNoise(1, 0.07, "bandpass", 1300, 1.2, true)]),
+    hat: drumSound(0.26, [drumMetal(0.5, 0.022, 7000, 1.4), drumNoise(0.8, 0.028, "highpass", 8000)]),
+    openhat: drumSound(0.28, [drumMetal(0.6, 0.13, 6500, 1.4), drumNoise(0.7, 0.14, "highpass", 7500)]),
+    hightom: drumSound(0.7, [drumTone(1, 165, 0.13, 235, 0.04), drumNoise(0.12, 0.02, "lowpass", 3000)]),
+    lowtom: drumSound(0.75, [drumTone(1, 98, 0.17, 150, 0.05), drumNoise(0.12, 0.02, "lowpass", 2500)]),
+    ride: drumSound(0.28, [drumMetal(0.5, 0.32, 6000, 1.7), drumTone(0.25, 3150, 0.12), drumNoise(0.25, 0.02, "highpass", 6000)]),
+    crash: drumSound(0.42, [drumNoise(0.8, 0.4, "highpass", 4500), drumMetal(0.5, 0.45, 5000, 1.6)]),
+};
+
+// The kits. dark takes away what is above a pitch, and crush makes it rough
+const KITS = {
+    "Studio": {sounds: STUDIO},
+    "Deep 808": {sounds: {
+        kick: drumSound(0.95, [drumTone(1, 47, 0.32, 140, 0.016)], 1.6),
+        snare: drumSound(0.65, [drumTone(0.7, 180, 0.05), drumTone(0.4, 330, 0.03), drumNoise(0.7, 0.06, "highpass", 2500)]),
+        rim: drumSound(0.45, [drumTone(0.6, 1667, 0.012), drumTone(0.6, 455, 0.012)], 2),
+        clap: drumSound(0.6, [drumNoise(1, 0.09, "bandpass", 1050, 1.6, true)]),
+        hat: drumSound(0.25, [drumMetal(1, 0.02, 7500)]),
+        openhat: drumSound(0.27, [drumMetal(1, 0.16, 7000)]),
+        hightom: drumSound(0.7, [drumTone(1, 165, 0.16, 200, 0.03)]),
+        lowtom: drumSound(0.75, [drumTone(1, 90, 0.22, 115, 0.03)]),
+        ride: drumSound(0.26, [drumMetal(1, 0.35, 5000, 1.3)]),
+        crash: drumSound(0.4, [drumMetal(1, 0.45, 4000, 1.2), drumNoise(0.4, 0.3, "highpass", 5000)]),
+    }},
+    "Club": {sounds: {
+        ...STUDIO,
+        kick: drumSound(0.95, [drumTone(1, 50, 0.17, 280, 0.018), drumNoise(0.3, 0.004, "highpass", 2500)], 2.6),
+        snare: drumSound(0.7, [drumTone(0.6, 200, 0.05, 260), drumNoise(1, 0.1, "highpass", 1800)], 1.3),
+        clap: drumSound(0.65, [drumNoise(1, 0.1, "bandpass", 1500, 1, true)], 1.3),
+        openhat: drumSound(0.32, [drumMetal(0.7, 0.12, 7000), drumNoise(0.7, 0.13, "highpass", 8000)]),
+    }},
+    "Lo-fi": {sounds: STUDIO, dark: 3800, crush: 24},
+};
+
+function freshDrums() {
+    return {on: true, volume: 75, kit: "Studio", bars: 1, hits: {}};
+}
+
+// What there is of a pattern, always in the same order, without empty drums
+function readHits(raw, bars) {
+    const long = bars * DRUM_BAR;
+
+    return Object.fromEntries(Object.keys(DRUMS)
+        .map(name => [name, typeof raw?.[name] === "string" ? raw[name].replace(/[^xo.]/g, ".").slice(0, long).padEnd(long, ".") : ""])
+        .filter(([, row]) => /[xo]/.test(row)));
+}
+
+function readDrums(raw) {
+    const base = freshDrums();
+    const bars = DRUM_LENGTHS.includes(raw?.bars) ? raw.bars : base.bars;
+
+    return {
+        on: typeof raw?.on === "boolean" ? raw.on : base.on,
+        volume: Number.isFinite(raw?.volume) ? clamp(Math.round(raw.volume), 5, 100) : base.volume,
+        kit: Object.hasOwn(KITS, raw?.kit) ? raw.kit : base.kit,
+        bars,
+        hits: readHits(raw?.hits, bars),
+    };
+}
+
+function hasDrums(m = melody) {
+    return Object.keys(m.drums.hits).length > 0;
+}
+
+function templatePattern({hits}) {
+    const [{length: bars}] = Object.values(hits);
+    const rows = Object.entries(hits).map(([name, row]) => [name, row.map(b => b.padEnd(DRUM_BAR, ".")).join("")]);
+
+    return {bars, hits: readHits(Object.fromEntries(rows), bars)};
+}
+
+// The name of the template that the drums are, if they are not changed since
+function templateOf(m = melody) {
+    const now = JSON.stringify([m.drums.bars, m.drums.hits]);
+
+    return Object.entries(DRUM_TEMPLATES[m.meter]).find(([, template]) => {
+        const {bars, hits} = templatePattern(template);
+        return JSON.stringify([bars, hits]) === now;
+    })?.[0] ?? null;
+}
+
+// The drums in another beat. A template becomes one made for that beat, and
+// drums of one's own keep their squares
+function drumsInMeter(meter, m = melody) {
+
+    if (meter === m.meter || !templateOf(m)) {
+        return m.drums;
+    }
+
+    return {...m.drums, ...templatePattern(Object.values(DRUM_TEMPLATES[meter])[0])};
+}
+
+// Where in the texts of the pattern a tick of the melody is
+function drumPlace(tick, m = melody) {
+    const {bar} = METERS[m.meter];
+    return Math.floor(tick / bar) % m.drums.bars * DRUM_BAR + tick % bar;
+}
+
+// The drums that are hit on a tick. An open hi-hat is closed by the next hit on
+// either, after "until" ticks
+function drumsAt(tick, m = melody) {
+    const {hits} = m.drums;
+    const at = drumPlace(tick, m);
+
+    return Object.keys(hits).filter(name => hits[name][at] !== ".").map(name => {
+        let until = null;
+
+        if (name === "openhat") {
+            until = 1;
+
+            while (until < 16 && !["hat", "openhat"].some(other => /[xo]/.test(hits[other]?.[drumPlace(tick + until, m)] ?? "."))) {
+                until++;
+            }
+        }
+
+        return {track: "drums", drum: name, pitch: DRUMS[name].midi, soft: hits[name][at] === "o", s: tick, l: 1, until};
+    });
+}
+
+// Everything the drums play in the first bars of the melody
+function drumParts(bars, m = melody) {
+    return Array.from({length: bars * METERS[m.meter].bar}, (_, tick) => drumsAt(tick, m)).flat();
+}
+
+// A filter for sounds that are worked out here, as in the Audio EQ Cookbook
+function drumFilter([type, hz, q]) {
+    const turn = 2 * Math.PI * hz / 44100;
+    const cos = Math.cos(turn);
+    const alpha = Math.sin(turn) / 2 / q;
+    const [b0, b1] = {lowpass: [(1 - cos) / 2, 1 - cos], highpass: [(1 + cos) / 2, -1 - cos], bandpass: [alpha, 0]}[type];
+    const b2 = type === "bandpass" ? -alpha : b0;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+
+    return x => {
+        const y = (b0 * x + b1 * x1 + b2 * x2 + 2 * cos * y1 - (1 - alpha) * y2) / (1 + alpha);
+        x2 = x1;
+        x1 = x;
+        y2 = y1;
+        y1 = y;
+        return y;
+    };
+}
+
+const drumBuffers = {};
+
+// The sound of a drum, worked out once. A phone then only has to play it
+function drumBuffer(kit, name) {
+    const known = drumBuffers[kit + name];
+
+    if (known) {
+        return known;
+    }
+
+    const {sounds, dark, crush} = KITS[kit];
+    const {level, drive, layers} = sounds[name];
+    const rate = 44100;
+    const length = Math.ceil(6.5 * Math.max(...layers.map(layer => layer.decay)) * rate);
+    const sound = new Float32Array(length);
+    let seed = 4321;
+
+    for (const {kind, level: loud, hz, decay, from, drop, filter, claps, size} of layers) {
+        const filtered = filter ? drumFilter(filter) : null;
+        let phase = 0;
+
+        for (let i = 0; i < length; i++) {
+            const t = i / rate;
+            let value = 0;
+
+            if (kind === "tone") {
+                phase += (hz + (from - hz) * Math.exp(-t / drop)) / rate;
+                value = Math.sin(2 * Math.PI * phase);
+            } else if (kind === "noise") {
+                seed = seed * 16807 % 2147483647;
+                value = filtered(seed / 2147483647 * 2 - 1);
+            } else {
+
+                // Six square waves that do not fit together
+                for (const partial of [205.3, 304.4, 369.6, 522.7, 540, 800]) {
+                    value += partial * size * t % 1 < 0.5 ? 1 / 6 : -1 / 6;
+                }
+
+                value = filtered(value);
+            }
+
+            // Several hands never clap at quite the same time
+            const fade = claps && t < 0.03 ? Math.exp(-(t % 0.01) / 0.004) : Math.exp(-(claps ? t - 0.03 : t) / decay);
+            sound[i] += value * fade * loud * Math.min(1, t / 0.0005);
+        }
+    }
+
+    const darker = dark ? drumFilter(["lowpass", dark, 0.7]) : null;
+    let peak = 0;
+
+    for (let i = 0; i < length; i++) {
+        let value = drive ? Math.tanh(sound[i] * drive) : sound[i];
+        value = crush ? Math.round(value * crush) / crush : value;
+        value = darker ? darker(value) : value;
+
+        // Down to silence at the very end
+        sound[i] = value * Math.min(1, (length - i) / length * 8);
+        peak = Math.max(peak, Math.abs(sound[i]));
+    }
+
+    const buffer = new AudioBuffer({length, sampleRate: rate});
+    buffer.copyToChannel(sound.map(value => value * level / peak), 0);
+
+    return drumBuffers[kit + name] = buffer;
+}
+
+// Work out the sounds before they are needed, or the first bar may stumble
+function readyDrums() {
+    Object.keys(melody.drums.hits).forEach(name => drumBuffer(melody.drums.kit, name));
+}
+
+// How long the drums go on after the last hit, in seconds
+function drumTail() {
+    return Math.max(0, ...Object.keys(melody.drums.hits).map(name => drumBuffer(melody.drums.kit, name).duration));
+}
+
+// One hit. The same code plays here and in the export
+function playDrum(ctx, out, {drum, soft, until}, at, long = tickSeconds()) {
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = drumBuffer(melody.drums.kit, drum);
+    gain.gain.setValueAtTime(soft ? 0.18 : 0.5, at);
+    source.connect(gain).connect(out);
+    source.start(at);
+
+    if (until) {
+        gain.gain.setTargetAtTime(0, at + until * long, 0.008);
+        source.stop(at + until * long + 0.06);
+    }
+}
+
+function hearDrum(name, soft = false) {
+    wakeAudio();
+    const out = audio.createGain();
+    out.gain.value = melody.drums.volume / 100;
+    out.connect(speaker);
+    playDrum(audio, out, {drum: name, soft}, audio.currentTime + 0.01);
+}
+
+// Random drums for four bars: one bar, a variation of it, and a fill at the
+// end. The kick likes to be where the melody has notes
+function inspiredDrums(m = melody) {
+    const {bar, beat} = METERS[m.meter];
+    const chance = likely => Math.random() < likely;
+    const fast = m.tempo > 125;
+    const feel = pickWeighted(DRUM_FEELS[m.meter], f => f.chance);
+    const rows = Object.fromEntries(Object.keys(DRUMS).map(name => [name, Array(4 * DRUM_BAR).fill(".")]));
+    const starts = Array(bar).fill(0);
+    heardNotes(m).forEach(n => starts[Math.floor(n.s) % bar]++);
+    const most = Math.max(1, ...starts);
+
+    // How often the cymbal is hit, and which one it is
+    const every = !fast && chance(0.3) ? 1 : m.meter !== "6/8" && chance(0.15) ? 4 : 2;
+    const cymbal = every > 1 && chance(0.2) ? "ride" : "hat";
+    const lift = feel.kick.length === 4 && chance(0.7);
+    const back = pickWeighted([["snare"], ["clap"], ["rim"], ["snare", "clap"]], names => names.length > 1 ? 1 : names[0] === "snare" ? 4 : 1.5);
+    const ghosts = !fast && back[0] === "snare" && chance(0.5);
+
+    const moreKicks = () => Array.from({length: bar}, (_, i) => i).filter(i => !feel.kick.includes(i) && !feel.back.includes(i)
+        && chance(feel.extra * ((i % 2 ? (fast ? 0 : 0.07) : 0.17) + 0.3 * starts[i] / most)));
+    const kicks = [moreKicks(), moreKicks()];
+    const soft = Array.from({length: bar}, (_, i) => ghosts && i % 2 === 1 && chance(0.2));
+
+    for (let b = 0; b < 4; b++) {
+        const at = b * DRUM_BAR;
+
+        for (let i = 0; i < bar; i++) {
+
+            if (feel.kick.includes(i) || kicks[b % 2].includes(i)) {
+                rows.kick[at + i] = "x";
+            }
+
+            if (feel.back.includes(i)) {
+                back.forEach(name => rows[name][at + i] = "x");
+            } else if (soft[i]) {
+                rows.snare[at + i] = "o";
+            }
+
+            // Between the beats of a kick on every beat, the hi-hat opens
+            if (lift && i % 4 === 2) {
+                rows.openhat[at + i] = "x";
+            } else if (i % every === 0) {
+                rows[cymbal][at + i] = i % (every === 1 ? 2 : beat) === 0 ? "x" : "o";
+            }
+        }
+    }
+
+    if (!lift && cymbal === "hat" && chance(0.4)) {
+        rows.hat[DRUM_BAR + bar - 2] = rows.hat[DRUM_BAR + bar - 1] = ".";
+        rows.openhat[DRUM_BAR + bar - 2] = "x";
+    }
+
+    // The fill takes the place of what was there
+    const long = m.meter === "4/4" && chance(0.35) ? 8 : beat;
+    const from = 3 * DRUM_BAR + bar - long;
+    const drums = pick([["snare", "hightom", "lowtom"], ["snare", "snare"], ["hightom", "lowtom"], ["snare", "lowtom"]]);
+    const quick = !fast && chance(0.6);
+
+    for (const [name, row] of Object.entries(rows)) {
+        row.fill(".", from, from + long);
+
+        if (name === "kick") {
+            row[from] = "x";
+        }
+    }
+
+    for (let i = 0; i < long; i++) {
+
+        if (i % 2 === 0 || quick && chance(0.75)) {
+            rows[drums[Math.floor(i / long * drums.length)]][from + i] = i % 2 && chance(0.5) ? "o" : "x";
+        }
+    }
+
+    // After a fill comes a crash, when the pattern starts over
+    if (chance(0.6)) {
+        rows.crash[0] = "x";
+        rows[cymbal][0] = ".";
+    }
+
+    return {bars: 4, hits: readHits(Object.fromEntries(Object.entries(rows).map(([name, row]) => [name, row.join("")])), 4)};
+}
+
+function changeDrums(parts) {
+    change({drums: {...melody.drums, ...parts}});
+}
+
+function drawDrums() {
+    const {drums} = melody;
+    const template = templateOf();
+    const any = hasDrums();
+    const {tempo} = DRUM_TEMPLATES[melody.meter][template] ?? {};
+
+    $("drumsOn").setAttribute("aria-pressed", drums.on);
+    $("drumsVolume").value = drums.volume;
+    $("drumTemplate").replaceChildren(...template ? [] : [new Option(any ? "My own drums" : "Choose a template", "")],
+        ...Object.keys(DRUM_TEMPLATES[melody.meter]).map(name => new Option(name, name)));
+    $("drumTemplate").value = template ?? "";
+    $("kit").value = drums.kit;
+    $("drumBars").value = drums.bars;
+    $("clearDrums").disabled = !any;
+    $("drumTempo").textContent = tempo ? `${template} is usually ${tempo[0]} to ${tempo[1]} beats per minute` : "";
+    drawDrumLane();
+    drawDrumGrid();
+}
+
+// The lane under the grid, with the pattern as many times as it is played
+function drawDrumLane() {
+    const any = hasDrums();
+    const wide = tickWidth();
+    const names = Object.keys(DRUMS);
+    const bits = drumParts(melody.bars).map(p => `<rect x="${p.s * wide + 1}" y="${names.indexOf(p.drum) * 4 + 2}"`
+        + ` width="${Math.max(2, wide - 2)}" height="3" rx="1" fill="#86d3a6"${p.soft ? ' fill-opacity="0.5"' : ""}/>`);
+
+    $("drumLane").hidden = $("drumLaneName").hidden = !any;
+    $("drumLane").style.width = totalTicks() * wide + "px";
+    $("drumLane").classList.toggle("muted", !melody.drums.on);
+    $("drumLane").innerHTML = `<svg aria-hidden="true">${bits.join("")}</svg>`;
+}
+
+// The squares are made again only when there are to be others, so that the one
+// in focus stays there
+function drawDrumGrid() {
+
+    if ($("drumPanel").hidden) {
+        return;
+    }
+
+    const {bar, click} = METERS[melody.meter];
+    const {bars, hits} = melody.drums;
+    const shape = melody.meter + bars;
+
+    if ($("drumGrid").dataset.shape !== shape) {
+        const cells = [];
+
+        for (let i = 0; i < bars * bar; i++) {
+            const e = document.createElement("span");
+            const inBar = i % bar;
+            e.textContent = inBar % click ? "" : inBar / click + 1;
+            e.className = inBar ? "" : "bar";
+            cells.push(e);
+        }
+
+        for (const name of Object.keys(DRUMS)) {
+
+            for (let i = 0; i < bars * bar; i++) {
+                const e = document.createElement("button");
+                e.dataset.drum = name;
+                e.dataset.at = Math.floor(i / bar) * DRUM_BAR + i % bar;
+                e.dataset.name = `${DRUMS[name].label}, bar ${Math.floor(i / bar) + 1}, sixteenth ${i % bar + 1}`;
+                e.className = i % bar === 0 ? "bar" : i % click === 0 ? "beat" : "";
+                e.tabIndex = cells.length === bars * bar ? 0 : -1;
+                cells.push(e);
+            }
+        }
+
+        const head = document.createElement("div");
+        head.id = "drumHead";
+        head.hidden = true;
+        head.style.width = 100 / bars / bar + "%";
+        $("drumGrid").dataset.shape = shape;
+        $("drumGrid").style.setProperty("--columns", bars * bar);
+        $("drumGrid").replaceChildren(...cells, head);
+    }
+
+    for (const e of $("drumGrid").querySelectorAll("button")) {
+        const hit = hits[e.dataset.drum]?.[e.dataset.at] ?? ".";
+
+        if (e.dataset.hit !== hit) {
+            e.dataset.hit = hit;
+            e.setAttribute("aria-label", e.dataset.name + ", " + HIT_NAMES[hit]);
+        }
+    }
+}
+
+// Show in the panel which square is heard, or none below zero
+function markDrums(tick) {
+    const head = $("drumHead");
+
+    if (!head || $("drumPanel").hidden) {
+        return;
+    }
+
+    const {bar} = METERS[melody.meter];
+    head.hidden = tick < 0;
+    head.style.transform = `translateX(${Math.floor(tick) % (melody.drums.bars * bar) * 100}%)`;
+}
+
+function showDrums(open) {
+    $("drumPanel").hidden = !open;
+    $("editDrums").setAttribute("aria-expanded", open);
+    drawDrumGrid();
+
+    if (open) {
+        $("drumPanel").scrollIntoView({block: "nearest"});
+    }
+}
+
+$("kit").append(...Object.keys(KITS).map(name => new Option(name, name)));
+
+$("drumNames").append(...Object.entries(DRUMS).map(([name, {label}]) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.title = "Hear it";
+    b.onclick = () => hearDrum(name);
+    return b;
+}));
+
+$("drumGrid").addEventListener("click", e => {
+    const {drum, at} = e.target.dataset;
+
+    if (!drum) {
+        return;
+    }
+
+    const {hits, bars} = melody.drums;
+    const row = [...hits[drum] ?? ".".repeat(bars * DRUM_BAR)];
+    row[at] = NEXT_HIT[row[at]];
+    changeDrums({hits: readHits({...hits, [drum]: row.join("")}, bars)});
+
+    if (!playing && row[at] !== ".") {
+        hearDrum(drum, row[at] === "o");
+    }
+});
+
+// One square can be reached with Tab, and the others from there with the arrows
+$("drumGrid").addEventListener("keydown", e => {
+    const columns = melody.drums.bars * METERS[melody.meter].bar;
+    const by = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns}[e.key];
+    const all = [...$("drumGrid").querySelectorAll("button")];
+    const next = all[all.indexOf(e.target) + by];
+
+    if (by && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+    }
+
+    if (next) {
+        e.target.tabIndex = -1;
+        next.tabIndex = 0;
+        next.focus();
+    }
+});
+
+$("drumsOn").onclick = () => changeDrums({on: !melody.drums.on});
+$("drumsVolume").onchange = () => changeDrums({volume: Number($("drumsVolume").value)});
+
+// Heard while it is dragged, and one change when it is let go
+$("drumsVolume").oninput = () => {
+
+    if (playing && melody.drums.on) {
+        playing.mixer.drums.gain.setTargetAtTime($("drumsVolume").value / 100, audio.currentTime, 0.01);
+    }
+};
+
+$("drumTemplate").onchange = () => {
+    const name = $("drumTemplate").value;
+    const template = DRUM_TEMPLATES[melody.meter][name];
+
+    if (!template) {
+        return;
+    }
+
+    const {tempo: [low, high], kit} = template;
+    changeDrums({...templatePattern(template), kit, on: true});
+
+    if (!playing) {
+        play(0);
+    }
+
+    if (melody.tempo < low || melody.tempo > high) {
+        const usual = Math.round((low + high) / 2);
+        toast(`${name} is usually ${low} to ${high} beats per minute. Yours is ${melody.tempo}.`, "Use " + usual,
+            () => change({tempo: usual}));
+    }
+};
+
+$("inspireDrums").onclick = () => {
+
+    if (drag) {
+        return;
+    }
+
+    stop();
+    changeDrums({...inspiredDrums(), on: true});
+    startTick = 0;
+    play();
+};
+
+$("editDrums").onclick = () => showDrums($("drumPanel").hidden);
+$("drumLane").onclick = () => showDrums(true);
+
+$("closeDrums").onclick = () => {
+    showDrums(false);
+    $("editDrums").focus();
+};
+
+$("kit").onchange = () => {
+    changeDrums({kit: $("kit").value});
+
+    if (!playing && hasDrums()) {
+        play(0);
+    }
+};
+
+// A longer pattern begins as the shorter one, played again
+$("drumBars").onchange = () => {
+    const bars = Number($("drumBars").value);
+    const {hits} = melody.drums;
+    changeDrums({bars, hits: readHits(Object.fromEntries(Object.entries(hits).map(([name, row]) => [name, row.repeat(4)])), bars)});
+};
+
+$("clearDrums").onclick = () => changeDrums({hits: {}});
 
 /* ------------------------------------------------------------ the controls */
 
@@ -4165,7 +5079,7 @@ function changeLength(parts) {
     }
 }
 
-$("meter").onchange = () => changeLength({meter: $("meter").value});
+$("meter").onchange = () => changeLength({meter: $("meter").value, drums: drumsInMeter($("meter").value)});
 $("bars").onchange = () => changeLength({bars: Number($("bars").value)});
 
 $("moreButton").onclick = () => {
@@ -4242,7 +5156,8 @@ async function copyText(text) {
 $("describe").onclick = async () => {
     const chords = melody.chords.slice(0, melody.bars).filter(c => c !== null).map(c => chordName(c));
     const text = `${keyName()}, ${melody.tempo} BPM, ${melody.meter} time`
-        + (chords.length && melody.tracks.chords.on ? ", chords " + chords.join(" ") : "");
+        + (chords.length && melody.tracks.chords.on ? ", chords " + chords.join(" ") : "")
+        + (melody.drums.on && templateOf() ? `, ${templateOf().toLowerCase()} drums` : "");
 
     try {
         await copyText(text);

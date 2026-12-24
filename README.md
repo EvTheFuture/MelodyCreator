@@ -50,8 +50,8 @@ network you trust, and never open the port to the internet.
 
 ## Undo and redo
 
-**Undo** and **Redo** step through every change to the melody: notes, chords, key, tempo, beat, length, tracks,
-sounds and name. A line at the bottom says what was undone, and holding the mouse over the button says what is next.
+**Undo** and **Redo** step through every change to the melody: notes, chords, drums, key, tempo, beat, length,
+tracks, sounds and name. A line at the bottom says what was undone, and holding the mouse over the button says what is next.
 
 - On a phone they are the two arrows in the bar at the bottom.
 - Each melody has its own history. It is still there after opening another melody, reloading the page or
@@ -106,9 +106,21 @@ With Loop on you can add more each time round. One Undo removes the whole record
   octaves above. The pattern starts again at each bar.
 - Each track has an on/off button and a volume.
 
+## Drums
+
+- **Choose a template** has ready-made patterns, such as pop, rock, house, trap, bossa nova and reggaeton. 3/4 and 6/8
+  have templates of their own. When your tempo is unusual for the template, a message offers the usual one.
+- **Inspire drums** makes random drums for four bars, with a fill at the end, and plays them. Where the melody
+  has notes, the kick is more likely. Press it again for others.
+- **Edit drums** opens the pattern. Press a square for a hit, again for a soft one, and once more to remove it.
+  The pattern is 1, 2 or 4 bars long and is repeated through the melody.
+- **Kit** is the sound of the drums: Studio, Deep 808, Club or Lo-fi. A template brings the kit that suits it.
+- In another beat a template is changed for one made for that beat. Drums you have changed keep their squares.
+- The drums are in the MP3, and on the drum channel in the MIDI file. **Melody alone** leaves them out.
+
 ## Sounds
 
-Each track has a synthesizer of its own. Press **Sound** on the track to open it. Choose a ready-made sound,
+Each track but the drums has a synthesizer of its own. Press **Sound** on the track to open it. Choose a ready-made sound,
 and change it from there if you like. **Try it** plays a little of the track, and while the melody plays the
 changes are heard in the notes that follow.
 
