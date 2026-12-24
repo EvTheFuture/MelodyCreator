@@ -1,0 +1,63 @@
+# Melody creator
+
+A local web page for making melodies to give to an AI music creator. Pick a key, and only the notes of
+that key are on the grid. Export the melody as MP3 or MIDI.
+
+## Alpine
+
+```sh
+doas apk add python3 ffmpeg
+
+python3 melody_creator.py
+```
+
+This starts a small web server on this computer only and opens the page in the browser. Keep
+`melody_creator.py` and `melody_creator.html` in the same folder. Ctrl+C stops it.
+
+- `--port N` uses another port than 8775
+- `--melodies DIR` saves the melodies in another folder than `melodies`, next to the program
+- `--no-browser` only prints the address
+
+## Using it
+
+- Click a square to add a note, and click the note to remove it. Drag a note to move it, or drag its end
+  to make it longer. One note sounds at a time.
+- Changing the key moves the melody along and keeps its shape.
+- Click the bar numbers to play from there.
+- **More** has the length, sixteenths, the octave and Clear all notes.
+- Every change is saved by itself and can be undone.
+
+## Recording and quantization
+
+**Record** gives one bar of clicks and then records what you play on the computer keyboard. The letters
+beside the notes show which key plays which note: the A row for the low octave, the Q row for the high.
+With Loop on you can add more each time round. One Undo removes the whole recording.
+
+**Quantize** moves what you record to the nearest quarter, eighth or sixteenth. Off keeps your own timing.
+**Apply to all notes** quantizes the notes already there.
+
+## Chords and arpeggio
+
+- Choose a chord for each bar under the grid, from the seven chords of the key, or let **Suggest chords**
+  find ones that fit the melody. They follow along when the key is changed.
+- **Arpeggio** plays the notes of the chords one by one, in four patterns and three speeds.
+- Each track has an on/off button and a volume.
+
+## Keyboard
+
+| Key | Does |
+| --- | --- |
+| Space | Play or stop |
+| A to J, Q to I | Play the notes of the key |
+| Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
+| M | Metronome on or off |
+| L | Loop on or off |
+| Arrow keys, on a note | Move it |
+| Shift + left or right, on a note | Change its length |
+| Delete, on a note | Remove it |
+
+## Exporting
+
+The export has the tracks that are on, or the melody alone, and never the metronome. In the MIDI file
+each track is its own. Empty bars at the end are left out. **Repeat** makes a
+short melody longer. In 6/8 the tempo counts two beats to a bar.

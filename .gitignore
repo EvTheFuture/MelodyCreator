@@ -1,0 +1,5 @@
+# The melodies saved by the program
+/melodies/
+
+# Python's compiled files
+__pycache__/

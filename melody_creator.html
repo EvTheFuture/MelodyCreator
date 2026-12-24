@@ -1,0 +1,2389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Melody creator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23161d27'/%3E%3Cpath d='M2 11h4v2H2zM6 7h4v2H6zM10 3h4v2h-4z' fill='%23e5a46a'/%3E%3C/svg%3E">
+<style>
+/* The colours are those of MusicVideoCreator */
+:root {
+    --ink: #0f141b;
+    --desk: #161d27;
+    --raised: #1e2733;
+    --line: #2b3646;
+    --line-strong: #4a5a70;
+    --text: #e6ebf2;
+    --dim: #8f9db1;
+    --copper: #e5a46a;
+    --copper-ink: #2a1a0b;
+    --steel: #8ab8e2;
+    --good: #86d3a6;
+    --bad: #f08f7e;
+    --radius: 6px;
+    --row: 25px;
+    color-scheme: dark;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html, body {
+    margin: 0;
+    height: 100%;
+}
+
+body {
+    background: var(--ink);
+    color: var(--text);
+    font: 14px/1.45 "Noto Sans", system-ui, sans-serif;
+}
+
+button, input, select {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+:focus-visible {
+    outline: 2px solid var(--steel);
+    outline-offset: 1px;
+}
+
+#app {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    height: 100vh;
+}
+
+/* ------------------------------------------------------------ parts */
+
+.btn, .field {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    min-height: 34px;
+    padding: 5px 12px;
+}
+
+.btn {
+    background: var(--raised);
+    white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+    border-color: var(--dim);
+}
+
+.btn.main {
+    background: var(--copper);
+    border-color: var(--copper);
+    color: var(--copper-ink);
+    font-weight: 600;
+}
+
+.btn.main:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.btn[aria-pressed="true"], .btn[aria-expanded="true"] {
+    border-color: var(--copper);
+    color: var(--copper);
+}
+
+.btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.field {
+    background: var(--desk);
+    padding: 5px 8px;
+}
+
+input[type="range"] {
+    accent-color: var(--copper);
+}
+
+.dim {
+    color: var(--dim);
+}
+
+.num {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------ the list */
+
+#rail {
+    background: var(--desk);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+#rail header {
+    padding: 16px 16px 12px;
+}
+
+#rail h1 {
+    margin: 0 0 12px;
+    font-size: 16px;
+}
+
+#newMelody {
+    width: 100%;
+}
+
+#list {
+    list-style: none;
+    margin: 0;
+    padding: 0 8px 8px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+#list li {
+    position: relative;
+}
+
+#list .open {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    padding: 6px 34px 6px 6px;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    text-align: left;
+}
+
+#list .open:hover, #list .open[aria-current="true"] {
+    background: var(--raised);
+}
+
+#list .open[aria-current="true"] {
+    border-color: var(--copper);
+}
+
+#list svg {
+    width: 46px;
+    height: 34px;
+    border-radius: 4px;
+    background: var(--ink);
+}
+
+#list b, #list .open span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#list b {
+    font-weight: 600;
+}
+
+#list .open span span {
+    color: var(--dim);
+    font-size: 12px;
+}
+
+#list .drop {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    width: 28px;
+    height: 28px;
+    margin-top: -14px;
+    background: none;
+    border: 0;
+    border-radius: var(--radius);
+    color: var(--dim);
+    opacity: 0;
+}
+
+#list li:hover .drop, #list .drop:focus-visible {
+    opacity: 1;
+}
+
+#list .drop:hover {
+    color: var(--bad);
+}
+
+/* ------------------------------------------------------------ the stage */
+
+#stage {
+    padding: 14px 22px 24px;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    margin-bottom: 14px;
+}
+
+.group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.push {
+    margin-left: auto;
+}
+
+#title {
+    flex: 1 1 200px;
+    min-width: 0;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    padding: 2px 6px;
+    margin-left: -6px;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+#title:hover, #title:focus {
+    border-color: var(--line);
+}
+
+#saved.bad {
+    color: var(--bad);
+}
+
+#tempo {
+    width: 66px;
+}
+
+#tempoSlide {
+    width: 120px;
+}
+
+#volume {
+    width: 80px;
+}
+
+#more {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+/* ------------------------------------------------------------ the grid */
+
+#board {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 14px;
+}
+
+#names {
+    padding-top: 24px;
+    background: var(--desk);
+    border-right: 1px solid var(--line-strong);
+}
+
+#names button {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    align-items: center;
+    width: 100%;
+    height: var(--row);
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--dim);
+    font-size: 13px;
+}
+
+#names button:hover {
+    background: var(--raised);
+    color: var(--text);
+}
+
+/* The key on the computer keyboard that plays the row */
+#names small {
+    color: var(--dim);
+    font-size: 11px;
+    font-weight: 400;
+}
+
+#names .lane {
+    display: flex;
+    align-items: center;
+    padding-left: 7px;
+    border-top: 1px solid var(--line-strong);
+    color: var(--dim);
+    font-size: 12px;
+}
+
+#chords, #arp {
+    position: relative;
+    border-top: 1px solid var(--line-strong);
+    background: var(--desk);
+}
+
+#chords, #names .chords {
+    height: 37px;
+}
+
+#arp, #names .arp {
+    height: 45px;
+}
+
+#chords select {
+    position: absolute;
+    top: 3px;
+    height: 29px;
+    padding: 0 4px;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-weight: 600;
+    text-align: center;
+    text-align-last: center;
+    appearance: none;
+    cursor: pointer;
+}
+
+#chords select:hover {
+    border-color: var(--dim);
+}
+
+#chords select.none {
+    background: none;
+    color: var(--dim);
+    font-weight: 400;
+}
+
+#chords select.on {
+    border-color: var(--steel);
+    color: var(--steel);
+}
+
+#chords option {
+    background: var(--raised);
+    color: var(--text);
+}
+
+#arp svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.muted {
+    opacity: 0.35;
+}
+
+.track {
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.track input[type="range"] {
+    width: 80px;
+}
+
+#record[aria-pressed="true"] {
+    background: var(--bad);
+    border-color: var(--bad);
+    color: var(--copper-ink);
+    font-weight: 600;
+}
+
+#names .root {
+    color: var(--copper);
+    font-weight: 600;
+}
+
+#scroll {
+    position: relative;
+    overflow-x: auto;
+}
+
+#ruler {
+    position: relative;
+    height: 24px;
+    background: var(--desk);
+    cursor: pointer;
+}
+
+#ruler span {
+    position: absolute;
+    top: 3px;
+    padding-left: 5px;
+    color: var(--dim);
+    font-size: 12px;
+    pointer-events: none;
+}
+
+#grid {
+    position: relative;
+    cursor: cell;
+    user-select: none;
+}
+
+#grid > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.note {
+    position: absolute;
+    height: calc(var(--row) - 4px);
+    margin: 2px 0 0 1px;
+    background: var(--copper);
+    border-radius: 4px;
+    cursor: grab;
+    touch-action: none;
+}
+
+.note.on {
+    background: #ffd9b3;
+}
+
+.note i {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(9px, 45%);
+    border-right: 3px solid rgba(42, 26, 11, 0.45);
+    border-radius: 0 4px 4px 0;
+    cursor: ew-resize;
+}
+
+#head {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 2px;
+    background: var(--steel);
+    pointer-events: none;
+}
+
+#hint {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 42%;
+    text-align: center;
+    color: var(--dim);
+    font-size: 16px;
+    pointer-events: none;
+}
+
+/* ------------------------------------------------------------ transport */
+
+#play {
+    min-width: 96px;
+}
+
+#beats {
+    display: flex;
+    gap: 6px;
+    min-width: 94px;
+}
+
+#beats i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--line);
+}
+
+#beats i.on {
+    background: var(--steel);
+}
+
+#beats i.on:first-child {
+    background: var(--copper);
+}
+
+#export {
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+#toast {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: calc(100vw - 32px);
+    padding: 9px 14px;
+    background: var(--raised);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+}
+
+#toast button {
+    background: none;
+    border: 0;
+    color: var(--copper);
+    font-weight: 600;
+}
+
+@media (max-width: 800px) {
+    #app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 190px minmax(0, 1fr);
+    }
+
+    #rail {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    #stage {
+        padding: 12px;
+    }
+}
+</style>
+</head>
+<body>
+<div id="app">
+    <aside id="rail">
+        <header>
+            <h1>Melody creator</h1>
+            <button class="btn" id="newMelody">New melody</button>
+        </header>
+        <ul id="list"></ul>
+    </aside>
+
+    <main id="stage">
+        <div class="line">
+            <input id="title" aria-label="Name of the melody" maxlength="100" spellcheck="false" autocomplete="off">
+            <span id="saved" class="dim" role="status"></span>
+            <div class="group">
+                <button class="btn" id="undo" title="Undo (Ctrl+Z)">Undo</button>
+                <button class="btn" id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+            </div>
+        </div>
+
+        <div class="line">
+            <div class="group" title="Only the notes of this key are shown. Changing it moves the melody along.">
+                <label for="root">Key</label>
+                <select class="field" id="root"></select>
+                <select class="field" id="scale" aria-label="Major or minor">
+                    <option value="major">major</option>
+                    <option value="minor">minor</option>
+                </select>
+            </div>
+            <div class="group" title="Beats per minute">
+                <label for="tempo">Tempo</label>
+                <input class="field num" id="tempo" type="number" min="40" max="220">
+                <input id="tempoSlide" type="range" min="40" max="220" aria-label="Tempo">
+            </div>
+            <div class="group" title="Beats in a bar">
+                <label for="meter">Beat</label>
+                <select class="field" id="meter">
+                    <option>4/4</option>
+                    <option>3/4</option>
+                    <option>6/8</option>
+                </select>
+            </div>
+            <div class="group" title="The click is heard here only, never in the exported file">
+                <button class="btn" id="metronome" title="Metronome on or off (M)">Metronome</button>
+                <input id="volume" type="range" min="0" max="100" aria-label="Metronome volume">
+            </div>
+            <button class="btn" id="moreButton" aria-expanded="false" aria-controls="more">More</button>
+        </div>
+
+        <div class="line" id="more" hidden>
+            <div class="group">
+                <label for="bars">Length</label>
+                <select class="field" id="bars">
+                    <option value="4">4 bars</option>
+                    <option value="8">8 bars</option>
+                    <option value="16">16 bars</option>
+                </select>
+            </div>
+            <div class="group" title="The shortest note a square stands for">
+                <label for="step">Squares</label>
+                <select class="field" id="step">
+                    <option value="2">Eighths</option>
+                    <option value="1">Sixteenths</option>
+                </select>
+            </div>
+            <div class="group">
+                <span>Octave</span>
+                <button class="btn" id="lower" title="The whole melody an octave down">Lower</button>
+                <button class="btn" id="higher" title="The whole melody an octave up">Higher</button>
+            </div>
+            <button class="btn" id="clear">Clear all notes</button>
+        </div>
+
+        <div id="board">
+            <div id="names"></div>
+            <div id="scroll">
+                <div id="ruler" title="Click to play from here"></div>
+                <div id="grid"></div>
+                <div id="chords"></div>
+                <div id="arp"></div>
+                <div id="head"></div>
+            </div>
+        </div>
+
+        <div class="line">
+            <button class="btn main" id="play" title="Play or stop (Space)">Play</button>
+            <button class="btn" id="record" title="One bar of clicks, then play with the letters shown beside the notes">Record</button>
+            <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
+            <div id="beats" aria-hidden="true"></div>
+            <div class="group" title="Moves what you record to the nearest beat">
+                <label for="quantize">Quantize</label>
+                <select class="field" id="quantize">
+                    <option value="4">Quarters</option>
+                    <option value="2">Eighths</option>
+                    <option value="1">Sixteenths</option>
+                    <option value="0">Off</option>
+                </select>
+                <button class="btn" id="quantizeNow" title="Moves the notes already there to the nearest beat">Apply to all notes</button>
+            </div>
+        </div>
+
+        <div class="line" id="tracks">
+            <div class="group track">
+                <button class="btn" id="melodyOn">Melody</button>
+                <input id="melodyVolume" type="range" min="5" max="100" aria-label="Melody volume">
+            </div>
+            <div class="group track">
+                <button class="btn" id="chordsOn">Chords</button>
+                <input id="chordsVolume" type="range" min="5" max="100" aria-label="Chords volume">
+                <button class="btn" id="suggest" title="Chords that fit the melody, bar by bar">Suggest chords</button>
+                <button class="btn" id="noChords">Clear</button>
+            </div>
+            <div class="group track" title="Plays the notes of the chords one by one">
+                <button class="btn" id="arpOn">Arpeggio</button>
+                <input id="arpVolume" type="range" min="5" max="100" aria-label="Arpeggio volume">
+                <select class="field" id="pattern" aria-label="Arpeggio pattern">
+                    <option value="up">Up</option>
+                    <option value="down">Down</option>
+                    <option value="updown">Up and down</option>
+                    <option value="broken">Broken</option>
+                </select>
+                <select class="field" id="rate" aria-label="Arpeggio speed">
+                    <option value="4">Quarters</option>
+                    <option value="2">Eighths</option>
+                    <option value="1">Sixteenths</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="line" id="export">
+            <button class="btn main" id="mp3">Export MP3</button>
+            <button class="btn" id="midi" title="The notes themselves. Mureka's developer documentation recommends this format for melodies">MIDI</button>
+            <select class="field" id="what" aria-label="What to export">
+                <option value="heard">Tracks that are on</option>
+                <option value="melody">Melody alone</option>
+            </select>
+            <div class="group">
+                <label for="times">Repeat</label>
+                <select class="field" id="times">
+                    <option value="1">Once</option>
+                    <option value="2">Twice</option>
+                    <option value="4">4 times</option>
+                </select>
+            </div>
+            <span id="length" class="dim num"></span>
+            <button class="btn push" id="describe" title="Copies the key, tempo and beat as text, to paste into a style prompt">Copy description</button>
+        </div>
+    </main>
+</div>
+<div id="toast" role="status" hidden><span></span><button hidden></button></div>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+// Time is counted in sixteenth notes, called ticks here. Pitch is counted in
+// steps of the key from the lowest row, so a note can never be outside the key.
+const ROWS = 15;
+const SCALES = {
+    major: [0, 2, 4, 5, 7, 9, 11],
+    minor: [0, 2, 3, 5, 7, 8, 10],
+};
+const ROOTS = {
+    major: ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"],
+    minor: ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"],
+};
+
+// Sharps (above zero) or flats (below) of each key, for the MIDI file
+const SIGNATURES = {
+    major: [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5],
+    minor: [-3, 4, -1, -6, 1, -4, 3, -2, 5, 0, -5, 2],
+};
+
+// bar: ticks in a bar, beat: ticks in a beat of the tempo, click: ticks
+// between clicks, strong: ticks between the clicks that stand out
+const METERS = {
+    "4/4": {bar: 16, beat: 4, click: 4, strong: 16},
+    "3/4": {bar: 12, beat: 4, click: 4, strong: 12},
+    "6/8": {bar: 12, beat: 6, click: 2, strong: 6},
+};
+
+// Which of the four notes of a chord an arpeggio plays, in order
+const PATTERNS = {
+    up: [0, 1, 2, 3],
+    down: [3, 2, 1, 0],
+    updown: [0, 1, 2, 3, 2, 1],
+    broken: [0, 2, 1, 2],
+};
+
+// How welcome each chord of the key is when chords are suggested
+const LIKED = {
+    major: [0.15, 0, -0.05, 0.1, 0.1, 0.1, -0.3],
+    minor: [0.15, -0.3, 0.1, 0.1, 0.05, 0.1, 0.1],
+};
+
+// The keys of the computer keyboard by their place, so that they work with
+// every layout: the middle letter row for the low octave, the one above for
+// the high
+const KEYS = ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT",
+    "KeyY", "KeyU", "KeyI"];
+
+let melodies = [];
+let melody = null;
+let undoStack = [];
+let redoStack = [];
+
+/* ------------------------------------------------------------ the melody */
+
+function clone(value) {
+    return JSON.parse(JSON.stringify(value));
+}
+
+function clamp(value, low, high) {
+    return Math.min(high, Math.max(low, value));
+}
+
+function freshTracks() {
+    return {
+        melody: {on: true, volume: 90},
+        chords: {on: true, volume: 60},
+        arp: {on: false, volume: 60, pattern: "up", rate: 2},
+    };
+}
+
+function freshMelody() {
+    const id = [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, "0")).join("");
+    let number = 1;
+
+    while (melodies.some(m => m.title === "Melody " + number)) {
+        number++;
+    }
+
+    return {id, title: "Melody " + number, root: 9, scale: "minor", tempo: 90, meter: "4/4", bars: 8, step: 2,
+        octave: 0, notes: [], chords: Array(16).fill(null), tracks: freshTracks(), updated: 0};
+}
+
+// Take a melody from a file, with anything missing or impossible in it set right
+function readMelody(raw) {
+    const base = freshMelody();
+    const whole = (value, low, high, other) => Number.isFinite(value) ? clamp(Math.round(value), low, high) : other;
+    const notes = Array.isArray(raw.notes) ? raw.notes : [];
+    const chords = Array.isArray(raw.chords) ? raw.chords : [];
+    const tracks = freshTracks();
+
+    for (const [name, track] of Object.entries(tracks)) {
+        const saved = raw.tracks?.[name] ?? {};
+        track.on = typeof saved.on === "boolean" ? saved.on : track.on;
+        track.volume = whole(saved.volume, 5, 100, track.volume);
+    }
+
+    if (Object.hasOwn(PATTERNS, raw.tracks?.arp?.pattern)) {
+        tracks.arp.pattern = raw.tracks.arp.pattern;
+    }
+
+    if ([1, 2, 4].includes(raw.tracks?.arp?.rate)) {
+        tracks.arp.rate = raw.tracks.arp.rate;
+    }
+
+    return {
+        id: raw.id,
+        title: typeof raw.title === "string" ? raw.title : base.title,
+        root: whole(raw.root, 0, 11, base.root),
+        scale: Object.hasOwn(SCALES, raw.scale) ? raw.scale : base.scale,
+        tempo: whole(raw.tempo, 40, 220, base.tempo),
+        meter: Object.hasOwn(METERS, raw.meter) ? raw.meter : base.meter,
+        bars: [4, 8, 16].includes(raw.bars) ? raw.bars : base.bars,
+        step: [1, 2].includes(raw.step) ? raw.step : base.step,
+        octave: whole(raw.octave, -1, 2, 0),
+        chords: base.chords.map((_, i) => Number.isInteger(chords[i]) && chords[i] >= 0 && chords[i] < 7 ? chords[i] : null),
+        tracks,
+        notes: notes.filter(n => n && Number.isInteger(n.d) && Number.isFinite(n.s) && Number.isFinite(n.l)
+            && n.d >= 0 && n.d < ROWS && n.s >= 0 && n.s < 256 && n.l > 0 && n.l <= 256)
+            .map(n => ({d: n.d, s: n.s, l: n.l})),
+        updated: whole(raw.updated, 0, Number.MAX_SAFE_INTEGER, 0),
+    };
+}
+
+function totalTicks(m = melody) {
+    return m.bars * METERS[m.meter].bar;
+}
+
+function tickSeconds(m = melody) {
+    return 60 / m.tempo / METERS[m.meter].beat;
+}
+
+function midiOf(row, m = melody) {
+    return 48 + m.root + 12 * m.octave + SCALES[m.scale][row % 7] + 12 * Math.floor(row / 7);
+}
+
+// The notes that are heard: those after the end are kept but silent, and one
+// reaching past the end is cut there
+function heardNotes(m = melody) {
+    const end = totalTicks(m);
+
+    return m.notes.filter(n => n.s < end).map(n => ({d: n.d, s: n.s, l: Math.min(n.l, end - n.s)}));
+}
+
+// The name of a row, with each letter used once as in written music
+function noteName(row, m = melody) {
+    const letters = "CDEFGAB";
+    const plain = [0, 2, 4, 5, 7, 9, 11];
+    const letter = (letters.indexOf(ROOTS[m.scale][m.root][0]) + row) % 7;
+    const off = (midiOf(row, m) - plain[letter] + 18) % 12 - 6;
+
+    return letters[letter] + (off > 0 ? "♯".repeat(off) : "♭".repeat(-off));
+}
+
+// The name of the chord built on a step of the key, such as Am or Bdim
+function chordName(chord, m = melody) {
+    const third = midiOf(chord + 2, m) - midiOf(chord, m);
+    const fifth = midiOf(chord + 4, m) - midiOf(chord, m);
+
+    return noteName(chord, m) + (fifth === 6 ? "dim" : third === 3 ? "m" : "");
+}
+
+// The three notes of a chord, each in the octave that starts at a pitch, so
+// that one chord moves gently to the next
+function chordPitches(chord, lowest, m = melody) {
+    return [0, 2, 4].map(up => lowest + (midiOf(chord + up, m) - lowest + 120) % 12).sort((a, b) => a - b);
+}
+
+// Everything that is played, as pitches: the melody, the chords with a bass
+// note under them, and the arpeggio made from the chords
+function allParts(m = melody) {
+    const {bar} = METERS[m.meter];
+    const {pattern, rate} = m.tracks.arp;
+    const parts = heardNotes(m).map(n => ({track: "melody", pitch: midiOf(n.d, m), s: n.s, l: n.l}));
+
+    m.chords.slice(0, m.bars).forEach((chord, i) => {
+
+        if (chord === null) {
+            return;
+        }
+
+        const [bass] = chordPitches(chord, 36, m).filter(p => (p - midiOf(chord, m)) % 12 === 0);
+
+        for (const pitch of [bass, ...chordPitches(chord, 52, m)]) {
+            parts.push({track: "chords", pitch, s: i * bar, l: bar});
+        }
+
+        const three = chordPitches(chord, 60, m);
+        const four = [...three, three[0] + 12];
+
+        for (let t = 0; t < bar; t += rate) {
+            const pitch = four[PATTERNS[pattern][t / rate % PATTERNS[pattern].length]];
+            parts.push({track: "arp", pitch, s: i * bar + t, l: rate});
+        }
+    });
+
+    return parts;
+}
+
+// A chord for each bar, by how much of the bar's melody is in the chord
+function suggestChords(m = melody) {
+    const {bar, beat} = METERS[m.meter];
+    const notes = heardNotes(m);
+    const used = Math.ceil(Math.max(0, ...notes.map(n => n.s + n.l)) / bar);
+    const chords = Array(16).fill(null);
+
+    for (let i = 0; i < used; i++) {
+        const before = i ? chords[i - 1] : null;
+        const heard = notes.map(n => {
+            const from = Math.max(n.s, i * bar);
+            const long = Math.min(n.s + n.l, (i + 1) * bar) - from;
+
+            // A note on the beat says more about the chord than one between
+            return {step: n.d % 7, weight: long * (from % beat === 0 ? 1.5 : 1)};
+        }).filter(n => n.weight > 0);
+
+        // A silent bar keeps the chord before it
+        if (!heard.length) {
+            chords[i] = before ?? 0;
+            continue;
+        }
+
+        const whole = heard.reduce((sum, n) => sum + n.weight, 0);
+        let best = -Infinity;
+
+        for (let chord = 0; chord < 7; chord++) {
+            const inside = [chord, (chord + 2) % 7, (chord + 4) % 7];
+            const fits = heard.reduce((sum, n) => sum + (inside.includes(n.step) ? n.weight : -n.weight / 2), 0);
+            const score = fits / whole + LIKED[m.scale][chord] - (chord === before ? 0.15 : 0)
+                + (i === used - 1 && chord === 0 ? 0.2 : 0);
+
+            if (score > best) {
+                best = score;
+                chords[i] = chord;
+            }
+        }
+    }
+
+    return chords;
+}
+
+function quantized(value, to) {
+    return Math.round(value / to) * to;
+}
+
+function pretty(root) {
+    return root.replace("#", "♯").replace("b", "♭");
+}
+
+function keyName(m = melody) {
+    return pretty(ROOTS[m.scale][m.root]) + " " + m.scale;
+}
+
+// Put a note among others. One note sounds at a time: what the new one covers
+// of the others is cut away
+function withNote(others, note) {
+    const end = note.s + note.l;
+    const kept = [];
+
+    for (const o of others) {
+        const last = o.s + o.l;
+
+        if (last <= note.s || o.s >= end) {
+            kept.push(o);
+        } else if (o.s < note.s) {
+            kept.push({...o, l: note.s - o.s});
+        } else if (last > end) {
+            kept.push({...o, s: end, l: last - end});
+        }
+    }
+
+    return [...kept, note].sort((a, b) => a.s - b.s);
+}
+
+/* ------------------------------------------------------------ changes, undo, saving */
+
+function change(parts) {
+    keepTake();
+    const before = clone(melody);
+    const after = {...melody, ...parts};
+
+    if (JSON.stringify(before) === JSON.stringify(after)) {
+        draw();
+        return;
+    }
+
+    undoStack.push(before);
+    redoStack = [];
+    settle(after);
+}
+
+function settle(next) {
+    melody = {...clone(next), updated: Date.now()};
+    const at = melodies.findIndex(m => m.id === melody.id);
+
+    if (at >= 0) {
+        melodies[at] = melody;
+    } else {
+        melodies.push(melody);
+    }
+
+    draw();
+    drawList();
+    saveSoon();
+}
+
+function step(from, to) {
+
+    if (drag) {
+        return;
+    }
+
+    // What is being recorded becomes one change first, and is then undone
+    if (take) {
+        stop();
+    }
+
+    if (!from.length) {
+        return;
+    }
+
+    to.push(clone(melody));
+    settle(from.pop());
+}
+
+// Melodies waiting to be written, by id, and the writing under way
+const waiting = new Map();
+let saveTimer = 0;
+let saving = null;
+
+function send(path, options = {}) {
+    return fetch(path, {...options, headers: {"X-Melody-Creator": "1"}}).then(async answer => {
+
+        if (!answer.ok) {
+            const told = await answer.json().catch(() => ({}));
+            throw new Error(told.error || "the program answered " + answer.status);
+        }
+
+        return answer;
+    });
+}
+
+function showSaved(text, bad = false) {
+    $("saved").textContent = text;
+    $("saved").classList.toggle("bad", bad);
+}
+
+function saveSoon() {
+    waiting.set(melody.id, melody);
+    showSaved("Saving");
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 400);
+}
+
+// Write what waits, one at a time, so that an older version never lands last
+async function saveNow() {
+    clearTimeout(saveTimer);
+
+    if (saving) {
+        return saving;
+    }
+
+    saving = (async () => {
+
+        while (waiting.size) {
+            const [id, next] = waiting.entries().next().value;
+
+            try {
+                await send("/api/melodies/" + id, {method: "PUT", body: JSON.stringify(next)});
+            } catch {
+                showSaved("Not saved. Is the program still running?", true);
+                saveTimer = setTimeout(saveNow, 3000);
+                return;
+            }
+
+            // It may have changed again, or been deleted, while it was written
+            if (waiting.get(id) === next) {
+                waiting.delete(id);
+            }
+        }
+
+        showSaved("Saved");
+    })();
+
+    await saving;
+    saving = null;
+}
+
+window.addEventListener("pagehide", () => {
+
+    for (const [id, next] of waiting) {
+        send("/api/melodies/" + id, {method: "PUT", body: JSON.stringify(next), keepalive: true}).catch(() => {});
+    }
+});
+
+function openMelody(next) {
+    stop();
+    melody = next;
+    undoStack = [];
+    redoStack = [];
+    startTick = 0;
+    showSaved("");
+    localStorage.setItem("melody.open", melody.id);
+    draw();
+    drawList();
+    $("scroll").scrollLeft = 0;
+}
+
+async function deleteMelody(gone) {
+
+    if (gone.id === melody.id) {
+        stop();
+        gone = melody;
+    }
+
+    waiting.delete(gone.id);
+
+    // A write under way would bring it back
+    await saving;
+
+    try {
+        await send("/api/melodies/" + gone.id, {method: "DELETE"});
+    } catch (e) {
+        toast("Could not delete it: " + e.message);
+        return;
+    }
+
+    melodies = melodies.filter(m => m.id !== gone.id);
+
+    if (melody.id === gone.id) {
+        openMelody(newestFirst()[0] || freshMelody());
+    } else {
+        drawList();
+    }
+
+    toast("Deleted " + gone.title, "Undo", () => {
+        melodies.push(gone);
+        waiting.set(gone.id, gone);
+        openMelody(gone);
+        saveNow();
+    });
+}
+
+/* ------------------------------------------------------------ drawing */
+
+function squareWidth() {
+    const squares = totalTicks() / melody.step;
+    const least = melody.step === 1 ? 15 : 20;
+
+    return Math.max(least, $("scroll").clientWidth / squares);
+}
+
+function tickWidth() {
+    return squareWidth() / melody.step;
+}
+
+function draw() {
+    const m = melody;
+
+    $("root").replaceChildren(...ROOTS[m.scale].map((name, i) => new Option(pretty(name), i)));
+    $("root").value = m.root;
+
+    for (const id of ["scale", "tempo", "meter", "bars", "step"]) {
+        $(id).value = m[id];
+    }
+
+    // Not while it is being typed in, which would move the cursor
+    if ($("title").value !== m.title) {
+        $("title").value = m.title;
+    }
+
+    $("tempoSlide").value = m.tempo;
+    $("lower").disabled = m.octave <= -1;
+    $("higher").disabled = m.octave >= 2;
+    $("undo").disabled = !undoStack.length;
+    $("redo").disabled = !redoStack.length;
+    $("clear").disabled = $("quantizeNow").disabled = !m.notes.length;
+    $("suggest").disabled = !heardNotes(m).length;
+    $("noChords").disabled = m.chords.every(c => c === null);
+    $("pattern").value = m.tracks.arp.pattern;
+    $("rate").value = m.tracks.arp.rate;
+
+    for (const [name, track] of Object.entries(m.tracks)) {
+        $(name + "On").setAttribute("aria-pressed", track.on);
+        $(name + "Volume").value = track.volume;
+    }
+
+    setVolumes();
+    document.title = m.title + " - Melody creator";
+
+    drawBoard();
+    drawNotes(m.notes);
+    drawExport();
+}
+
+function drawBoard() {
+    const names = [];
+
+    for (let row = ROWS - 1; row >= 0; row--) {
+        const b = document.createElement("button");
+        const root = row % 7 === 0;
+
+        const key = document.createElement("small");
+        key.textContent = KEYS[row].slice(3);
+
+        // The octave number, on the key's own note only
+        b.append(key, noteName(row) + (root ? Math.floor(midiOf(row) / 12) - 1 : ""));
+        b.className = root ? "root" : "";
+        b.title = "Hear this note (" + KEYS[row].slice(3) + ")";
+        b.tabIndex = -1;
+        b.onclick = () => hear(row);
+        names.push(b);
+    }
+
+    for (const [name, words] of [["chords", "Chords"], ["arp", "Arpeggio"]]) {
+        const lane = document.createElement("div");
+        lane.className = "lane " + name;
+        lane.textContent = words;
+        names.push(lane);
+    }
+
+    $("names").replaceChildren(...names);
+
+    const meter = METERS[melody.meter];
+    const width = totalTicks() * tickWidth();
+    const height = ROWS * 25;
+    let lines = "";
+
+    for (let row = 0; row < ROWS; row++) {
+        const y = (ROWS - 1 - row) * 25;
+
+        // The rows of the key's own note are tinted
+        if (row % 7 === 0) {
+            lines += `<rect x="0" y="${y}" width="${width}" height="25" fill="#e5a46a" fill-opacity="0.09"/>`;
+        }
+
+        lines += `<path d="M0 ${y + 0.5}H${width}" stroke="#212b38"/>`;
+    }
+
+    for (let tick = 0; tick < totalTicks(); tick += melody.step) {
+        const colour = tick % meter.bar === 0 ? "#5a6c85" : tick % meter.beat === 0 ? "#2f3b4d" : "#1d2632";
+
+        lines += `<path d="M${tick * tickWidth() + 0.5} 0V${height}" stroke="${colour}"/>`;
+    }
+
+    $("grid").style.width = $("ruler").style.width = width + "px";
+    $("grid").style.height = height + "px";
+    $("grid").innerHTML = `<svg aria-hidden="true">${lines}</svg><div id="notes"></div>`
+        + `<div id="hint">Click anywhere to place your first note</div>`;
+
+    $("ruler").replaceChildren(...Array.from({length: melody.bars}, (_, i) => {
+        const s = document.createElement("span");
+        s.textContent = i + 1;
+        s.style.left = i * meter.bar * tickWidth() + "px";
+        return s;
+    }));
+
+    drawChords();
+    $("beats").replaceChildren(...Array.from({length: meter.bar / meter.click}, () => document.createElement("i")));
+    drawHead(playing ? shownTick : startTick);
+}
+
+// The two lanes under the grid: a chord to choose for each bar, and what the
+// arpeggio makes of them
+function drawChords() {
+    const {bar} = METERS[melody.meter];
+    const wide = tickWidth();
+    const {tracks} = melody;
+
+    $("chords").style.width = $("arp").style.width = totalTicks() * wide + "px";
+    $("chords").classList.toggle("muted", !tracks.chords.on);
+    $("arp").classList.toggle("muted", !tracks.arp.on);
+
+    $("chords").replaceChildren(...melody.chords.slice(0, melody.bars).map((chord, i) => {
+        const e = document.createElement("select");
+        e.append(new Option(chord === null ? "+" : "No chord", ""), ...SCALES.major.map((_, c) => new Option(chordName(c), c)));
+        e.value = chord ?? "";
+        e.className = chord === null ? "none" : "";
+        e.title = "Chord of bar " + (i + 1);
+        e.setAttribute("aria-label", e.title);
+        e.style.left = i * bar * wide + 3 + "px";
+        e.style.width = bar * wide - 5 + "px";
+        e.onchange = () => {
+            const chords = [...melody.chords];
+            chords[i] = e.value === "" ? null : Number(e.value);
+            change({chords});
+        };
+        return e;
+    }));
+
+    const bits = allParts().filter(p => p.track === "arp").map(p =>
+        `<rect x="${p.s * wide + 1}" y="${40 - (p.pitch - 60) * 1.6}" width="${Math.max(2, p.l * wide - 2)}" height="3" rx="1" fill="#8ab8e2"/>`);
+    $("arp").innerHTML = `<svg aria-hidden="true">${bits.join("")}</svg>`;
+}
+
+function drawNotes(notes) {
+    const wide = tickWidth();
+    const focused = document.activeElement.classList.contains("note") ? document.activeElement.dataset.s : null;
+
+    $("notes").replaceChildren(...heardNotes({...melody, notes}).map(n => {
+        const e = document.createElement("div");
+        e.className = "note";
+        e.tabIndex = 0;
+        e.dataset.s = n.s;
+        e.dataset.end = n.s + n.l;
+        e.setAttribute("role", "button");
+        e.setAttribute("aria-label", noteName(n.d) + ", bar " + (Math.floor(n.s / METERS[melody.meter].bar) + 1)
+            + ". Arrow keys move it, Shift and arrow keys change its length, Delete removes it");
+        e.style.left = n.s * wide + "px";
+        e.style.top = (ROWS - 1 - n.d) * 25 + "px";
+        e.style.width = n.l * wide - 2 + "px";
+        e.append(document.createElement("i"));
+        return e;
+    }));
+
+    $("hint").hidden = notes.length > 0;
+
+    if (focused !== null) {
+        focusNote(focused);
+    }
+}
+
+function focusNote(tick) {
+    document.querySelector(`.note[data-s="${tick}"]`)?.focus({preventScroll: true});
+}
+
+function newestFirst() {
+    return [...melodies].sort((a, b) => b.updated - a.updated);
+}
+
+function drawList() {
+    const items = newestFirst();
+
+    // One not changed yet is shown first, and is not saved until it is
+    if (!melodies.some(m => m.id === melody.id)) {
+        items.unshift(melody);
+    }
+
+    $("list").replaceChildren(...items.map(m => {
+        const li = document.createElement("li");
+        const open = document.createElement("button");
+        const words = document.createElement("span");
+        const title = document.createElement("b");
+        const about = document.createElement("span");
+        const bits = heardNotes(m).map(n =>
+            `<rect x="${n.s / totalTicks(m) * 42 + 2}" y="${28 - n.d * 1.8}" width="${Math.max(1, n.l / totalTicks(m) * 42 - 0.4)}" height="2" fill="#e5a46a"/>`);
+
+        open.className = "open";
+        open.innerHTML = `<svg viewBox="0 0 46 34" aria-hidden="true">${bits.join("")}</svg>`;
+        open.setAttribute("aria-current", m.id === melody.id);
+        title.textContent = m.title || "Untitled";
+        about.textContent = keyName(m) + ", " + m.tempo;
+        words.append(title, about);
+        open.append(words);
+        open.onclick = () => m.id === melody.id || openMelody(m);
+        li.append(open);
+
+        if (melodies.includes(m)) {
+            const drop = document.createElement("button");
+            drop.className = "drop";
+            drop.textContent = "✕";
+            drop.title = "Delete";
+            drop.setAttribute("aria-label", "Delete " + m.title);
+            drop.onclick = () => deleteMelody(m);
+            li.append(drop);
+        }
+
+        return li;
+    }));
+}
+
+let toastTimer = 0;
+
+function toast(text, action, run) {
+    const [words, button] = $("toast").children;
+
+    words.textContent = text;
+    button.hidden = !action;
+    button.textContent = action || "";
+    button.onclick = () => {
+        $("toast").hidden = true;
+        run();
+    };
+    $("toast").hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $("toast").hidden = true, action ? 9000 : 5000);
+}
+
+/* ------------------------------------------------------------ the mouse on the grid */
+
+let drag = null;
+
+function placeOf(e) {
+    const box = $("grid").getBoundingClientRect();
+
+    return {
+        square: clamp(Math.floor((e.clientX - box.left) / squareWidth()), 0, totalTicks() / melody.step - 1),
+        row: clamp(ROWS - 1 - Math.floor((e.clientY - box.top) / 25), 0, ROWS - 1),
+    };
+}
+
+// The longest a note may be before it meets the next one or the end
+function room(others, start) {
+    return Math.min(totalTicks(), ...others.filter(o => o.s > start).map(o => o.s)) - start;
+}
+
+$("grid").addEventListener("pointerdown", e => {
+
+    if (e.button !== 0 || drag) {
+        return;
+    }
+
+    // Editing by mouse ends a recording
+    if (take) {
+        stop();
+    }
+
+    const on = e.target.closest(".note");
+    const {square, row} = placeOf(e);
+
+    if (on) {
+        const note = melody.notes.find(n => n.s === Number(on.dataset.s));
+        const others = melody.notes.filter(n => n !== note);
+        drag = {kind: e.target.tagName === "I" ? "size" : "move", note, others, now: note};
+    } else {
+        const start = square * melody.step;
+        const note = {d: row, s: start, l: Math.min(melody.step, room(melody.notes, start))};
+        drag = {kind: "new", note, others: melody.notes, now: note};
+        drawNotes(withNote(drag.others, note));
+        hearIfQuiet(row);
+    }
+
+    Object.assign(drag, {x: e.clientX, y: e.clientY, moved: false, pointer: e.pointerId});
+    $("grid").setPointerCapture(e.pointerId);
+});
+
+$("grid").addEventListener("pointermove", e => {
+
+    if (!drag || e.pointerId !== drag.pointer) {
+        return;
+    }
+
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) {
+        return;
+    }
+
+    drag.moved = true;
+    const {note, others} = drag;
+    const {square, row} = placeOf(e);
+    const before = drag.now;
+
+    if (drag.kind === "move") {
+        const by = Math.round((e.clientX - drag.x) / squareWidth()) * melody.step;
+        const from = placeOf({clientX: drag.x, clientY: drag.y}).row;
+        drag.now = {
+            d: clamp(note.d + row - from, 0, ROWS - 1),
+            s: clamp(note.s + by, 0, Math.max(0, totalTicks() - note.l)),
+            l: note.l,
+        };
+    } else {
+        const longest = room(others, note.s);
+        const wanted = (square + 1) * melody.step - note.s;
+        drag.now = {...note, l: clamp(wanted, Math.min(melody.step, longest), longest)};
+    }
+
+    if (JSON.stringify(before) !== JSON.stringify(drag.now)) {
+        drawNotes(withNote(others, drag.now));
+
+        if (before.d !== drag.now.d) {
+            hearIfQuiet(drag.now.d);
+        }
+    }
+});
+
+$("grid").addEventListener("pointerup", e => {
+
+    if (!drag || e.pointerId !== drag.pointer) {
+        return;
+    }
+
+    const {kind, moved, others, now} = drag;
+    drag = null;
+
+    // A plain click on a note takes it away
+    change({notes: kind !== "new" && !moved ? others : withNote(others, now)});
+});
+
+// The browser took the gesture for something else, such as scrolling by touch
+$("grid").addEventListener("pointercancel", () => {
+    drag = null;
+    drawNotes(melody.notes);
+});
+
+$("grid").addEventListener("keydown", e => {
+
+    if (!e.target.classList.contains("note") || e.ctrlKey || e.metaKey || e.altKey || drag) {
+        return;
+    }
+
+    const note = melody.notes.find(n => n.s === Number(e.target.dataset.s));
+    const others = melody.notes.filter(n => n !== note);
+    const across = {ArrowLeft: -melody.step, ArrowRight: melody.step}[e.key] || 0;
+    const up = {ArrowUp: 1, ArrowDown: -1}[e.key] || 0;
+
+    if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        change({notes: others});
+    } else if (e.shiftKey && across) {
+        e.preventDefault();
+        const longest = room(others, note.s);
+        change({notes: withNote(others, {...note,
+            l: clamp(note.l + across, Math.min(melody.step, longest), longest)})});
+    } else if (across || up) {
+        e.preventDefault();
+        const next = {
+            d: clamp(note.d + up, 0, ROWS - 1),
+            s: clamp(note.s + across, 0, Math.max(0, totalTicks() - note.l)),
+            l: note.l,
+        };
+        change({notes: withNote(others, next)});
+        focusNote(next.s);
+
+        if (up) {
+            hearIfQuiet(next.d);
+        }
+    }
+});
+
+/* ------------------------------------------------------------ sound */
+
+let audio = null;
+let speaker = null;
+
+function wakeAudio() {
+
+    if (!audio) {
+        audio = new AudioContext();
+        speaker = audio.createGain();
+        speaker.gain.value = 0.55;
+        speaker.connect(audio.destination);
+    }
+
+    if (audio.state !== "running") {
+        audio.resume();
+    }
+}
+
+// One sung note: a buzzing tone through the resonances of an "ah", with a
+// little vibrato when it is held. The same code plays here and in the export
+function sing(ctx, out, midi, at, seconds) {
+    const pitch = 440 * 2 ** ((midi - 69) / 12);
+    const end = at + Math.max(0.07, seconds - 0.03);
+    const voice = ctx.createOscillator();
+    const loudness = ctx.createGain();
+    const parts = [[750, 5, 1.0], [1200, 7, 0.55], [2700, 9, 0.22]];
+
+    voice.type = "sawtooth";
+    voice.frequency.value = pitch;
+
+    for (const [frequency, q, level] of parts) {
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        filter.type = "bandpass";
+        filter.frequency.value = frequency;
+        filter.Q.value = q;
+        gain.gain.value = level;
+        voice.connect(filter).connect(gain).connect(loudness);
+    }
+
+    // The tone itself under the resonances keeps the pitch clear
+    const body = ctx.createBiquadFilter();
+    const bodyGain = ctx.createGain();
+    body.type = "lowpass";
+    body.frequency.value = pitch * 1.5;
+    bodyGain.gain.value = 0.45;
+    voice.connect(body).connect(bodyGain).connect(loudness);
+
+    if (seconds > 0.4) {
+        const vibrato = ctx.createOscillator();
+        const depth = ctx.createGain();
+        vibrato.frequency.value = 5.3;
+        depth.gain.setValueAtTime(0, at + 0.2);
+        depth.gain.linearRampToValueAtTime(pitch * 0.007, at + 0.5);
+        vibrato.connect(depth).connect(voice.frequency);
+        vibrato.start(at);
+        vibrato.stop(end + 0.1);
+    }
+
+    loudness.gain.setValueAtTime(0, at);
+    loudness.gain.linearRampToValueAtTime(0.5, at + 0.025);
+    loudness.gain.setValueAtTime(0.5, end);
+    loudness.gain.linearRampToValueAtTime(0, end + 0.07);
+    loudness.connect(out);
+    voice.start(at);
+    voice.stop(end + 0.1);
+}
+
+// One note of a chord: soft and slow to rise
+function pad(ctx, out, midi, at, seconds) {
+    const pitch = 440 * 2 ** ((midi - 69) / 12);
+    const end = at + Math.max(0.1, seconds - 0.05);
+    const filter = ctx.createBiquadFilter();
+    const loudness = ctx.createGain();
+
+    filter.type = "lowpass";
+    filter.frequency.value = 900;
+
+    // Two tones a little apart sound wider than one
+    for (const detune of [-5, 5]) {
+        const tone = ctx.createOscillator();
+        tone.type = "sawtooth";
+        tone.frequency.value = pitch;
+        tone.detune.value = detune;
+        tone.connect(filter);
+        tone.start(at);
+        tone.stop(end + 0.2);
+    }
+
+    loudness.gain.setValueAtTime(0, at);
+    loudness.gain.linearRampToValueAtTime(0.05, at + 0.08);
+    loudness.gain.setValueAtTime(0.05, end);
+    loudness.gain.linearRampToValueAtTime(0, end + 0.15);
+    filter.connect(loudness).connect(out);
+}
+
+// One note of the arpeggio: plucked, and dying away by itself
+function pluck(ctx, out, midi, at, seconds) {
+    const tone = ctx.createOscillator();
+    const loudness = ctx.createGain();
+    const long = Math.max(0.25, Math.min(0.9, seconds * 1.6));
+
+    tone.type = "triangle";
+    tone.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+    loudness.gain.setValueAtTime(0, at);
+    loudness.gain.linearRampToValueAtTime(0.25, at + 0.006);
+    loudness.gain.exponentialRampToValueAtTime(0.001, at + long);
+    tone.connect(loudness).connect(out);
+    tone.start(at);
+    tone.stop(at + long + 0.02);
+}
+
+const SOUNDS = {melody: sing, chords: pad, arp: pluck};
+
+// A volume for each track, on the way to one output
+function makeMixer(ctx, out) {
+    return Object.fromEntries(Object.keys(SOUNDS).map(name => {
+        const gain = ctx.createGain();
+        gain.connect(out);
+        return [name, gain];
+    }));
+}
+
+function trackLevel(name) {
+    const {on, volume} = melody.tracks[name];
+    return on ? volume / 100 : 0;
+}
+
+// Bring what is playing to the volumes that are set
+function setVolumes() {
+
+    if (!playing) {
+        return;
+    }
+
+    for (const [name, gain] of Object.entries(playing.mixer)) {
+        gain.gain.setTargetAtTime(trackLevel(name), audio.currentTime, 0.01);
+    }
+}
+
+function click(out, at, pitch, level) {
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+
+    tone.frequency.value = pitch;
+    gain.gain.setValueAtTime(level, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
+    tone.connect(gain).connect(out);
+    tone.start(at);
+    tone.stop(at + 0.06);
+}
+
+function hear(row) {
+    wakeAudio();
+    sing(audio, speaker, midiOf(row), audio.currentTime + 0.01, 0.3);
+}
+
+function hearIfQuiet(row) {
+
+    if (!playing) {
+        hear(row);
+    }
+}
+
+/* ------------------------------------------------------------ playing */
+
+let playing = null;
+let startTick = 0;
+let shownTick = 0;
+let looping = localStorage.getItem("melody.loop") !== "0";
+let clicking = localStorage.getItem("melody.click") !== "0";
+let clickVolume = Number(localStorage.getItem("melody.volume") ?? 60);
+
+// Play from a tick. A recording begins with one bar of clicks before it, whose
+// ticks are below the first
+function play(from = startTick, recording = false) {
+    wakeAudio();
+    stop();
+    from = from < totalTicks() ? from : 0;
+
+    const out = audio.createGain();
+    out.connect(speaker);
+
+    // The clicks before a recording lead to the start of a bar
+    const {bar} = METERS[melody.meter];
+    const lead = recording ? bar : 0;
+    from = recording ? from - from % bar : from;
+    playing = {out, mixer: makeMixer(audio, out), from, lead, tick: from, at: audio.currentTime + 0.08, marks: []};
+
+    for (const [name, gain] of Object.entries(playing.mixer)) {
+        gain.gain.value = trackLevel(name);
+    }
+
+    if (recording) {
+        take = {before: melody.notes, fresh: new Set()};
+        $("record").setAttribute("aria-pressed", "true");
+    }
+
+    schedule();
+    playing.timer = setInterval(schedule, 25);
+    playing.frame = requestAnimationFrame(follow);
+    $("play").textContent = "Stop";
+}
+
+function stop() {
+
+    if (!playing) {
+        return;
+    }
+
+    const {out, timer, frame} = playing;
+
+    letGo();
+    playing = null;
+    keepTake();
+    take = null;
+    $("record").setAttribute("aria-pressed", "false");
+    clearInterval(timer);
+    cancelAnimationFrame(frame);
+
+    // Fade quickly, as cutting it off would crack
+    out.gain.setTargetAtTime(0, audio.currentTime, 0.015);
+    setTimeout(() => out.disconnect(), 150);
+    $("play").textContent = "Play";
+    lightBeat(-1);
+    markSounding(-1);
+    drawHead(startTick);
+}
+
+// Hand the next moment's notes and clicks to the sound card ahead of time.
+// The melody is read anew for each tick, so changes are heard while it plays
+function schedule() {
+    const ahead = document.hidden ? 1.5 : 0.12;
+
+    while (playing.at < audio.currentTime + ahead) {
+
+        if (!playing.lead && playing.tick >= totalTicks()) {
+
+            if (!looping) {
+                playing.end ??= playing.at;
+                return;
+            }
+
+            playing.tick = 0;
+            take?.fresh.clear();
+        }
+
+        // After a hold-up, such as a laptop asleep, go on from now
+        playing.at = Math.max(playing.at, audio.currentTime);
+        const {at, out, mixer, lead} = playing;
+        const meter = METERS[melody.meter];
+        const long = tickSeconds();
+        const tick = playing.tick - lead;
+
+        for (const p of lead ? [] : allParts()) {
+
+            // What was just recorded has been heard already this time round.
+            // A note that is not quantized starts between two ticks
+            if (Math.floor(p.s) === tick && !(p.track === "melody" && take?.fresh.has(p.s))) {
+                SOUNDS[p.track](audio, mixer[p.track], p.pitch, at + (p.s - tick) * long, p.l * long);
+            }
+        }
+
+        // The clicks before a recording are heard with the metronome off too
+        const loud = lead ? clickVolume || 60 : clicking ? clickVolume : 0;
+        const inBar = (tick % meter.bar + meter.bar) % meter.bar;
+
+        if (loud && inBar % meter.click === 0) {
+            const first = inBar === 0;
+            const strong = inBar % meter.strong === 0;
+            click(out, at, first ? 1800 : 1200, loud / 100 * (first ? 1 : strong ? 0.8 : meter.click < meter.beat ? 0.35 : 0.6));
+        }
+
+        playing.marks.push({tick, at, long, inBar, counting: lead > 0});
+        playing.at += long;
+
+        if (lead) {
+            playing.lead--;
+        } else {
+            playing.tick++;
+        }
+    }
+}
+
+// Move the playhead with what is heard, not with what is scheduled
+function follow() {
+
+    if (!playing) {
+        return;
+    }
+
+    const now = audio.currentTime;
+    const {marks} = playing;
+
+    if (playing.end && now >= playing.end) {
+        stop();
+        return;
+    }
+
+    while (marks.length > 1 && marks[1].at <= now) {
+        marks.shift();
+    }
+
+    if (marks.length && marks[0].at <= now) {
+        const {tick, at, long, inBar, counting} = marks[0];
+        const exact = tick + Math.min(1, (now - at) / long);
+        shownTick = Math.max(0, exact);
+        drawHead(shownTick, true);
+        lightBeat(Math.floor(inBar / METERS[melody.meter].click));
+        markSounding(counting ? -1 : exact);
+    }
+
+    playing.frame = requestAnimationFrame(follow);
+}
+
+function drawHead(tick, keepInView = false) {
+    const x = tick * tickWidth();
+    const view = $("scroll");
+
+    $("head").style.transform = `translateX(${x}px)`;
+
+    // Turn the page when the playhead leaves it, but not under a drag
+    if (keepInView && !drag && (x < view.scrollLeft || x > view.scrollLeft + view.clientWidth - 10)) {
+        view.scrollLeft = Math.max(0, x - 20);
+    }
+}
+
+function lightBeat(which) {
+    [...$("beats").children].forEach((e, i) => e.classList.toggle("on", i === which));
+}
+
+function markSounding(tick) {
+
+    for (const e of $("notes").children) {
+        e.classList.toggle("on", e.dataset.s <= tick && tick < e.dataset.end);
+    }
+
+    const bar = Math.floor(tick / METERS[melody.meter].bar);
+    [...$("chords").children].forEach((e, i) => e.classList.toggle("on", tick >= 0 && i === bar));
+}
+
+function togglePlay() {
+
+    if (playing) {
+        stop();
+    } else {
+        play();
+    }
+}
+
+/* ------------------------------------------------------------ playing by the computer keyboard */
+
+// The recording under way: the notes from before it, and the starts of those
+// recorded since the melody last started over
+let take = null;
+
+// The key held down now
+let held = null;
+let quantizeTo = Number(localStorage.getItem("melody.quantize") ?? 2);
+
+// Where in the melody the sound now leaving the speakers is, and whether it
+// is still the clicks before a recording
+function heardTick() {
+    const now = audio.currentTime - (audio.outputLatency || audio.baseLatency || 0);
+    const {marks} = playing;
+    const mark = marks.findLast(m => m.at <= now) ?? marks[0];
+
+    return {tick: mark.tick + (now - mark.at) / mark.long, counting: mark.counting};
+}
+
+function press(code, row) {
+    letGo();
+    wakeAudio();
+
+    // Held as long as the key is, so the end is not known yet
+    const gate = audio.createGain();
+    gate.connect(speaker);
+    sing(audio, gate, midiOf(row), audio.currentTime, 20);
+    held = {code, row, gate, start: take ? heardTick() : null};
+}
+
+function letGo() {
+
+    if (!held) {
+        return;
+    }
+
+    const {row, gate, start} = held;
+    held = null;
+    gate.gain.setTargetAtTime(0, audio.currentTime, 0.02);
+    setTimeout(() => gate.disconnect(), 200);
+
+    // A key pressed a little before the first beat was meant for it. One
+    // pressed earlier, during the clicks, was only for trying
+    if (!take || !start || start.counting && start.tick < playing.from - 1) {
+        return;
+    }
+
+    const end = totalTicks();
+    const now = heardTick().tick;
+    const begun = start.tick;
+
+    // The melody started over while the key was held: up to the end, then
+    const long = (now < begun ? end : now) - begun;
+
+    // Not quantized is still a sixteenth of a tick, finer than can be heard
+    const to = quantizeTo || 1 / 16;
+    let s = Math.max(start.counting ? playing.from : 0, quantized(begun, to));
+
+    if (s >= end) {
+
+        if (!looping) {
+            return;
+        }
+
+        s = 0;
+    }
+
+    const l = Math.min(end - s, Math.max(quantizeTo || 0.5, quantized(long, to)));
+    take.fresh.add(s);
+    melody = {...melody, notes: withNote(melody.notes, {d: row, s, l})};
+    drawNotes(melody.notes);
+}
+
+// Make what has been recorded so far one change, that one Undo takes back
+function keepTake() {
+
+    if (!take || take.before === melody.notes) {
+        return;
+    }
+
+    const {notes} = melody;
+    const recording = take;
+    melody = {...melody, notes: recording.before};
+    take = null;
+    change({notes});
+    take = {before: melody.notes, fresh: recording.fresh};
+}
+
+/* ------------------------------------------------------------ export */
+
+function hasChords() {
+    return melody.chords.slice(0, melody.bars).some(c => c !== null);
+}
+
+// What is exported: up to the last bar with something in it, as many times as chosen
+function exportPlan() {
+    const alone = $("what").value === "melody";
+    const parts = allParts().filter(p => alone ? p.track === "melody" : melody.tracks[p.track].on);
+    const bar = METERS[melody.meter].bar;
+    const bars = Math.ceil(Math.max(0, ...parts.map(p => p.s + p.l)) / bar);
+    const times = Number($("times").value);
+    const all = [];
+
+    for (let i = 0; i < times; i++) {
+        all.push(...parts.map(p => ({...p, s: p.s + i * bars * bar})));
+    }
+
+    return {alone, parts: all, bars: bars * times, seconds: bars * times * bar * tickSeconds()};
+}
+
+function drawExport() {
+    const {parts, bars, seconds} = exportPlan();
+    const empty = !parts.length;
+
+    $("mp3").disabled = $("midi").disabled = empty;
+    $("what").hidden = !hasChords();
+    $("length").textContent = empty ? "Nothing to export yet" : `${bars} bars, ${seconds.toFixed(1)} seconds`
+        + (seconds < 10 ? ". Mureka may refuse less than 10, so try Repeat" : "");
+}
+
+function fileName(ending) {
+    const title = melody.title.trim().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "melody";
+    const key = ROOTS[melody.scale][melody.root].replace("#", "s") + (melody.scale === "minor" ? "m" : "");
+    const alone = $("what").value === "melody" && hasChords() ? "-melody" : "";
+
+    return `${title}-${key}-${melody.tempo}bpm${alone}.${ending}`;
+}
+
+function download(blob, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast("Exported " + name);
+}
+
+// The tracks without the metronome, as a 16 bit mono WAV
+async function renderWav() {
+    const {alone, parts, seconds} = exportPlan();
+    const rate = 44100;
+    const ctx = new OfflineAudioContext(1, Math.ceil((seconds + 0.2) * rate), rate);
+    const long = tickSeconds();
+
+    const mixer = makeMixer(ctx, ctx.destination);
+
+    for (const [name, gain] of Object.entries(mixer)) {
+        gain.gain.value = alone ? 1 : trackLevel(name);
+    }
+
+    for (const p of parts) {
+        SOUNDS[p.track](ctx, mixer[p.track], p.pitch, p.s * long, p.l * long);
+    }
+
+    const sound = (await ctx.startRendering()).getChannelData(0);
+    let peak = 0;
+
+    for (const value of sound) {
+        peak = Math.max(peak, Math.abs(value));
+    }
+
+    const view = new DataView(new ArrayBuffer(44 + sound.length * 2));
+    const write = (at, text) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+
+    write(0, "RIFF");
+    view.setUint32(4, 36 + sound.length * 2, true);
+    write(8, "WAVEfmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true);
+    view.setUint32(28, rate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    write(36, "data");
+    view.setUint32(40, sound.length * 2, true);
+
+    // Raised to just under the loudest there is
+    const level = peak ? 0.89 / peak * 32767 : 0;
+    sound.forEach((value, i) => view.setInt16(44 + i * 2, Math.round(value * level), true));
+
+    return new Blob([view], {type: "audio/wav"});
+}
+
+// A MIDI file: name, beat, key and tempo first, then a track for each part. A
+// melody alone is one track, which every program can read
+function makeMidi() {
+    const {parts, bars} = exportPlan();
+    const meter = METERS[melody.meter];
+    const perTick = 120;
+    const end = bars * meter.bar * perTick;
+    const quarter = Math.round(tickSeconds() * 4 * 1e6);
+    const [top, bottom] = melody.meter.split("/").map(Number);
+    const split = (value, count) => Array.from({length: count}, (_, i) => value >> 8 * (count - 1 - i) & 255);
+
+    // How long after the last event, seven bits to a byte
+    const wait = value => {
+        const out = [value & 127];
+
+        while (value >>= 7) {
+            out.unshift(value & 127 | 128);
+        }
+
+        return out;
+    };
+
+    const name = text => {
+        const bytes = [...new TextEncoder().encode(text)];
+        return [0, 0xff, 0x03, ...wait(bytes.length), ...bytes];
+    };
+
+    const about = [
+        ...name(melody.title),
+        0, 0xff, 0x58, 4, top, Math.log2(bottom), meter.beat * 6, 8,
+        0, 0xff, 0x59, 2, SIGNATURES[melody.scale][melody.root] & 255, melody.scale === "minor" ? 1 : 0,
+        0, 0xff, 0x51, 3, ...split(quarter, 3),
+    ];
+
+    // Channel, General MIDI sound (Voice Oohs, Warm Pad, Harp) and loudness
+    const kinds = {melody: ["Melody", 0, 53, 96], chords: ["Chords", 1, 89, 64], arp: ["Arpeggio", 2, 46, 76]};
+    const used = Object.keys(kinds).filter(track => parts.some(p => p.track === track));
+
+    const events = track => {
+        const [, channel, sound, loud] = kinds[track];
+        const bytes = [0, 0xc0 | channel, sound];
+        const all = [];
+        let last = 0;
+
+        for (const p of parts.filter(p => p.track === track)) {
+            all.push({at: Math.round(p.s * perTick), on: 1, pitch: p.pitch});
+            all.push({at: Math.round((p.s + p.l) * perTick), on: 0, pitch: p.pitch});
+        }
+
+        // A note ends before the next begins, also where it is the same one
+        all.sort((a, b) => a.at - b.at || a.on - b.on);
+
+        for (const {at, on, pitch} of all) {
+            bytes.push(...wait(at - last), (on ? 0x90 : 0x80) | channel, pitch, on ? loud : 0);
+            last = at;
+        }
+
+        return [...bytes, ...wait(end - last), 0xff, 0x2f, 0];
+    };
+
+    const tracks = used.length === 1 && used[0] === "melody" ? [[...about, ...events("melody")]]
+        : [[...about, 0, 0xff, 0x2f, 0], ...used.map(track => [...name(kinds[track][0]), ...events(track)])];
+    const file = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, tracks.length > 1 ? 1 : 0, ...split(tracks.length, 2),
+        ...split(perTick * 4, 2)];
+
+    for (const bytes of tracks) {
+        file.push(0x4d, 0x54, 0x72, 0x6b, ...split(bytes.length, 4));
+
+        for (const byte of bytes) {
+            file.push(byte);
+        }
+    }
+
+    return new Blob([new Uint8Array(file)], {type: "audio/midi"});
+}
+
+/* ------------------------------------------------------------ the controls */
+
+$("play").onclick = togglePlay;
+$("undo").onclick = () => step(undoStack, redoStack);
+$("redo").onclick = () => step(redoStack, undoStack);
+$("newMelody").onclick = () => openMelody(freshMelody());
+$("title").onchange = () => change({title: $("title").value.trim() || "Untitled"});
+$("title").onkeydown = e => e.key === "Enter" && $("title").blur();
+$("root").onchange = () => change({root: Number($("root").value)});
+$("scale").onchange = () => change({scale: $("scale").value});
+$("step").onchange = () => change({step: Number($("step").value)});
+$("lower").onclick = () => change({octave: melody.octave - 1});
+$("higher").onclick = () => change({octave: melody.octave + 1});
+$("clear").onclick = () => change({notes: []});
+$("tempo").onchange = () => change({tempo: clamp(Math.round(Number($("tempo").value)) || melody.tempo, 40, 220)});
+$("tempoSlide").oninput = () => $("tempo").value = $("tempoSlide").value;
+$("tempoSlide").onchange = () => change({tempo: Number($("tempoSlide").value)});
+$("times").onchange = $("what").onchange = drawExport;
+$("record").onclick = () => take ? stop() : play(startTick, true);
+$("suggest").onclick = () => change({chords: suggestChords()});
+$("noChords").onclick = () => change({chords: Array(16).fill(null)});
+$("quantize").value = quantizeTo;
+
+$("quantize").onchange = () => {
+    quantizeTo = Number($("quantize").value);
+    localStorage.setItem("melody.quantize", quantizeTo);
+    drawQuantize();
+};
+
+function drawQuantize() {
+    $("quantizeNow").hidden = !quantizeTo;
+}
+
+$("quantizeNow").onclick = () => {
+    let notes = [];
+
+    // Two that land on the same place: the later one stays
+    for (const n of melody.notes) {
+        const s = quantized(n.s, quantizeTo);
+        const l = Math.max(quantizeTo, quantized(n.l, quantizeTo));
+
+        // Past the last beat there is only the start of the next bar
+        if (s < totalTicks() || n.s >= totalTicks()) {
+            notes = withNote(notes, {d: n.d, s, l});
+        }
+    }
+
+    change({notes});
+};
+
+function changeTrack(name, parts) {
+    change({tracks: {...melody.tracks, [name]: {...melody.tracks[name], ...parts}}});
+}
+
+for (const name of Object.keys(freshTracks())) {
+    $(name + "On").onclick = () => changeTrack(name, {on: !melody.tracks[name].on});
+    $(name + "Volume").onchange = () => changeTrack(name, {volume: Number($(name + "Volume").value)});
+
+    // Heard while it is dragged, and one change when it is let go
+    $(name + "Volume").oninput = () => {
+
+        if (playing && melody.tracks[name].on) {
+            playing.mixer[name].gain.setTargetAtTime($(name + "Volume").value / 100, audio.currentTime, 0.01);
+        }
+    };
+}
+
+$("pattern").onchange = () => changeTrack("arp", {pattern: $("pattern").value});
+$("rate").onchange = () => changeTrack("arp", {rate: Number($("rate").value)});
+
+// After a choice from a list the letters play notes again
+document.addEventListener("change", e => e.target.matches("select") && e.target.blur());
+
+// Fewer or shorter bars can leave notes after the end. They are kept
+function changeLength(parts) {
+    change(parts);
+    startTick = 0;
+    const lost = melody.notes.filter(n => n.s >= totalTicks()).length;
+
+    if (lost) {
+        toast(`${lost} ${lost === 1 ? "note is" : "notes are"} after the end now. More bars bring them back.`,
+            "Undo", () => step(undoStack, redoStack));
+    }
+
+    if (!playing) {
+        drawHead(0);
+    }
+}
+
+$("meter").onchange = () => changeLength({meter: $("meter").value});
+$("bars").onchange = () => changeLength({bars: Number($("bars").value)});
+
+$("moreButton").onclick = () => {
+    $("more").hidden = !$("more").hidden;
+    $("moreButton").setAttribute("aria-expanded", !$("more").hidden);
+};
+
+$("ruler").onclick = e => {
+    const {square} = placeOf(e);
+    startTick = square * melody.step;
+    play();
+};
+
+function drawSwitches() {
+    $("loop").setAttribute("aria-pressed", looping);
+    $("metronome").setAttribute("aria-pressed", clicking);
+    $("volume").value = clickVolume;
+    $("volume").disabled = !clicking;
+}
+
+$("loop").onclick = () => {
+    looping = !looping;
+    localStorage.setItem("melody.loop", looping ? "1" : "0");
+    drawSwitches();
+};
+
+$("metronome").onclick = () => {
+    clicking = !clicking;
+    localStorage.setItem("melody.click", clicking ? "1" : "0");
+    drawSwitches();
+};
+
+$("volume").oninput = () => {
+    clickVolume = Number($("volume").value);
+    localStorage.setItem("melody.volume", clickVolume);
+};
+
+$("mp3").onclick = async () => {
+    $("mp3").disabled = true;
+    $("mp3").textContent = "Exporting";
+
+    // Named first, as the melody may be changed or left meanwhile
+    const name = fileName("mp3");
+    const title = melody.title;
+
+    try {
+        const wav = await renderWav();
+        const answer = await send("/api/mp3?title=" + encodeURIComponent(title), {method: "POST", body: wav});
+        download(await answer.blob(), name);
+    } catch (e) {
+        toast("No MP3 was made: " + e.message);
+    }
+
+    $("mp3").textContent = "Export MP3";
+    drawExport();
+};
+
+$("midi").onclick = () => download(makeMidi(), fileName("mid"));
+
+$("describe").onclick = async () => {
+    const chords = melody.chords.slice(0, melody.bars).filter(c => c !== null).map(c => chordName(c));
+    const text = `${keyName()}, ${melody.tempo} BPM, ${melody.meter} time`
+        + (chords.length && melody.tracks.chords.on ? ", chords " + chords.join(" ") : "");
+
+    try {
+        await navigator.clipboard.writeText(text);
+        toast("Copied: " + text);
+    } catch {
+        toast("The browser did not allow copying. The text is: " + text);
+    }
+};
+
+window.addEventListener("keydown", e => {
+    const typing = e.target.matches("input:not([type=range]), select");
+
+    // With a layout without Latin letters, such as Thai, the key's place counts
+    const key = (/^[a-z ]$/i.test(e.key) ? e.key : e.code.replace("Key", "")).toLowerCase();
+
+    if ((e.ctrlKey || e.metaKey) && !typing && (key === "z" || key === "y")) {
+        e.preventDefault();
+
+        if (key === "y" || e.shiftKey) {
+            step(redoStack, undoStack);
+        } else {
+            step(undoStack, redoStack);
+        }
+    } else if (typing || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+    } else if (key === " ") {
+        e.preventDefault();
+
+        if (!e.repeat) {
+            togglePlay();
+        }
+    } else if (e.repeat) {
+        return;
+    } else if (KEYS.includes(e.code)) {
+        press(e.code, KEYS.indexOf(e.code));
+    } else if (key === "l") {
+        $("loop").click();
+    } else if (key === "m") {
+        $("metronome").click();
+    }
+});
+
+window.addEventListener("keyup", e => held?.code === e.code && letGo());
+window.addEventListener("blur", letGo);
+
+// Some browsers press a focused button when Space is let go
+window.addEventListener("keyup", e => {
+
+    if (e.key === " " && e.target.matches("button")) {
+        e.preventDefault();
+    }
+});
+
+new ResizeObserver(() => melody && !drag && draw()).observe($("scroll"));
+
+(async () => {
+    drawSwitches();
+    drawQuantize();
+
+    try {
+        melodies = (await (await send("/api/melodies")).json()).map(readMelody);
+    } catch (e) {
+        toast("The saved melodies could not be read: " + e.message);
+    }
+
+    openMelody(melodies.find(m => m.id === localStorage.getItem("melody.open")) || newestFirst()[0] || freshMelody());
+})();
+</script>
+</body>
+</html>
