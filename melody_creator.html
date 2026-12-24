@@ -2559,24 +2559,108 @@ $("grid").addEventListener("keydown", e => {
 let audio = null;
 let speaker = null;
 
+// When the output was made and last used, both by the clock on the wall, and
+// how far its own clock had come at the last use
+let audioMade = 0;
+let audioUsed = 0;
+let audioClock = 0;
+
+// The page has been out of view since the output was made
+let audioLeft = false;
+
+// Browsers, and Safari on an iPhone most of all, can take the sound away from
+// a page that was out of view, or during a call. The output may then say that
+// it is running while nothing is heard, and nothing tells that for sure. So it
+// is not trusted after a while out of view or unused, or if its clock stands still
+function audioIsDoubtful() {
+    const now = performance.now();
+    const passed = (now - audioUsed) / 1000;
+
+    // It takes a moment to start
+    if (now - audioMade < 1000) {
+        return false;
+    }
+
+    return audio.state !== "running" || audioLeft || passed > 60
+        || passed > 0.5 && audio.currentTime - audioClock < passed / 10;
+}
+
+function makeAudio() {
+    const old = audio;
+
+    // Heard on an iPhone also when its ringer is silenced, where Safari can do that
+    if (navigator.audioSession) {
+        navigator.audioSession.type = "playback";
+    }
+
+    audio = new AudioContext();
+    speaker = audio.createGain();
+    speaker.gain.value = 0.55;
+    speaker.connect(audio.destination);
+    audioMade = performance.now();
+    audioLeft = document.hidden;
+
+    // Closed after the new one is made, so that the page never is without one
+    old?.close().catch(() => {});
+}
+
+// Call this before each sound. It makes a new output if the one there is may
+// be silent, but not under something that sounds, or when the browser would
+// not let a new one start as nothing was pressed
 function wakeAudio() {
+    const pressed = navigator.userActivation?.isActive ?? true;
 
-    if (!audio) {
-
-        // Heard on an iPhone also when its ringer is silenced, where Safari can do that
-        if (navigator.audioSession) {
-            navigator.audioSession.type = "playback";
-        }
-
-        audio = new AudioContext();
-        speaker = audio.createGain();
-        speaker.gain.value = 0.55;
-        speaker.connect(audio.destination);
+    if (!audio || pressed && !playing && !held && audioIsDoubtful()) {
+        makeAudio();
     }
 
     if (audio.state !== "running") {
-        audio.resume();
+        audio.resume().catch(() => {});
     }
+
+    audioUsed = performance.now();
+    audioClock = audio.currentTime;
+}
+
+// Whether the clock of the output moves, a moment from now
+async function audioMoves() {
+    const {currentTime} = audio;
+    await new Promise(done => setTimeout(done, 400));
+    return audio.currentTime > currentTime;
+}
+
+// Back in view while the melody plays: go on if that is possible, and
+// otherwise stop, so that the next press of Play begins with a new output
+async function checkPlaying() {
+    const was = playing;
+
+    if (!was || await audioMoves() || playing !== was) {
+        return;
+    }
+
+    // Safari may need both to start again. They may also never be done, so
+    // they are not waited for
+    audio.suspend().catch(() => {});
+    audio.resume().catch(() => {});
+
+    if (!await audioMoves() && playing === was) {
+        stop();
+        toast("The browser stopped the sound. Press Play to go on.");
+    }
+}
+
+document.addEventListener("visibilitychange", () => {
+    audioLeft = true;
+
+    if (!document.hidden) {
+        checkPlaying();
+    }
+});
+
+// A press anywhere may start the sound, but a drag may not. So the output is
+// made ready at every press, once there has been a sound
+for (const kind of ["click", "touchend", "keydown"]) {
+    document.addEventListener(kind, () => audio && wakeAudio(), true);
 }
 
 // How loud one note of each track is, as several of a chord sound together
@@ -3108,8 +3192,8 @@ function showSynth(name) {
 
 // A little of the track that is shown: a note, a chord or an arpeggio
 function trySound() {
-    wakeAudio();
     endTrial();
+    wakeAudio();
     const out = audio.createGain();
     const at = audio.currentTime + 0.03;
     const long = tickSeconds();
@@ -3147,9 +3231,9 @@ let shownTick = 0;
 // Play from a tick. A recording begins with one bar of clicks before it, whose
 // ticks are below the first
 function play(from = startTick, recording = false) {
-    wakeAudio();
     endTrial();
     stop();
+    wakeAudio();
     from = from < totalTicks() ? from : 0;
 
     const out = audio.createGain();
