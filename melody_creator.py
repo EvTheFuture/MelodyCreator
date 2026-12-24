@@ -24,7 +24,7 @@ import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.6.5"
+VERSION = "0.6.6"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "melody_creator.html")
 
@@ -35,12 +35,14 @@ MAX_WAV = 200 * 1024 * 1024
 # Endings that home networks give the names of their computers. None can be bought on the internet
 HOME_ENDINGS = ("", ".local", ".lan", ".home", ".home.arpa", ".internal")
 
-# The file of a project in its folder, and the one for what belongs to no project
+# The files of a project in its folder, the melody and its undo steps, and the one for what belongs to no project
 PROJECT_FILE = "project.json"
+HISTORY_FILE = "history.json"
 SETTINGS_FILE = "settings.json"
 
 PROJECT_NAME = re.compile(r"[0-9a-f]{12}(-.*)?")
 MELODY_PATH = re.compile(r"/api/melodies/([0-9a-f]{12})")
+HISTORY_PATH = re.compile(r"/api/melodies/([0-9a-f]{12})/history")
 EXPORTS_PATH = re.compile(r"/api/melodies/([0-9a-f]{12})/exports")
 
 # The names an exported file may have: never a path, nor a hidden file
@@ -143,7 +145,12 @@ class Library:
         return melodies
 
     def save(self, melody_id, melody):
-        """Write a melody into its folder, named for its title, and return the folder."""
+        """Write a melody into its folder, named for its title, and return the folder.
+
+        The undo steps that came with it go into a file of their own. Without them that file is left alone.
+        """
+
+        history = melody.pop("history", None)
 
         with self.lock:
             name = self.find(melody_id)
@@ -166,7 +173,18 @@ class Library:
             folder = os.path.join(self.folder, name)
             write_json(os.path.join(folder, PROJECT_FILE), melody)
 
+            if isinstance(history, dict):
+                write_json(os.path.join(folder, HISTORY_FILE), history)
+
             return folder
+
+    def history(self, melody_id):
+        """The undo steps saved with a melody, or nothing."""
+
+        with self.lock:
+            name = self.find(melody_id)
+
+            return name and read_json(os.path.join(self.folder, name, HISTORY_FILE)) or {}
 
     def save_export(self, melody_id, name, content):
         """Write an exported file into the melody's folder and return its path. No earlier one is replaced."""
@@ -218,10 +236,12 @@ class Library:
 
             folder = os.path.join(self.folder, name)
 
-            try:
-                os.remove(os.path.join(folder, PROJECT_FILE))
-            except FileNotFoundError:
-                pass
+            for own in (PROJECT_FILE, HISTORY_FILE):
+
+                try:
+                    os.remove(os.path.join(folder, own))
+                except FileNotFoundError:
+                    pass
 
             if os.listdir(folder):
                 return folder
@@ -418,6 +438,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path)
         what = (self.command, url.path)
         melody = MELODY_PATH.fullmatch(url.path)
+        history = HISTORY_PATH.fullmatch(url.path)
         exports = EXPORTS_PATH.fullmatch(url.path)
 
         if what == ("GET", "/"):
@@ -439,6 +460,9 @@ class Handler(BaseHTTPRequestHandler):
             title = urllib.parse.parse_qs(url.query).get("title", ["Melody"])[0]
             title = title.replace("\0", "")[:200]
             self.answer(200, make_mp3(self.body(MAX_WAV), title), "audio/mpeg")
+
+        elif self.command == "GET" and history:
+            self.answer(200, json.dumps(self.library.history(history[1])).encode())
 
         elif self.command == "PUT" and melody:
             folder = self.library.save(melody[1], self.json_body())

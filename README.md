@@ -46,7 +46,17 @@ network you trust, and never open the port to the internet.
 - Changing the key moves the melody along and keeps its shape.
 - Click the bar numbers to play from there.
 - **More** has the length, sixteenths, the octave and Clear all notes.
-- Every change is saved by itself and can be undone.
+- Every change is saved by itself.
+
+## Undo and redo
+
+**Undo** and **Redo** step through every change to the melody: notes, chords, key, tempo, beat, length, tracks,
+sounds and name. A line at the bottom says what was undone, and holding the mouse over the button says what is next.
+
+- On a phone they are the two arrows in the bar at the bottom.
+- Each melody has its own history. It is still there after opening another melody, reloading the page or
+  restarting the program, up to the last 100 steps.
+- Loop, the metronome, quantize and the export choices are not part of the music, and Undo leaves them alone.
 
 ## Inspire me
 
@@ -65,11 +75,12 @@ Each melody is a project with a folder of its own, `projects/<id>-<title>`. The 
 has the notes, the chords and every setting: key, tempo, beat, tracks, metronome, loop, quantize and
 export. Hold the mouse over **Saved** to see where the folder is.
 
+- `history.json` has the steps for Undo and Redo. It can be deleted without harm to the melody.
 - Renaming the melody renames its folder. The id in front stays, and is how the program knows it.
 - To back up a melody or take it to another computer, copy its folder into `projects` there and reload the page.
 - Exported MP3 and MIDI files are saved in the folder too. A new export never replaces an older one: it gets
   a number after its name.
-- Your own files can be put in the folder. Deleting the melody removes `project.json`, and the folder only
+- Your own files can be put in the folder. Deleting the melody removes `project.json` and `history.json`, and the folder only
   if nothing else is in it, so exports are kept.
 - `projects/settings.json` remembers which melody was open last.
 

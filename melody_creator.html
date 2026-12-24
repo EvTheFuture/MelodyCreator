@@ -754,6 +754,19 @@ input[type="range"] {
 /* ------------------------------------------------------------ small screens */
 
 /* A phone, upright or on its side. The whole page scrolls */
+/* Undo and redo are words beside the name, and arrows beside Play on a small screen */
+#steps svg {
+    display: none;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* The same sizes as smallScreen in the script */
 @media (max-width: 800px), (max-height: 500px) {
     html, body {
         height: auto;
@@ -814,7 +827,7 @@ input[type="range"] {
         max-width: 100%;
     }
 
-    /* Fewer lines above the grid: undo beside the name, and the beat beside the key */
+    /* Fewer lines above the grid: the beat beside the key */
     #title {
         flex-basis: 90px;
     }
@@ -877,6 +890,26 @@ input[type="range"] {
         padding: 5px 8px;
     }
 
+    #transport #steps {
+        flex: none;
+        flex-wrap: nowrap;
+        gap: 6px;
+    }
+
+    #steps .btn {
+        display: grid;
+        place-items: center;
+        min-width: 40px;
+    }
+
+    #steps svg {
+        display: block;
+    }
+
+    #steps span {
+        display: none;
+    }
+
     #beats {
         position: absolute;
         top: 6px;
@@ -897,6 +930,23 @@ input[type="range"] {
         overflow-wrap: anywhere;
     }
 }
+
+/* Six buttons in a row on the narrowest phones */
+@media (max-width: 380px) {
+    #transport,
+    #transport #steps {
+        gap: 4px;
+    }
+
+    #transport .btn {
+        padding: 5px 4px;
+        font-size: 12px;
+    }
+
+    #steps .btn {
+        min-width: 34px;
+    }
+}
 </style>
 </head>
 <body>
@@ -914,9 +964,9 @@ input[type="range"] {
         <div class="line">
             <input id="title" aria-label="Name of the melody" maxlength="100" spellcheck="false" autocomplete="off">
             <span id="saved" class="dim" role="status"></span>
-            <div class="group">
-                <button class="btn" id="undo" title="Undo (Ctrl+Z)">Undo</button>
-                <button class="btn" id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+            <div class="group" id="steps">
+                <button class="btn" id="undo" aria-label="Undo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3 3 7l4 4M3 7h8.5a4.75 4.75 0 0 1 0 9.5H7"/></svg><span>Undo</span></button>
+                <button class="btn" id="redo" aria-label="Redo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13 3 4 4-4 4M17 7H8.5a4.75 4.75 0 0 0 0 9.5H13"/></svg><span>Redo</span></button>
             </div>
         </div>
 
@@ -1261,8 +1311,17 @@ const KEYS = ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyQ", "K
 
 let melodies = [];
 let melody = null;
+
+// The steps of the open melody. Each is the parts of the melody that a change
+// replaced, as they were on the other side of it
 let undoStack = [];
 let redoStack = [];
+
+// The steps of every melody opened so far, by id. They are kept on the disk too,
+// in the melody's project folder, but only as many as this
+const histories = new Map();
+const MOST_STEPS = 100;
+const MOST_HISTORY = 300000;
 
 /* ------------------------------------------------------------ the melody */
 
@@ -1899,8 +1958,8 @@ function change(parts) {
         return;
     }
 
-    undoStack.push(before);
-    redoStack = [];
+    undoStack.push(difference(before, after));
+    redoStack.length = 0;
     settle(after);
 }
 
@@ -1910,6 +1969,172 @@ function settle(next) {
     draw();
     drawList();
     saveSoon();
+}
+
+// The parts of a melody that are not the same in another. Of the tracks, only those that differ
+function difference(from, to) {
+    const differ = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+    const parts = {};
+
+    for (const key of Object.keys(from)) {
+
+        if (["id", "settings", "updated"].includes(key) || !differ(from[key], to[key])) {
+            continue;
+        }
+
+        parts[key] = key !== "tracks" ? from[key]
+            : Object.fromEntries(Object.entries(from.tracks).filter(([name, track]) => differ(track, to.tracks[name])));
+    }
+
+    return parts;
+}
+
+function withParts(m, parts) {
+    return {...m, ...parts, tracks: {...m.tracks, ...parts.tracks}};
+}
+
+// What a step changes, in the words on the page
+function stepName(parts) {
+    const words = {title: "name", root: "key", scale: "key", tempo: "tempo", meter: "beat", bars: "length",
+        step: "squares", octave: "octave", notes: "notes", chords: "chords"};
+    const inTrack = {on: "on or off", rate: "speed", volume: "volume", synth: "sound"};
+    const names = Object.keys(parts).filter(key => key !== "tracks").map(key => words[key] ?? key);
+
+    for (const [name, track] of Object.entries(parts.tracks ?? {})) {
+        const now = melody.tracks[name];
+
+        for (const key of Object.keys(track).filter(key => JSON.stringify(track[key]) !== JSON.stringify(now[key]))) {
+            names.push(TRACK_NAMES[name].toLowerCase() + " " + (inTrack[key] ?? key));
+        }
+    }
+
+    return [...new Set(names)].join(", ");
+}
+
+function drawSteps() {
+
+    for (const [id, word, keys, stack] of [["undo", "Undo", "Ctrl+Z", undoStack], ["redo", "Redo", "Ctrl+Shift+Z", redoStack]]) {
+        $(id).disabled = !stack.length;
+        $(id).title = word + (stack.length ? " " + stepName(stack.at(-1)) : "") + " (" + keys + ")";
+    }
+}
+
+// The history of a melody as it was saved. One saved with another version of
+// the melody, such as after a change by hand, does not belong to it
+function readHistory(raw, m) {
+    const read = steps => (Array.isArray(steps) ? steps : []).filter(s => s && typeof s === "object").map(s => {
+        const sound = readMelody(withParts(m, s));
+        const parts = Object.fromEntries(Object.keys(s).filter(key => key !== "tracks" && Object.hasOwn(m, key)
+            && !["id", "settings", "updated"].includes(key)).map(key => [key, sound[key]]));
+        const tracks = Object.keys(s.tracks ?? {}).filter(name => Object.hasOwn(m.tracks, name));
+
+        if (tracks.length) {
+            parts.tracks = Object.fromEntries(tracks.map(name => [name, sound.tracks[name]]));
+        }
+
+        return parts;
+    }).filter(parts => Object.keys(parts).length);
+
+    return raw.updated === m.updated ? {undo: read(raw.undo), redo: read(raw.redo)} : {undo: [], redo: []};
+}
+
+// A melody can be saved, by the page before a reload or on a phone, just after it
+// was read here. Take the newer one, unless it has been changed here since
+async function newerMelody(m) {
+    const all = await (await send("/api/melodies")).json();
+    const raw = all.find(other => other.id === m.id);
+    const at = melodies.indexOf(m);
+
+    if (!raw || at < 0 || waiting.has(m.id) || (melody === m && (drag || take))) {
+        return m;
+    }
+
+    const newer = readMelody(raw);
+    melodies[at] = newer;
+
+    if (melody === m) {
+        melody = newer;
+        draw();
+    }
+
+    drawList();
+
+    return newer;
+}
+
+// Fetch the history of a melody, once. Changes made meanwhile come after it
+function loadHistory(m) {
+    let history = histories.get(m.id);
+
+    if (!history) {
+        history = {undo: [], redo: [], loaded: !melodies.some(other => other.id === m.id), loading: null};
+        histories.set(m.id, history);
+    }
+
+    if (history.loaded) {
+        return Promise.resolve();
+    }
+
+    history.loading ??= (async () => {
+        let saved = {undo: [], redo: []};
+
+        try {
+            const raw = await (await send("/api/melodies/" + m.id + "/history")).json();
+            saved = readHistory(raw, raw.updated > m.updated ? await newerMelody(m) : m);
+        } catch (e) {
+            console.warn("The history could not be read: " + e.message);
+        }
+
+        const changed = history.undo.length || history.redo.length;
+        history.undo.unshift(...saved.undo);
+        history.loaded = true;
+
+        if (!changed) {
+            history.redo.push(...saved.redo);
+        }
+
+        if (melody.id === m.id) {
+            drawSteps();
+        }
+
+        const now = melodies.find(other => other.id === m.id);
+
+        // Those changes were saved without their steps
+        if (changed && now) {
+            waiting.set(m.id, now);
+            saveNow();
+        }
+    })();
+
+    return history.loading;
+}
+
+// A melody as it is sent to be saved, with the newest of its steps
+function packed(m, most = MOST_HISTORY) {
+    const history = histories.get(m.id);
+
+    if (!history?.loaded) {
+        return JSON.stringify(m);
+    }
+
+    let left = most;
+    const newest = steps => {
+        const kept = [];
+
+        for (const parts of steps.slice(-MOST_STEPS).reverse()) {
+            left -= JSON.stringify(parts).length;
+
+            if (left < 0) {
+                break;
+            }
+
+            kept.unshift(parts);
+        }
+
+        return kept;
+    };
+
+    return JSON.stringify({...m, history: {updated: m.updated, undo: newest(history.undo), redo: newest(history.redo)}});
 }
 
 // Settings are no part of the music, so Undo leaves them alone
@@ -1952,8 +2177,14 @@ function step(from, to) {
         return;
     }
 
-    to.push(clone(melody));
-    settle({...from.pop(), settings: melody.settings});
+    const parts = from.pop();
+    const name = stepName(parts);
+    const next = withParts(melody, parts);
+    to.push(clone(difference(melody, next)));
+    settle(next);
+
+    // What changed may be out of sight
+    toast((from === undoStack ? "Undone: " : "Redone: ") + name);
 }
 
 // Melodies waiting to be written, by id, and the writing under way
@@ -1999,7 +2230,7 @@ async function saveNow() {
             const [id, next] = waiting.entries().next().value;
 
             try {
-                const answer = await send("/api/melodies/" + id, {method: "PUT", body: JSON.stringify(next)});
+                const answer = await send("/api/melodies/" + id, {method: "PUT", body: packed(next)});
                 const {folder} = await answer.json();
 
                 if (id === melody.id) {
@@ -2026,8 +2257,9 @@ async function saveNow() {
 
 window.addEventListener("pagehide", () => {
 
+    // Browsers send no more than 64 kB for a page that is gone
     for (const [id, next] of waiting) {
-        send("/api/melodies/" + id, {method: "PUT", body: JSON.stringify(next), keepalive: true}).catch(() => {});
+        send("/api/melodies/" + id, {method: "PUT", body: packed(next, 30000 / waiting.size), keepalive: true}).catch(() => {});
     }
 });
 
@@ -2035,8 +2267,9 @@ function openMelody(next) {
     stop();
     endTrial();
     melody = next;
-    undoStack = [];
-    redoStack = [];
+    loadHistory(melody);
+    undoStack = histories.get(melody.id).undo;
+    redoStack = histories.get(melody.id).redo;
     startTick = 0;
     showSaved("");
     $("saved").title = "";
@@ -2056,6 +2289,8 @@ async function deleteMelody(gone) {
         gone = melody;
     }
 
+    // Kept in case the melody is brought back
+    await loadHistory(gone);
     waiting.delete(gone.id);
 
     // A write under way would bring it back
@@ -2123,8 +2358,7 @@ function draw() {
     $("tempoSlide").value = m.tempo;
     $("lower").disabled = m.octave <= -1;
     $("higher").disabled = m.octave >= 2;
-    $("undo").disabled = !undoStack.length;
-    $("redo").disabled = !redoStack.length;
+    drawSteps();
     $("clear").disabled = $("quantizeNow").disabled = !m.notes.length;
     $("suggest").disabled = !heardNotes(m).length;
     $("noChords").disabled = m.chords.every(c => c === null);
@@ -4063,6 +4297,17 @@ window.addEventListener("keyup", e => {
 });
 
 new ResizeObserver(() => melody && !drag && draw()).observe($("scroll"));
+
+// Undo and redo are beside the name on a large screen, and always in reach beside Play on a small one
+const smallScreen = matchMedia("(max-width: 800px), (max-height: 500px)");
+const besideName = $("steps").parentElement;
+
+function placeSteps() {
+    (smallScreen.matches ? $("transport") : besideName).append($("steps"));
+}
+
+placeSteps();
+smallScreen.addEventListener("change", placeSteps);
 
 // A tablet may get a mouse, or lose it
 fingers.addEventListener("change", () => melody && !drag && draw());
