@@ -617,6 +617,27 @@ input[type="range"] {
     border-top: 1px solid var(--line);
 }
 
+#ask {
+    max-width: min(520px, calc(100vw - 32px));
+    padding: 18px 20px;
+    background: var(--desk);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    color: var(--text);
+}
+
+#ask::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+}
+
+#ask p {
+    margin: 0 0 16px;
+}
+
+#ask .group {
+    flex-wrap: wrap;
+}
+
 #toast {
     position: fixed;
     left: 50%;
@@ -966,7 +987,7 @@ input[type="range"] {
         <div class="line">
             <div id="transport">
                 <button class="btn main" id="play" title="Play or stop (Space)">Play</button>
-                <button class="btn" id="inspire" title="A new random melody in this key that follows the chords. Without chords it picks those too">Inspire me</button>
+                <button class="btn" id="inspire" title="A random melody in this key that follows the chords. Goes on from the notes you have. Without chords it picks those too">Inspire me</button>
                 <button class="btn" id="record" title="One bar of clicks, then play with the letters shown beside the notes, or press the names of the notes">Record</button>
                 <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
                 <div id="beats" aria-hidden="true"></div>
@@ -1046,6 +1067,14 @@ input[type="range"] {
         </div>
     </main>
 </div>
+<dialog id="ask" aria-labelledby="askText">
+    <p id="askText">Your melody already goes on to the end. What should Inspire me do?</p>
+    <div class="group">
+        <button class="btn main" id="askLonger"></button>
+        <button class="btn" id="askNew">Replace it with a new one</button>
+        <button class="btn" id="askCancel">Cancel</button>
+    </div>
+</dialog>
 <div id="toast" role="status" hidden><span></span><button hidden></button></div>
 
 <script>
@@ -1600,11 +1629,12 @@ function progressionFor(m = melody) {
 }
 
 // The chords for a random melody. Those chosen are kept, and a progression
-// shorter than the melody is repeated to its end. With none, a random one
+// shorter than the melody is repeated to its end. With none, a random one that
+// suits the notes there are
 function inspiredChords(m = melody) {
     const chosen = m.chords.slice(0, m.bars);
     const last = chosen.findLastIndex(c => c !== null);
-    const loop = last < 0 ? randomProgression(m) : chosen;
+    const loop = last < 0 ? progressionFor(m) : chosen;
 
     // An empty bar that rounds off a progression, such as the fourth, stays empty
     const period = last < 0 ? m.bars : [1, 2, 4, 8, 16].find(bars => bars > last);
@@ -1654,17 +1684,100 @@ function inspiredShape(count) {
     return shape.map(v => v - middle);
 }
 
-// A random melody over the chords. Phrases of four bars come back, and so do
-// bars within them, as a melody without repeats is hard to remember. Notes on
-// a beat and long notes are always from the chord. Others may lie between,
-// and then move on by a single step
+// Where a random melody goes on after the notes there are: on the next beat, or
+// in the next bar when less than half of this one is left
+function goOnFrom(m = melody) {
+    const {bar, beat} = METERS[m.meter];
+    const next = Math.ceil(Math.max(0, ...heardNotes(m).map(n => n.s + n.l)) / beat) * beat;
+    const left = (bar - next % bar) % bar;
+
+    return left < bar / 2 ? next + left : next;
+}
+
+// What a random melody takes up from the notes there are: the rhythm and shape
+// of the first three bars of their last phrase, as a theme. A bar that is only
+// begun is filled up first. Without anything to take up there is no theme
+function startedTheme(m) {
+    const {bar} = METERS[m.meter];
+    const from = goOnFrom(m);
+    const heard = heardNotes(m);
+    const phrase = Math.floor(Math.max(0, from - 1) / bar / 4) * 4;
+    const rhythms = [0, 1, 2].map(j => {
+        const i = (phrase + j) * bar < from ? phrase + j : phrase + j - 4;
+        const end = Math.min(bar, from - i * bar);
+        const placed = new Map();
+
+        // Notes with a timing of their own are taken to the nearest square
+        for (const n of heard.filter(n => Math.floor(n.s / bar) === i)) {
+            placed.set(Math.min(quantized(n.s - i * bar, m.step), end - m.step), n);
+        }
+
+        const own = [...placed].map(([s, n]) => ({s, l: Math.max(m.step, quantized(n.l, m.step)), d: n.d}));
+
+        if (own.length && end < bar) {
+            const last = own[own.length - 1].d;
+            const rest = restOfBar(end, m);
+            const shape = inspiredShape(rest.length);
+            own.push(...rest.map((n, k) => ({...n, d: last + shape[k]})));
+        }
+
+        return own.map((n, k) => ({...n, l: Math.min(n.l, (own[k + 1]?.s ?? bar) - n.s)}));
+    });
+    const all = rhythms.flat();
+
+    if (!all.length) {
+        return null;
+    }
+
+    const middle = all.reduce((sum, n) => sum + n.d, 0) / all.length;
+    const own = rhythms.filter(r => r.length).map(r => ({rhythm: r, shape: r.map(n => n.d - middle)}));
+    const rise = [0, 0, 0, 0];
+
+    // Where they have no bar to take up, one of theirs comes back a little
+    // higher or lower, or there is a new one
+    const bars = rhythms.map((r, j) => {
+
+        if (r.length) {
+            return own.find(o => o.rhythm === r);
+        }
+
+        rise[j] = pick([-1, 0, 1]);
+
+        if (j === 2 || Math.random() < 0.5) {
+            return pick(own);
+        }
+
+        const rhythm = inspiredRhythm(m);
+        return {rhythm, shape: inspiredShape(rhythm.length)};
+    });
+
+    return {middle, bars, order: [0, 1, 2], rise};
+}
+
+// A rhythm for the rest of a bar, with a note where it begins
+function restOfBar(from, m) {
+    let rest = [];
+
+    while (rest[0]?.s !== from) {
+        rest = inspiredRhythm(m).filter(n => n.s >= from);
+    }
+
+    return rest;
+}
+
+// A random melody over the chords, which goes on from the notes there are.
+// Phrases of four bars come back, and so do bars within them, as a melody
+// without repeats is hard to remember. Notes on a beat and long notes are
+// always from the chord. Others may lie between, and then move on by a
+// single step
 function inspiredNotes(chords, m = melody) {
     const {bar, beat} = METERS[m.meter];
+    const from = goOnFrom(m);
     const form = {4: "A", 8: "AA", 16: "AABA"}[m.bars];
     const themes = {};
     const notes = [];
     let chord = chords.find(c => c !== null);
-    let before = null;
+    let before = heardNotes(m).reduce((last, n) => last && last.s > n.s ? last : n, null)?.d ?? null;
     let outside = false;
 
     for (const [letter, middle] of [["A", pick([6, 7, 8])], ["B", pick([9, 10])]]) {
@@ -1676,14 +1789,39 @@ function inspiredNotes(chords, m = melody) {
             rise: pick([[0, 1, 2, 0], [0, 2, 1, -1], [1, 0, 1, -1], [0, -1, 1, 0]])};
     }
 
+    const started = startedTheme(m);
+
+    if (started) {
+        themes.A = started;
+        themes.B.middle = Math.min(10, started.middle + 2);
+    }
+
     for (let i = 0; i < m.bars; i++) {
         const theme = themes[form[Math.floor(i / 4)]];
         const ending = i % 4 === 3 ? inspiredEnding(m) : null;
-        const {rhythm, shape} = ending ? {rhythm: ending, shape: inspiredShape(ending.length)}
+        let {rhythm, shape} = ending ? {rhythm: ending, shape: inspiredShape(ending.length)}
             : theme.bars[theme.order[i % 4]];
 
         // A bar without a chord goes on with the one before it
         chord = chords[i] ?? chord;
+
+        if ((i + 1) * bar <= from) {
+            continue;
+        }
+
+        // In a bar that is begun, only what comes after the notes there
+        if (i * bar < from) {
+            const cut = from % bar;
+            const left = bar - cut;
+            shape = ending ? [0] : shape.filter((_, k) => rhythm[k].s >= cut);
+            rhythm = ending ? [{s: cut, l: left > 4 ? left - 2 : left}] : rhythm.filter(n => n.s >= cut);
+
+            // A bar taken up from elsewhere may have no note there
+            if (rhythm[0]?.s !== cut) {
+                rhythm = restOfBar(cut, m);
+                shape = inspiredShape(rhythm.length);
+            }
+        }
 
         rhythm.forEach(({s, l}, k) => {
             const wish = theme.middle + theme.rise[i % 4] + shape[k];
@@ -1713,7 +1851,7 @@ function inspiredNotes(chords, m = melody) {
         });
     }
 
-    return notes;
+    return [...m.notes, ...notes].sort((a, b) => a.s - b.s);
 }
 
 function quantized(value, to) {
@@ -3544,6 +3682,44 @@ $("record").onclick = () => {
 
 $("suggest").onclick = () => change({chords: suggestChords()});
 
+// The notes that each random melody went on from, by the melody it became.
+// Pressing again then tries another way on from the same notes
+const inspired = new Map();
+
+function inspiredKey(m = melody) {
+    return JSON.stringify([m.id, m.bars, m.meter, m.notes]);
+}
+
+// Go on from some notes with a random melody, or make a whole one from none
+function inspire(started, bars = melody.bars) {
+    const m = {...melody, bars, notes: started};
+    const chords = inspiredChords(m);
+    const {id} = melody;
+
+    // Not worth a message when it was random from the first note
+    const replaced = !started.length && melody.notes.length > 0 && inspired.get(inspiredKey())?.length !== 0;
+
+    change({bars, chords, notes: inspiredNotes(chords, m)});
+    inspired.set(inspiredKey(), started);
+    startTick = 0;
+    play();
+
+    if (started.length) {
+        toast("Your notes are kept. Press Inspire me again for another way to go on.", "All new instead", () => {
+
+            // Another melody may have been opened meanwhile
+            if (melody.id === id) {
+                stop();
+                inspire([]);
+            }
+        });
+    } else if (replaced) {
+        toast("A new melody took the place of the old one. Undo brings it back.");
+    } else {
+        $("toast").hidden = true;
+    }
+}
+
 $("inspire").onclick = () => {
 
     if (drag) {
@@ -3552,16 +3728,33 @@ $("inspire").onclick = () => {
 
     // What is being recorded becomes a change of its own first
     stop();
-    const replaced = melody.notes.length > 0;
-    const chords = inspiredChords();
-    change({chords, notes: inspiredNotes(chords)});
-    startTick = 0;
-    play();
+    const started = inspired.get(inspiredKey()) ?? melody.notes;
 
-    if (replaced) {
-        toast("A new melody took the place of the old one. Undo brings it back.");
+    if (goOnFrom({...melody, notes: started}) < totalTicks()) {
+        inspire(started);
+        return;
     }
+
+    // No room to go on, so ask
+    $("askLonger").hidden = melody.bars >= 16;
+    $("askLonger").textContent = `Make it ${melody.bars * 2} bars and go on`;
+    $("ask").showModal();
 };
+
+$("askLonger").onclick = () => {
+    $("ask").close();
+    inspire(melody.notes, melody.bars * 2);
+};
+
+$("askNew").onclick = () => {
+    $("ask").close();
+    inspire([]);
+};
+
+$("askCancel").onclick = () => $("ask").close();
+
+// The letters and Space are not for playing while there is a question
+$("ask").addEventListener("keydown", e => e.stopPropagation());
 
 $("inspireChords").onclick = () => {
 

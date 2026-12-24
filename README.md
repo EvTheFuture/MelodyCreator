@@ -55,7 +55,9 @@ network you trust, and never open the port to the internet.
 - It follows the chords under the grid and keeps them. A progression shorter than the melody is repeated.
 - Without chords it makes a progression too. **Inspire chords** gives another one.
 - It uses the beat, the length and the squares (eighths or sixteenths) that are set.
-- It replaces the notes that are there. Undo brings them back.
+- It keeps the notes that are there and goes on after them, with their rhythm and shape. Press again for
+  another way to go on, or choose **All new instead** in the message.
+- When the melody already goes on to the end, it asks whether to make it longer or replace it.
 
 ## Project folders
 
