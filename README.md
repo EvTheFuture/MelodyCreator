@@ -71,6 +71,20 @@ With Loop on you can add more each time round. One Undo removes the whole record
 - **Arpeggio** plays the notes of the chords one by one, in four patterns and three speeds.
 - Each track has an on/off button and a volume.
 
+## Sounds
+
+Each track has a synthesizer of its own. Press **Sound** on the track to open it. Choose a ready-made sound,
+and change it from there if you like. **Try it** plays a little of the track, and while the melody plays the
+changes are heard in the notes that follow.
+
+- **Tone** is one or two waves, a little noise, and how far apart the two are.
+- **Filter** takes away the high or low part of the tone, or makes it a vowel.
+- **Envelope** is how a note rises, falls, is held and dies away.
+- **Modulators** move the pitch, the filter or the volume while a note is held. There are three. Each has a
+  movement, a speed that is free or follows the beat, and an amount. Below zero it moves the other way.
+
+The sounds are saved in the project and are in the MP3. A MIDI file has only the notes.
+
 ## Keyboard
 
 | Key | Does |

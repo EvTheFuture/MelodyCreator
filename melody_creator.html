@@ -396,6 +396,7 @@ input[type="range"] {
 }
 
 .track {
+    flex-wrap: wrap;
     padding: 8px 10px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -403,6 +404,71 @@ input[type="range"] {
 
 .track input[type="range"] {
     width: 80px;
+}
+
+/* ------------------------------------------------------------ the synthesizer */
+
+#synth {
+    margin-bottom: 14px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+#synth h2, #synth h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#synthParts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 12px;
+}
+
+#synthParts section {
+    padding: 10px 12px 12px;
+    background: var(--desk);
+    border-radius: var(--radius);
+}
+
+#synthParts h3 {
+    margin-bottom: 6px;
+}
+
+#synthParts label {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr) 62px;
+    gap: 8px;
+    align-items: center;
+    min-height: 32px;
+}
+
+#synthParts select {
+    grid-column: 2 / 4;
+    min-height: 28px;
+    padding: 2px 6px;
+    background: var(--raised);
+}
+
+#synthParts input {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+}
+
+#synthParts output {
+    color: var(--dim);
+    font-size: 12px;
+    text-align: right;
+}
+
+#curve {
+    display: block;
+    width: 100%;
+    height: 48px;
+    margin-bottom: 4px;
 }
 
 #record[aria-pressed="true"] {
@@ -676,10 +742,12 @@ input[type="range"] {
             <div class="group track">
                 <button class="btn" id="melodyOn">Melody</button>
                 <input id="melodyVolume" type="range" min="5" max="100" aria-label="Melody volume">
+                <button class="btn" id="melodySound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
             </div>
             <div class="group track">
                 <button class="btn" id="chordsOn">Chords</button>
                 <input id="chordsVolume" type="range" min="5" max="100" aria-label="Chords volume">
+                <button class="btn" id="chordsSound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
                 <button class="btn" id="suggest" title="Plain chords that fit the melody, bar by bar">Suggest chords</button>
                 <button class="btn" id="inspireChords" title="A random progression with richer chords, one that suits the melody if there is one. Press again for another">Inspire chords</button>
                 <button class="btn" id="noChords">Clear</button>
@@ -687,6 +755,7 @@ input[type="range"] {
             <div class="group track" title="Plays the notes of the chords one by one">
                 <button class="btn" id="arpOn">Arpeggio</button>
                 <input id="arpVolume" type="range" min="5" max="100" aria-label="Arpeggio volume">
+                <button class="btn" id="arpSound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
                 <select class="field" id="pattern" aria-label="Arpeggio pattern">
                     <option value="up">Up</option>
                     <option value="down">Down</option>
@@ -699,6 +768,16 @@ input[type="range"] {
                     <option value="1">Sixteenths</option>
                 </select>
             </div>
+        </div>
+
+        <div id="synth" hidden>
+            <div class="line">
+                <h2 id="synthTitle"></h2>
+                <select class="field" id="preset" aria-label="Ready-made sound"></select>
+                <button class="btn" id="trySound" title="Play a little with this sound">Try it</button>
+                <button class="btn push" id="closeSynth">Close</button>
+            </div>
+            <div id="synthParts"></div>
         </div>
 
         <div class="line" id="export">
@@ -817,6 +896,83 @@ const RHYTHMS = {
 // Which of those rhythms, one after the other, make a bar
 const BAR_PARTS = {"4/4": [8, 8], "3/4": [8, 4], "6/8": [6, 6]};
 
+// What there is to set on a synthesizer. Every track has one of its own. A
+// slider has the lowest and highest value and its unit, and "even" when equal
+// steps on it are equal steps of the value. Otherwise they are equal ratios.
+// Choices with numbers for names need their order told
+const WAVES = {sine: "Sine, soft", triangle: "Triangle, mellow", sawtooth: "Saw, bright", square: "Square, hollow"};
+const SYNTH = {
+    wave: {part: "Tone", label: "Tone 1", choices: WAVES},
+    wave2: {part: "Tone", label: "Tone 2", choices: {off: "Off", ...WAVES}},
+    octave2: {part: "Tone", label: "Octave", choices: {"-1": "Tone 2 an octave down", 0: "Same octave", 1: "Tone 2 an octave up"},
+        order: ["-1", "0", "1"], shown: s => s.wave2 !== "off"},
+    detune: {part: "Tone", label: "Detune", low: 0, high: 50, unit: "cents", even: true, shown: s => s.wave2 !== "off"},
+    balance: {part: "Tone", label: "Balance", low: 0, high: 100, unit: "%", even: true, shown: s => s.wave2 !== "off"},
+    noise: {part: "Tone", label: "Noise", low: 0, high: 100, unit: "%", even: true},
+    filter: {part: "Filter", label: "Kind", choices: {off: "Off", lowpass: "Low-pass, darker", highpass: "High-pass, thinner",
+        bandpass: "Band-pass, narrow", vowel: "Vowel, like a voice"}},
+    cutoff: {part: "Filter", label: "Cutoff", low: 60, high: 12000, unit: "Hz", shown: s => s.filter !== "off"},
+    resonance: {part: "Filter", label: "Resonance", low: 0, high: 100, unit: "%", even: true, shown: s => s.filter !== "off"},
+    attack: {part: "Envelope", label: "Attack", low: 2, high: 2000, unit: "ms"},
+    decay: {part: "Envelope", label: "Decay", low: 10, high: 3000, unit: "ms"},
+    sustain: {part: "Envelope", label: "Sustain", low: 0, high: 100, unit: "%", even: true},
+    release: {part: "Envelope", label: "Release", low: 10, high: 3000, unit: "ms"},
+};
+
+// A modulator moves something in the sound while a note is held
+const MODULATORS = 3;
+const isWave = m => !["envelope", "fall"].includes(m.shape);
+const MODULATOR = {
+    target: {label: "Changes", choices: {off: "Nothing", pitch: "Pitch", pitch2: "Pitch of tone 2", filter: "Filter cutoff",
+        volume: "Volume"}},
+    shape: {label: "Movement", choices: {sine: "Smooth wave", triangle: "Straight up and down", square: "On and off",
+        saw: "Falling, again and again", random: "Random steps", fall: "Falls once", envelope: "Follows the envelope"},
+        shown: m => m.target !== "off"},
+    sync: {label: "Timing", choices: {free: "Free", bar: "One bar", 8: "Half note", 4: "Quarter note", 2: "Eighth note",
+        1: "Sixteenth note"}, order: ["free", "bar", "8", "4", "2", "1"], shown: m => m.target !== "off" && m.shape !== "envelope"},
+    rate: {label: "Speed", low: 0.1, high: 20, unit: "Hz", shown: m => m.target !== "off" && m.shape !== "envelope" && m.sync === "free"},
+    amount: {label: "Amount", low: -100, high: 100, unit: "%", even: true, shown: m => m.target !== "off"},
+    fade: {label: "Fade in", low: 0, high: 2000, unit: "ms", even: true, shown: m => m.target !== "off" && isWave(m)},
+};
+
+function modulator(target = "off", parts = {}) {
+    return {target, shape: "sine", sync: "free", rate: 5, amount: 20, fade: 0, ...parts};
+}
+
+function patch(parts, ...mods) {
+    return {wave: "sawtooth", wave2: "off", octave2: "0", detune: 8, balance: 50, noise: 0, filter: "lowpass", cutoff: 2000,
+        resonance: 5, attack: 10, decay: 300, sustain: 70, release: 150, ...parts,
+        mods: Array.from({length: MODULATORS}, (_, i) => mods[i] ?? modulator())};
+}
+
+// The ready-made sounds. Any of them can be used for any track
+const PRESETS = {
+    "Voice": patch({filter: "vowel", cutoff: 750, resonance: 25, attack: 25, sustain: 100, release: 70},
+        modulator("pitch", {rate: 5.3, amount: 10, fade: 500})),
+    "Soft pad": patch({wave2: "sawtooth", detune: 10, cutoff: 900, attack: 80, sustain: 100, release: 150}),
+    "Pluck": patch({wave: "triangle", filter: "off", attack: 5, decay: 600, sustain: 0, release: 300}),
+    "Electric piano": patch({wave: "sine", wave2: "triangle", octave2: "1", detune: 4, balance: 25, filter: "off", attack: 4,
+        decay: 1600, sustain: 15, release: 300}, modulator("volume", {rate: 4.5, amount: 25})),
+    "Flute": patch({wave: "triangle", noise: 6, cutoff: 2200, attack: 60, sustain: 90, release: 120},
+        modulator("volume", {rate: 5, amount: 18, fade: 600}), modulator("pitch", {rate: 5, amount: 7, fade: 600})),
+    "Strings": patch({wave2: "sawtooth", detune: 16, cutoff: 2600, attack: 250, sustain: 90, release: 450},
+        modulator("pitch", {rate: 5.6, amount: 7, fade: 700}), modulator("filter", {rate: 0.3, amount: 8})),
+    "Bright lead": patch({wave2: "square", detune: 12, balance: 35, cutoff: 1400, resonance: 30, attack: 6, sustain: 75,
+        release: 140}, modulator("filter", {shape: "envelope", amount: 45}), modulator("pitch", {rate: 5.5, amount: 10, fade: 500})),
+    "Synth brass": patch({wave2: "sawtooth", detune: 12, cutoff: 500, resonance: 15, attack: 45, decay: 400, sustain: 70,
+        release: 160}, modulator("filter", {shape: "envelope", amount: 60})),
+    "Bell": patch({wave: "sine", wave2: "sine", octave2: "1", detune: 6, balance: 40, filter: "off", attack: 2, decay: 2400,
+        sustain: 0, release: 1400}, modulator("volume", {rate: 6, amount: 15})),
+    "Acid": patch({cutoff: 350, resonance: 75, attack: 3, decay: 250, sustain: 55, release: 80},
+        modulator("filter", {shape: "fall", rate: 4, amount: 65})),
+    "Wobble": patch({wave2: "square", octave2: "-1", detune: 10, cutoff: 700, resonance: 40, attack: 8, sustain: 100, release: 120},
+        modulator("filter", {sync: "2", amount: 40})),
+    "Pulsing pad": patch({wave2: "sawtooth", detune: 14, cutoff: 1300, attack: 60, sustain: 100, release: 500},
+        modulator("volume", {shape: "saw", sync: "2", amount: 70}), modulator("filter", {sync: "bar", amount: 25})),
+    "Random robot": patch({wave: "square", cutoff: 1000, resonance: 55, attack: 4, sustain: 80, release: 90},
+        modulator("filter", {shape: "random", sync: "1", amount: 40})),
+};
+
 // The keys of the computer keyboard by their place, so that they work with
 // every layout: the middle letter row for the low octave, the one above for
 // the high
@@ -840,9 +996,9 @@ function clamp(value, low, high) {
 
 function freshTracks() {
     return {
-        melody: {on: true, volume: 90},
-        chords: {on: true, volume: 60},
-        arp: {on: false, volume: 60, pattern: "up", rate: 2},
+        melody: {on: true, volume: 90, synth: clone(PRESETS["Voice"])},
+        chords: {on: true, volume: 60, synth: clone(PRESETS["Soft pad"])},
+        arp: {on: false, volume: 60, pattern: "up", rate: 2, synth: clone(PRESETS["Pluck"])},
     };
 }
 
@@ -874,6 +1030,25 @@ function freshMelody() {
         settings: freshSettings(), updated: 0};
 }
 
+// What is saved of a synthesizer or a modulator, with the rest as in another
+function readControls(table, raw, other) {
+    return Object.fromEntries(Object.entries(table).map(([name, {choices, low, high}]) => {
+        const value = raw?.[name];
+
+        if (choices) {
+            return [name, Object.hasOwn(choices, value) ? String(value) : other[name]];
+        }
+
+        return [name, Number.isFinite(value) ? clamp(value, low, high) : other[name]];
+    }));
+}
+
+// Melodies from before there were synthesizers get the sounds they had
+function readSynth(raw, other) {
+    const mods = other.mods.map((m, i) => readControls(MODULATOR, raw?.mods?.[i], m));
+    return {...readControls(SYNTH, raw, other), mods};
+}
+
 // Take a melody from a file, with anything missing or impossible in it set right
 function readMelody(raw) {
     const base = freshMelody();
@@ -886,6 +1061,7 @@ function readMelody(raw) {
         const saved = raw.tracks?.[name] ?? {};
         track.on = typeof saved.on === "boolean" ? saved.on : track.on;
         track.volume = whole(saved.volume, 5, 100, track.volume);
+        track.synth = readSynth(saved.synth, track.synth);
     }
 
     if (Object.hasOwn(PATTERNS, raw.tracks?.arp?.pattern)) {
@@ -1454,6 +1630,7 @@ window.addEventListener("pagehide", () => {
 
 function openMelody(next) {
     stop();
+    endTrial();
     melody = next;
     undoStack = [];
     redoStack = [];
@@ -1549,7 +1726,9 @@ function draw() {
         $(name + "Volume").value = track.volume;
     }
 
+    draft = null;
     drawSettings();
+    drawSynth();
     setVolumes();
     document.title = m.title + " - Melody creator";
 
@@ -1919,105 +2098,286 @@ function wakeAudio() {
     }
 }
 
-// One sung note: a buzzing tone through the resonances of an "ah", with a
-// little vibrato when it is held. The same code plays here and in the export
-function sing(ctx, out, midi, at, seconds) {
-    const pitch = 440 * 2 ** ((midi - 69) / 12);
-    const end = at + Math.max(0.07, seconds - 0.03);
-    const voice = ctx.createOscillator();
-    const loudness = ctx.createGain();
-    const parts = [[750, 5, 1.0], [1200, 7, 0.55], [2700, 9, 0.22]];
+// How loud one note of each track is, as several of a chord sound together
+const LEVELS = {melody: 0.5, chords: 0.1, arp: 0.25};
 
-    voice.type = "sawtooth";
-    voice.frequency.value = pitch;
+// One turn of each wave a modulator can follow, and a second of noise. The
+// random ones are the same every time, so that the export is what was heard
+const TURN = 2048;
+const RANDOM_STEPS = 32;
+const buffers = {};
 
-    for (const [frequency, q, level] of parts) {
+function bufferOf(kind) {
+
+    if (buffers[kind]) {
+        return buffers[kind];
+    }
+
+    let seed = 12345;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647 * 2 - 1;
+    const steps = Array.from({length: RANDOM_STEPS}, random);
+    const shapes = {
+        sine: x => Math.sin(2 * Math.PI * x),
+        triangle: x => 1 - 4 * Math.abs((x + 0.25) % 1 - 0.5),
+        square: x => x < 0.5 ? 1 : -1,
+        saw: x => 1 - 2 * x,
+        random: x => steps[Math.floor(x * RANDOM_STEPS)],
+        noise: random,
+    };
+    const length = kind === "noise" ? 44100 : TURN;
+    const buffer = new AudioBuffer({length, sampleRate: 44100});
+    const data = buffer.getChannelData(0);
+
+    for (let i = 0; i < length; i++) {
+        data[i] = shapes[kind](i / length);
+    }
+
+    // A sudden step would crack, so it is spread out a little
+    if (["square", "saw", "random"].includes(kind)) {
+        const wide = kind === "random" ? 4 : 24;
+        const sharp = data.slice();
+
+        for (let i = 0; i < length; i++) {
+            let sum = 0;
+
+            for (let j = 0; j < wide; j++) {
+                sum += sharp[(i - j + length) % length];
+            }
+
+            data[i] = sum / wide;
+        }
+    }
+
+    return buffers[kind] = buffer;
+}
+
+// Let a value rise and fall as the envelope says, from 0 to 1. Gives back what
+// starts the release. The level there is worked out, as not every browser can
+// hold a value where it is
+function followEnvelope(param, synth, at) {
+    const attack = synth.attack / 1000;
+    const fall = synth.decay / 4000;
+    const sustain = synth.sustain / 100;
+
+    param.setValueAtTime(0, at);
+    param.linearRampToValueAtTime(1, at + attack);
+    param.setTargetAtTime(sustain, at + attack, fall);
+
+    return end => {
+        const gone = end - at;
+        const level = gone < attack ? gone / attack : sustain + (1 - sustain) * Math.exp((attack - gone) / fall);
+        param.cancelScheduledValues(end);
+
+        if (gone < attack) {
+            param.linearRampToValueAtTime(level, end);
+        } else {
+            param.setValueAtTime(level, end);
+        }
+
+        param.setTargetAtTime(0, end, synth.release / 4000);
+    };
+}
+
+// How long a sound goes on after its note, in seconds, until it can't be heard
+function tailOf(synth) {
+    return synth.release / 1000 * 1.75 + 0.02;
+}
+
+// The longest of those, among the tracks that are given
+function longestTail(names) {
+    return Math.max(0.2, ...names.map(name => tailOf(synthOf(name))));
+}
+
+// The filter of a synthesizer. A vowel is the resonances of an "ah", with the
+// tone itself under them to keep the pitch clear. "moved" are the filters that
+// a modulator of the cutoff moves
+function makeFilter(ctx, synth, pitch) {
+    const input = ctx.createGain();
+    const output = ctx.createGain();
+    const moved = [];
+
+    const add = (type, frequency, q, level) => {
         const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-        filter.type = "bandpass";
-        filter.frequency.value = frequency;
+        filter.type = type;
+        filter.frequency.value = Math.min(frequency, 20000);
         filter.Q.value = q;
         gain.gain.value = level;
-        voice.connect(filter).connect(gain).connect(loudness);
+        input.connect(filter).connect(gain).connect(output);
+        return filter;
+    };
+
+    const {filter, cutoff, resonance} = synth;
+
+    if (filter === "off") {
+        input.connect(output);
+    } else if (filter === "vowel") {
+        const sharp = 0.5 + resonance / 50;
+        const size = cutoff / 750;
+        moved.push(add("bandpass", 750 * size, 5 * sharp, 1));
+        moved.push(add("bandpass", 1200 * size, 7 * sharp, 0.55));
+        moved.push(add("bandpass", 2700 * size, 9 * sharp, 0.22));
+        add("lowpass", pitch * 1.5, 1, 0.45);
+    } else if (filter === "bandpass") {
+        moved.push(add("bandpass", cutoff, 0.5 + resonance / 10, 1.4));
+    } else {
+        // Counted in decibels here. A strong resonance is made less loud
+        const q = resonance / 5;
+        moved.push(add(filter, cutoff, q, 10 ** (-q / 40)));
     }
 
-    // The tone itself under the resonances keeps the pitch clear
-    const body = ctx.createBiquadFilter();
-    const bodyGain = ctx.createGain();
-    body.type = "lowpass";
-    body.frequency.value = pitch * 1.5;
-    bodyGain.gain.value = 0.45;
-    voice.connect(body).connect(bodyGain).connect(loudness);
-
-    if (seconds > 0.4) {
-        const vibrato = ctx.createOscillator();
-        const depth = ctx.createGain();
-        vibrato.frequency.value = 5.3;
-        depth.gain.setValueAtTime(0, at + 0.2);
-        depth.gain.linearRampToValueAtTime(pitch * 0.007, at + 0.5);
-        vibrato.connect(depth).connect(voice.frequency);
-        vibrato.start(at);
-        vibrato.stop(end + 0.1);
-    }
-
-    loudness.gain.setValueAtTime(0, at);
-    loudness.gain.linearRampToValueAtTime(0.5, at + 0.025);
-    loudness.gain.setValueAtTime(0.5, end);
-    loudness.gain.linearRampToValueAtTime(0, end + 0.07);
-    loudness.connect(out);
-    voice.start(at);
-    voice.stop(end + 0.1);
+    return {input, output, moved};
 }
 
-// One note of a chord: soft and slow to rise
-function pad(ctx, out, midi, at, seconds) {
+// What a modulator does over time, from -1 to 1, or from 0 to 1 when it
+// happens once. "long" is how long a tick is, for those that keep the beat
+function makeMovement(ctx, mod, synth, at, long, seed) {
+    const ticks = mod.sync === "bar" ? METERS[melody.meter].bar : Number(mod.sync);
+    const turn = mod.sync === "free" ? 1 / mod.rate : ticks * long;
+
+    if (isWave(mod)) {
+        const source = ctx.createBufferSource();
+        const turns = mod.shape === "random" ? RANDOM_STEPS : 1;
+        source.buffer = bufferOf(mod.shape);
+        source.loop = true;
+        source.playbackRate.value = TURN / turns / turn / 44100;
+
+        // Each note begins at another place among the random steps
+        source.start(at, turns > 1 ? seed % turns * TURN / turns / 44100 : 0);
+        return {source, output: source, release: null};
+    }
+
+    const source = ctx.createConstantSource();
+    const output = ctx.createGain();
+    source.connect(output);
+    source.start(at);
+
+    if (mod.shape === "envelope") {
+        return {source, output, release: followEnvelope(output.gain, synth, at)};
+    }
+
+    output.gain.setValueAtTime(1, at);
+    output.gain.setTargetAtTime(0, at, turn / 4);
+    return {source, output, release: null};
+}
+
+// One note on the synthesizer of a track. The same code plays here and in the
+// export. Without a length it sounds until what is given back is called with
+// the time to let go
+function playNote(ctx, out, track, midi, at, seconds = null, long = tickSeconds(), seed = 0) {
+    const synth = synthOf(track);
     const pitch = 440 * 2 ** ((midi - 69) / 12);
-    const end = at + Math.max(0.1, seconds - 0.05);
-    const filter = ctx.createBiquadFilter();
+    const two = synth.wave2 !== "off";
+    const filter = makeFilter(ctx, synth, pitch);
     const loudness = ctx.createGain();
+    const sources = [];
+    const releases = [followEnvelope(loudness.gain, synth, at)];
+    const tones = [];
 
-    filter.type = "lowpass";
-    filter.frequency.value = 900;
-
-    // Two tones a little apart sound wider than one
-    for (const detune of [-5, 5]) {
+    const addTone = (type, frequency, detune, level) => {
         const tone = ctx.createOscillator();
-        tone.type = "sawtooth";
-        tone.frequency.value = pitch;
+        const gain = ctx.createGain();
+        tone.type = type;
+        tone.frequency.value = frequency;
         tone.detune.value = detune;
-        tone.connect(filter);
+        gain.gain.value = level;
+        tone.connect(gain).connect(filter.input);
         tone.start(at);
-        tone.stop(end + 0.2);
+        tones.push(tone);
+        sources.push(tone);
+    };
+
+    addTone(synth.wave, pitch, two ? -synth.detune / 2 : 0, two ? 1 - synth.balance / 100 : 1);
+
+    if (two) {
+        addTone(synth.wave2, pitch * 2 ** Number(synth.octave2), synth.detune / 2, synth.balance / 100);
     }
 
-    loudness.gain.setValueAtTime(0, at);
-    loudness.gain.linearRampToValueAtTime(0.05, at + 0.08);
-    loudness.gain.setValueAtTime(0.05, end);
-    loudness.gain.linearRampToValueAtTime(0, end + 0.15);
-    filter.connect(loudness).connect(out);
+    if (synth.noise) {
+        const noise = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        noise.buffer = bufferOf("noise");
+        noise.loop = true;
+        gain.gain.value = synth.noise / 100;
+        noise.connect(gain).connect(filter.input);
+        noise.start(at, seed * 0.137 % 1);
+        sources.push(noise);
+    }
+
+    let last = filter.output;
+
+    for (const mod of synth.mods) {
+        const amount = mod.amount / 100;
+        const moved = {
+            pitch: tones.map(tone => tone.detune),
+            pitch2: tones.slice(1).map(tone => tone.detune),
+            filter: filter.moved.map(f => f.detune),
+            volume: [null],
+        }[mod.target] ?? [];
+
+        if (!amount || !moved.length) {
+            continue;
+        }
+
+        const movement = makeMovement(ctx, mod, synth, at, long, seed);
+        const depth = ctx.createGain();
+        const wave = isWave(mod);
+        movement.output.connect(depth);
+        sources.push(movement.source);
+
+        if (movement.release) {
+            releases.push(movement.release);
+        }
+
+        // Silent for a while and then more and more, when it fades in
+        const reach = (param, from, to) => {
+
+            if (wave && mod.fade) {
+                param.setValueAtTime(from, at);
+                param.setValueAtTime(from, at + mod.fade * 0.0004);
+                param.linearRampToValueAtTime(to, at + mod.fade / 1000);
+            } else {
+                param.value = to;
+            }
+        };
+
+        if (mod.target === "volume") {
+            // Never louder than without it, so that nothing is distorted
+            const swing = ctx.createGain();
+            reach(swing.gain, 1, wave ? 1 - Math.abs(amount) / 2 : 1 - Math.max(0, amount));
+            reach(depth.gain, 0, wave ? amount / 2 : amount);
+            depth.connect(swing.gain);
+            last.connect(swing);
+            last = swing;
+        } else {
+            // In cents. Small amounts of pitch are what is used the most, so
+            // they have the larger part of the slider
+            reach(depth.gain, 0, mod.target === "filter" ? amount * 4800 : amount * Math.abs(amount) * 1200);
+            moved.forEach(param => depth.connect(param));
+        }
+    }
+
+    const level = ctx.createGain();
+    level.gain.value = LEVELS[track];
+    last.connect(loudness).connect(level).connect(out);
+
+    const letGoAt = time => {
+        const end = Math.max(time, at + 0.02);
+        releases.forEach(release => release(end));
+        sources.forEach(source => source.stop(end + tailOf(synth)));
+    };
+
+    // Let go a little early, so that a note is heard apart from the next
+    if (seconds !== null) {
+        letGoAt(at + Math.max(0.05, seconds - 0.03));
+    }
+
+    return letGoAt;
 }
-
-// One note of the arpeggio: plucked, and dying away by itself
-function pluck(ctx, out, midi, at, seconds) {
-    const tone = ctx.createOscillator();
-    const loudness = ctx.createGain();
-    const long = Math.max(0.25, Math.min(0.9, seconds * 1.6));
-
-    tone.type = "triangle";
-    tone.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-    loudness.gain.setValueAtTime(0, at);
-    loudness.gain.linearRampToValueAtTime(0.25, at + 0.006);
-    loudness.gain.exponentialRampToValueAtTime(0.001, at + long);
-    tone.connect(loudness).connect(out);
-    tone.start(at);
-    tone.stop(at + long + 0.02);
-}
-
-const SOUNDS = {melody: sing, chords: pad, arp: pluck};
 
 // A volume for each track, on the way to one output
 function makeMixer(ctx, out) {
-    return Object.fromEntries(Object.keys(SOUNDS).map(name => {
+    return Object.fromEntries(Object.keys(LEVELS).map(name => {
         const gain = ctx.createGain();
         gain.connect(out);
         return [name, gain];
@@ -2053,15 +2413,249 @@ function click(out, at, pitch, level) {
     tone.stop(at + 0.06);
 }
 
+// A number for a note, so that random movements differ between notes but not
+// between playing and exporting
+function seedOf(part) {
+    return Math.round(part.s) * 7 + part.pitch * 13;
+}
+
 function hear(row) {
     wakeAudio();
-    sing(audio, speaker, midiOf(row), audio.currentTime + 0.01, 0.3);
+    playNote(audio, speaker, "melody", midiOf(row), audio.currentTime + 0.01, 0.3);
 }
 
 function hearIfQuiet(row) {
 
     if (!playing) {
         hear(row);
+    }
+}
+
+/* ------------------------------------------------------------ the synthesizer panel */
+
+const TRACK_NAMES = {melody: "Melody", chords: "Chords", arp: "Arpeggio"};
+
+// The track whose sound is shown, or null when the panel is closed
+let shownTrack = null;
+
+// A sound while one of its sliders is dragged, before it is made a change
+let draft = null;
+
+// What is playing to try a sound
+let trial = null;
+
+function synthOf(name) {
+    return draft?.track === name ? draft.synth : melody.tracks[name].synth;
+}
+
+function presetOf(synth) {
+    const same = JSON.stringify(readSynth(synth, synth));
+    return Object.keys(PRESETS).find(name => JSON.stringify(readSynth(PRESETS[name], synth)) === same) ?? null;
+}
+
+// Between the places on a slider, 0 to 1000, and the values they stand for
+function toValue({low, high, even}, place) {
+    const value = even ? low + (high - low) * place / 1000 : low * (high / low) ** (place / 1000);
+    return even ? Math.round(value) : Number(value.toPrecision(2));
+}
+
+function toPlace({low, high, even}, value) {
+    return Math.round(1000 * (even ? (value - low) / (high - low) : Math.log(value / low) / Math.log(high / low)));
+}
+
+function pretend(name, value, at = null) {
+    const synth = clone(synthOf(shownTrack));
+
+    if (at === null) {
+        synth[name] = value;
+    } else {
+        synth.mods[at][name] = value;
+    }
+
+    return synth;
+}
+
+function changeSynth(synth) {
+    changeTrack(shownTrack, {synth});
+
+    if (!playing) {
+        trySound();
+    }
+}
+
+// Every control that is in the panel, with where its value is
+const controls = [];
+
+function makeControl(name, about, at = null) {
+    const label = document.createElement("label");
+    const text = document.createElement("span");
+    const input = document.createElement(about.choices ? "select" : "input");
+    const output = document.createElement("output");
+
+    text.textContent = about.label;
+    input.id = "synth-" + name + (at === null ? "" : at + 1);
+    label.append(text, input);
+
+    if (about.choices) {
+        input.className = "field";
+
+        const order = about.order ?? Object.keys(about.choices);
+        input.append(...order.map(value => new Option(about.choices[value], value)));
+        input.onchange = () => changeSynth(pretend(name, input.value, at));
+    } else {
+        input.type = "range";
+        input.min = 0;
+        input.max = 1000;
+
+        // The arrow keys move a percent at a time
+        input.step = about.even ? 1000 / Math.min(100, about.high - about.low) : 10;
+        output.htmlFor = input.id;
+        output.className = "num";
+        label.append(output);
+
+        // Heard in the notes that follow while it is dragged, and one change when it is let go
+        input.oninput = () => {
+            draft = {track: shownTrack, synth: pretend(name, toValue(about, Number(input.value)), at)};
+            drawSynth();
+        };
+        input.onchange = () => changeSynth(pretend(name, toValue(about, Number(input.value)), at));
+    }
+
+    controls.push({name, about, at, label, input, output});
+    return label;
+}
+
+function makeSynthPanel() {
+    const section = title => {
+        const e = document.createElement("section");
+        const h = document.createElement("h3");
+        h.textContent = title;
+        e.append(h);
+        e.setAttribute("aria-label", title);
+        $("synthParts").append(e);
+        return e;
+    };
+
+    const parts = {};
+
+    for (const [name, about] of Object.entries(SYNTH)) {
+        parts[about.part] ??= section(about.part);
+        parts[about.part].append(makeControl(name, about));
+    }
+
+    parts.Envelope.querySelector("h3").insertAdjacentHTML("afterend",
+        '<svg id="curve" viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"><path fill="none" stroke="#e5a46a" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>');
+
+    for (let i = 0; i < MODULATORS; i++) {
+        const part = section("Modulator " + (i + 1));
+        part.append(...Object.entries(MODULATOR).map(([name, about]) => makeControl(name, about, i)));
+    }
+}
+
+function drawSynth() {
+
+    for (const [name, label] of Object.entries(TRACK_NAMES)) {
+        const button = $(name + "Sound");
+        button.textContent = "Sound: " + (presetOf(synthOf(name)) ?? "My own");
+        button.setAttribute("aria-expanded", shownTrack === name);
+        button.setAttribute("aria-label", label + " " + button.textContent.toLowerCase());
+    }
+
+    $("synth").hidden = !shownTrack;
+
+    if (!shownTrack) {
+        return;
+    }
+
+    const synth = synthOf(shownTrack);
+    const preset = presetOf(synth);
+    const names = Object.keys(PRESETS).map(name => new Option(name, name));
+
+    // Its own sound is in the list only when it has one
+    $("preset").replaceChildren(...preset ? [] : [new Option("My own", "")], ...names);
+    $("preset").value = preset ?? "";
+    $("synthTitle").textContent = TRACK_NAMES[shownTrack] + " sound";
+
+    for (const {name, about, at, label, input, output} of controls) {
+        const from = at === null ? synth : synth.mods[at];
+        const value = from[name];
+        label.hidden = !(about.shown?.(from) ?? true);
+
+        if (about.choices) {
+            input.value = value;
+        } else {
+            const text = `${value} ${about.unit}`;
+
+            // Not under the hand that drags it
+            if (toValue(about, Number(input.value)) !== value) {
+                input.value = toPlace(about, value);
+            }
+
+            output.textContent = text;
+            input.setAttribute("aria-valuetext", text);
+        }
+    }
+
+    // What has nothing to move can't be chosen
+    for (const {name, input} of controls) {
+
+        if (name === "target") {
+            input.querySelector("[value=pitch2]").disabled = synth.wave2 === "off";
+            input.querySelector("[value=filter]").disabled = synth.filter === "off";
+        }
+    }
+
+    // Longer times take more room in the curve, but not in full proportion
+    const wide = ms => 8 + 42 * Math.sqrt(ms / 3000);
+    const x = [2, 2 + wide(synth.attack), 0, 0, 0];
+    x[2] = x[1] + wide(synth.decay);
+    x[3] = x[2] + 35;
+    x[4] = x[3] + wide(synth.release);
+    const y = 45 - 41 * synth.sustain / 100;
+    $("curve").firstChild.setAttribute("d", `M${x[0]} 45L${x[1]} 4Q${x[1] + 4} ${y} ${x[2]} ${y}H${x[3]}Q${x[3] + 4} 45 ${x[4]} 45`);
+}
+
+function showSynth(name) {
+    shownTrack = name;
+    draft = null;
+    drawSynth();
+
+    if (name) {
+        $("synth").scrollIntoView({block: "nearest"});
+    }
+}
+
+// A little of the track that is shown: a note, a chord or an arpeggio
+function trySound() {
+    wakeAudio();
+    endTrial();
+    const out = audio.createGain();
+    const at = audio.currentTime + 0.03;
+    const long = tickSeconds();
+    const chord = melody.chords.slice(0, melody.bars).find(c => c !== null) ?? 0;
+    const {rate} = melody.tracks.arp;
+    out.gain.value = melody.tracks[shownTrack].volume / 100;
+    out.connect(speaker);
+    trial = out;
+
+    if (shownTrack === "melody") {
+        playNote(audio, out, "melody", midiOf(7), at, 1.2, long);
+    } else if (shownTrack === "chords") {
+        chordPitches(chord, 52).forEach(pitch => playNote(audio, out, "chords", pitch, at, 2, long, pitch));
+    } else {
+        const some = chordPitches(chord, 60);
+        const four = [...some, some[0] + 12].slice(0, 4);
+        [...four, ...four].forEach((pitch, i) => playNote(audio, out, "arp", pitch, at + i * rate * long, rate * long, long, i * 7));
+    }
+}
+
+function endTrial() {
+
+    if (trial) {
+        const out = trial;
+        trial = null;
+        out.gain.setTargetAtTime(0, audio.currentTime, 0.015);
+        setTimeout(() => out.disconnect(), 150);
     }
 }
 
@@ -2075,6 +2669,7 @@ let shownTick = 0;
 // ticks are below the first
 function play(from = startTick, recording = false) {
     wakeAudio();
+    endTrial();
     stop();
     from = from < totalTicks() ? from : 0;
 
@@ -2137,10 +2732,13 @@ function schedule() {
         if (!playing.lead && playing.tick >= totalTicks()) {
 
             if (!melody.settings.loop) {
-                playing.end ??= playing.at;
+                // The last notes may ring out
+                playing.end ??= playing.at + longestTail(Object.keys(LEVELS).filter(name => melody.tracks[name].on));
                 return;
             }
 
+            // Loop may have been turned on while they did
+            playing.end = null;
             playing.tick = 0;
             take?.fresh.clear();
         }
@@ -2157,7 +2755,7 @@ function schedule() {
             // What was just recorded has been heard already this time round.
             // A note that is not quantized starts between two ticks
             if (Math.floor(p.s) === tick && !(p.track === "melody" && take?.fresh.has(p.s))) {
-                SOUNDS[p.track](audio, mixer[p.track], p.pitch, at + (p.s - tick) * long, p.l * long);
+                playNote(audio, mixer[p.track], p.track, p.pitch, at + (p.s - tick) * long, p.l * long, long, seedOf(p));
             }
         }
 
@@ -2273,10 +2871,8 @@ function press(code, row) {
     wakeAudio();
 
     // Held as long as the key is, so the end is not known yet
-    const gate = audio.createGain();
-    gate.connect(speaker);
-    sing(audio, gate, midiOf(row), audio.currentTime, 20);
-    held = {code, row, gate, start: take ? heardTick() : null};
+    const release = playNote(audio, speaker, "melody", midiOf(row), audio.currentTime);
+    held = {code, row, release, start: take ? heardTick() : null};
 }
 
 function letGo() {
@@ -2285,10 +2881,9 @@ function letGo() {
         return;
     }
 
-    const {row, gate, start} = held;
+    const {row, release, start} = held;
     held = null;
-    gate.gain.setTargetAtTime(0, audio.currentTime, 0.02);
-    setTimeout(() => gate.disconnect(), 200);
+    release(audio.currentTime);
 
     // A key pressed a little before the first beat was meant for it. One
     // pressed earlier, during the clicks, was only for trying
@@ -2408,7 +3003,8 @@ async function deliver(id, blob, name) {
 async function renderWav() {
     const {alone, parts, seconds} = exportPlan();
     const rate = 44100;
-    const ctx = new OfflineAudioContext(1, Math.ceil((seconds + 0.2) * rate), rate);
+    const tail = longestTail([...new Set(parts.map(p => p.track))]);
+    const ctx = new OfflineAudioContext(1, Math.ceil((seconds + tail) * rate), rate);
     const long = tickSeconds();
 
     const mixer = makeMixer(ctx, ctx.destination);
@@ -2418,7 +3014,7 @@ async function renderWav() {
     }
 
     for (const p of parts) {
-        SOUNDS[p.track](ctx, mixer[p.track], p.pitch, p.s * long, p.l * long);
+        playNote(ctx, mixer[p.track], p.track, p.pitch, p.s * long, p.l * long, long, seedOf(p));
     }
 
     const sound = (await ctx.startRendering()).getChannelData(0);
@@ -2620,6 +3216,21 @@ for (const name of Object.keys(freshTracks())) {
         }
     };
 }
+
+makeSynthPanel();
+
+for (const name of Object.keys(TRACK_NAMES)) {
+    $(name + "Sound").onclick = () => showSynth(shownTrack === name ? null : name);
+}
+
+$("preset").onchange = () => $("preset").value && changeSynth(clone(PRESETS[$("preset").value]));
+$("trySound").onclick = trySound;
+
+$("closeSynth").onclick = () => {
+    const button = $(shownTrack + "Sound");
+    showSynth(null);
+    button.focus();
+};
 
 $("pattern").onchange = () => changeTrack("arp", {pattern: $("pattern").value});
 $("rate").onchange = () => changeTrack("arp", {rate: Number($("rate").value)});
