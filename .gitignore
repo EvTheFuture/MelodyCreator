@@ -1,4 +1,5 @@
-# The melodies saved by the program
+# The projects saved by the program, and the melodies of older versions
+/projects/
 /melodies/
 
 # Python's compiled files

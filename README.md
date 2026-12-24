@@ -15,7 +15,8 @@ This starts a small web server on this computer only and opens the page in the b
 `melody_creator.py` and `melody_creator.html` in the same folder. Ctrl+C stops it.
 
 - `--port N` uses another port than 8775
-- `--melodies DIR` saves the melodies in another folder than `melodies`, next to the program
+- `--projects DIR` saves the projects in another folder than `projects`, next to the program
+- `--melodies DIR` is where melodies from version 0.3.0 or older are, if not in `melodies`
 - `--no-browser` only prints the address
 
 ## Using it
@@ -35,6 +36,20 @@ This starts a small web server on this computer only and opens the page in the b
 - Without chords it picks a common progression too. **Clear** beside the chords and press again for a new one.
 - It uses the beat, the length and the squares (eighths or sixteenths) that are set.
 - It replaces the notes that are there. Undo brings them back.
+
+## Project folders
+
+Each melody is a project with a folder of its own, `projects/<id>-<title>`. The file `project.json` in it
+has the notes, the chords and every setting: key, tempo, beat, tracks, metronome, loop, quantize and
+export. Hold the mouse over **Saved** to see where the folder is.
+
+- Renaming the melody renames its folder. The id in front stays, and is how the program knows it.
+- To back up a melody or take it to another computer, copy its folder into `projects` there and reload the page.
+- Your own files can be put in the folder. Deleting the melody removes `project.json`, and the folder only
+  if nothing else is in it.
+- `projects/settings.json` remembers which melody was open last.
+
+Melodies from version 0.3.0 or older are moved from `melodies` into project folders at the first start.
 
 ## Recording and quantization
 

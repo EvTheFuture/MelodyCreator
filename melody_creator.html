@@ -814,6 +814,21 @@ function freshTracks() {
     };
 }
 
+// How a melody is worked on, saved with it. A new melody goes on with those of
+// the one before. Versions up to 0.3.0 kept some of them in the browser
+function freshSettings() {
+    const old = name => localStorage.getItem("melody." + name);
+
+    return melody ? clone(melody.settings) : {
+        loop: old("loop") !== "0",
+        click: old("click") !== "0",
+        clickVolume: clamp(Number(old("volume") ?? 60) || 0, 0, 100),
+        quantize: [0, 1, 2, 4].includes(Number(old("quantize") ?? 2)) ? Number(old("quantize") ?? 2) : 2,
+        exportWhat: "heard",
+        exportTimes: 1,
+    };
+}
+
 function freshMelody() {
     const id = [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, "0")).join("");
     let number = 1;
@@ -823,7 +838,8 @@ function freshMelody() {
     }
 
     return {id, title: "Melody " + number, root: 9, scale: "minor", tempo: 90, meter: "4/4", bars: 8, step: 2,
-        octave: 0, notes: [], chords: Array(16).fill(null), tracks: freshTracks(), updated: 0};
+        octave: 0, notes: [], chords: Array(16).fill(null), tracks: freshTracks(),
+        settings: freshSettings(), updated: 0};
 }
 
 // Take a melody from a file, with anything missing or impossible in it set right
@@ -848,6 +864,15 @@ function readMelody(raw) {
         tracks.arp.rate = raw.tracks.arp.rate;
     }
 
+    const saved = raw.settings ?? {};
+    const {settings} = base;
+    settings.loop = typeof saved.loop === "boolean" ? saved.loop : settings.loop;
+    settings.click = typeof saved.click === "boolean" ? saved.click : settings.click;
+    settings.clickVolume = whole(saved.clickVolume, 0, 100, settings.clickVolume);
+    settings.quantize = [0, 1, 2, 4].includes(saved.quantize) ? saved.quantize : settings.quantize;
+    settings.exportWhat = ["heard", "melody"].includes(saved.exportWhat) ? saved.exportWhat : settings.exportWhat;
+    settings.exportTimes = [1, 2, 4].includes(saved.exportTimes) ? saved.exportTimes : settings.exportTimes;
+
     return {
         id: raw.id,
         title: typeof raw.title === "string" ? raw.title : base.title,
@@ -860,6 +885,7 @@ function readMelody(raw) {
         octave: whole(raw.octave, -1, 2, 0),
         chords: base.chords.map((_, i) => Number.isInteger(chords[i]) && chords[i] >= 0 && chords[i] < 7 ? chords[i] : null),
         tracks,
+        settings,
         notes: notes.filter(n => n && Number.isInteger(n.d) && Number.isFinite(n.s) && Number.isFinite(n.l)
             && n.d >= 0 && n.d < ROWS && n.s >= 0 && n.s < 256 && n.l > 0 && n.l <= 256)
             .map(n => ({d: n.d, s: n.s, l: n.l})),
@@ -1169,6 +1195,28 @@ function change(parts) {
 
 function settle(next) {
     melody = {...clone(next), updated: Date.now()};
+    keepMelody();
+    draw();
+    drawList();
+    saveSoon();
+}
+
+// Settings are no part of the music, so Undo leaves them alone
+function changeSettings(parts) {
+    const fresh = !melodies.some(m => m.id === melody.id);
+    melody = {...melody, settings: {...melody.settings, ...parts}, updated: melody.updated || Date.now()};
+    keepMelody();
+    drawSettings();
+    drawExport();
+    saveSoon();
+
+    if (fresh) {
+        drawList();
+    }
+}
+
+// Put the open melody in the list as it is now
+function keepMelody() {
     const at = melodies.findIndex(m => m.id === melody.id);
 
     if (at >= 0) {
@@ -1176,10 +1224,6 @@ function settle(next) {
     } else {
         melodies.push(melody);
     }
-
-    draw();
-    drawList();
-    saveSoon();
 }
 
 function step(from, to) {
@@ -1198,7 +1242,7 @@ function step(from, to) {
     }
 
     to.push(clone(melody));
-    settle(from.pop());
+    settle({...from.pop(), settings: melody.settings});
 }
 
 // Melodies waiting to be written, by id, and the writing under way
@@ -1244,7 +1288,12 @@ async function saveNow() {
             const [id, next] = waiting.entries().next().value;
 
             try {
-                await send("/api/melodies/" + id, {method: "PUT", body: JSON.stringify(next)});
+                const answer = await send("/api/melodies/" + id, {method: "PUT", body: JSON.stringify(next)});
+                const {folder} = await answer.json();
+
+                if (id === melody.id) {
+                    $("saved").title = "In " + folder;
+                }
             } catch {
                 showSaved("Not saved. Is the program still running?", true);
                 saveTimer = setTimeout(saveNow, 3000);
@@ -1278,7 +1327,10 @@ function openMelody(next) {
     redoStack = [];
     startTick = 0;
     showSaved("");
-    localStorage.setItem("melody.open", melody.id);
+    $("saved").title = "";
+
+    // Opened first the next time. Without it that is the one changed last
+    send("/api/settings", {method: "PUT", body: JSON.stringify({open: melody.id})}).catch(() => {});
     draw();
     drawList();
     $("scroll").scrollLeft = 0;
@@ -1363,6 +1415,7 @@ function draw() {
         $(name + "Volume").value = track.volume;
     }
 
+    drawSettings();
     setVolumes();
     document.title = m.title + " - Melody creator";
 
@@ -1874,9 +1927,6 @@ function hearIfQuiet(row) {
 let playing = null;
 let startTick = 0;
 let shownTick = 0;
-let looping = localStorage.getItem("melody.loop") !== "0";
-let clicking = localStorage.getItem("melody.click") !== "0";
-let clickVolume = Number(localStorage.getItem("melody.volume") ?? 60);
 
 // Play from a tick. A recording begins with one bar of clicks before it, whose
 // ticks are below the first
@@ -1943,7 +1993,7 @@ function schedule() {
 
         if (!playing.lead && playing.tick >= totalTicks()) {
 
-            if (!looping) {
+            if (!melody.settings.loop) {
                 playing.end ??= playing.at;
                 return;
             }
@@ -1969,6 +2019,7 @@ function schedule() {
         }
 
         // The clicks before a recording are heard with the metronome off too
+        const {click: clicking, clickVolume} = melody.settings;
         const loud = lead ? clickVolume || 60 : clicking ? clickVolume : 0;
         const inBar = (tick % meter.bar + meter.bar) % meter.bar;
 
@@ -2063,7 +2114,6 @@ let take = null;
 
 // The key held down now
 let held = null;
-let quantizeTo = Number(localStorage.getItem("melody.quantize") ?? 2);
 
 // Where in the melody the sound now leaving the speakers is, and whether it
 // is still the clicks before a recording
@@ -2104,6 +2154,7 @@ function letGo() {
     }
 
     const end = totalTicks();
+    const quantizeTo = melody.settings.quantize;
     const now = heardTick().tick;
     const begun = start.tick;
 
@@ -2116,7 +2167,7 @@ function letGo() {
 
     if (s >= end) {
 
-        if (!looping) {
+        if (!melody.settings.loop) {
             return;
         }
 
@@ -2333,7 +2384,8 @@ $("clear").onclick = () => change({notes: []});
 $("tempo").onchange = () => change({tempo: clamp(Math.round(Number($("tempo").value)) || melody.tempo, 40, 220)});
 $("tempoSlide").oninput = () => $("tempo").value = $("tempoSlide").value;
 $("tempoSlide").onchange = () => change({tempo: Number($("tempoSlide").value)});
-$("times").onchange = $("what").onchange = drawExport;
+$("times").onchange = () => changeSettings({exportTimes: Number($("times").value)});
+$("what").onchange = () => changeSettings({exportWhat: $("what").value});
 $("record").onclick = () => take ? stop() : play(startTick, true);
 $("suggest").onclick = () => change({chords: suggestChords()});
 
@@ -2357,19 +2409,10 @@ $("inspire").onclick = () => {
 };
 
 $("noChords").onclick = () => change({chords: Array(16).fill(null)});
-$("quantize").value = quantizeTo;
-
-$("quantize").onchange = () => {
-    quantizeTo = Number($("quantize").value);
-    localStorage.setItem("melody.quantize", quantizeTo);
-    drawQuantize();
-};
-
-function drawQuantize() {
-    $("quantizeNow").hidden = !quantizeTo;
-}
+$("quantize").onchange = () => changeSettings({quantize: Number($("quantize").value)});
 
 $("quantizeNow").onclick = () => {
+    const quantizeTo = melody.settings.quantize;
     let notes = [];
 
     // Two that land on the same place: the later one stays
@@ -2439,29 +2482,21 @@ $("ruler").onclick = e => {
     play();
 };
 
-function drawSwitches() {
-    $("loop").setAttribute("aria-pressed", looping);
-    $("metronome").setAttribute("aria-pressed", clicking);
-    $("volume").value = clickVolume;
-    $("volume").disabled = !clicking;
+function drawSettings() {
+    const {settings} = melody;
+    $("loop").setAttribute("aria-pressed", settings.loop);
+    $("metronome").setAttribute("aria-pressed", settings.click);
+    $("volume").value = settings.clickVolume;
+    $("volume").disabled = !settings.click;
+    $("quantize").value = settings.quantize;
+    $("quantizeNow").hidden = !settings.quantize;
+    $("what").value = settings.exportWhat;
+    $("times").value = settings.exportTimes;
 }
 
-$("loop").onclick = () => {
-    looping = !looping;
-    localStorage.setItem("melody.loop", looping ? "1" : "0");
-    drawSwitches();
-};
-
-$("metronome").onclick = () => {
-    clicking = !clicking;
-    localStorage.setItem("melody.click", clicking ? "1" : "0");
-    drawSwitches();
-};
-
-$("volume").oninput = () => {
-    clickVolume = Number($("volume").value);
-    localStorage.setItem("melody.volume", clickVolume);
-};
+$("loop").onclick = () => changeSettings({loop: !melody.settings.loop});
+$("metronome").onclick = () => changeSettings({click: !melody.settings.click});
+$("volume").oninput = () => changeSettings({clickVolume: Number($("volume").value)});
 
 $("mp3").onclick = async () => {
     $("mp3").disabled = true;
@@ -2545,16 +2580,24 @@ window.addEventListener("keyup", e => {
 new ResizeObserver(() => melody && !drag && draw()).observe($("scroll"));
 
 (async () => {
-    drawSwitches();
-    drawQuantize();
+    let last = null;
 
     try {
-        melodies = (await (await send("/api/melodies")).json()).map(readMelody);
+        const saved = await (await send("/api/melodies")).json();
+        last = (await (await send("/api/settings")).json()).open ?? localStorage.getItem("melody.open");
+        melodies = saved.map(readMelody);
+
+        // From a version that kept the settings in the browser: write them to the disk now
+        saved.forEach((raw, i) => raw.settings || waiting.set(raw.id, melodies[i]));
     } catch (e) {
         toast("The saved melodies could not be read: " + e.message);
     }
 
-    openMelody(melodies.find(m => m.id === localStorage.getItem("melody.open")) || newestFirst()[0] || freshMelody());
+    openMelody(melodies.find(m => m.id === last) || newestFirst()[0] || freshMelody());
+
+    if (waiting.size) {
+        saveNow();
+    }
 })();
 </script>
 </body>

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Melody creator: a local web page for making melodies that stay in a key.
 
-Serves melody_creator.html on this computer only, keeps the melodies as JSON
-files in a folder, and turns the sound made in the browser into MP3 with
+Serves melody_creator.html on this computer only, keeps each melody with
+its settings in a project folder of its own, and turns the sound made in the browser into MP3 with
 ffmpeg. Needs nothing but Python's standard library and ffmpeg.
 """
 
@@ -16,11 +16,12 @@ import subprocess
 import sys
 import tempfile
 import threading
+import unicodedata
 import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "melody_creator.html")
 
@@ -28,6 +29,11 @@ PAGE = os.path.join(HERE, "melody_creator.html")
 MAX_MELODY = 512 * 1024
 MAX_WAV = 200 * 1024 * 1024
 
+# The file of a project in its folder, and the one for what belongs to no project
+PROJECT_FILE = "project.json"
+SETTINGS_FILE = "settings.json"
+
+PROJECT_NAME = re.compile(r"[0-9a-f]{12}(-.*)?")
 MELODY_PATH = re.compile(r"/api/melodies/([0-9a-f]{12})")
 
 
@@ -39,62 +45,176 @@ class Problem(Exception):
         self.status = status
 
 
+def folder_title(title):
+    """A melody's title as it is written in the name of its folder."""
+
+    # Letters of every language are kept, with their marks, as Thai has vowels that are marks
+    kept = "".join(c if unicodedata.category(c)[0] in "LMN" else "-" for c in str(title))
+
+    return re.sub("-+", "-", kept).strip("-")[:60].strip("-")
+
+
+def read_json(path):
+    """The object in a JSON file, or None when there is none that can be read."""
+
+    try:
+        with open(path, encoding="utf-8") as f:
+            content = json.load(f)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as e:
+        print("cannot read %s: %s" % (path, e), file=sys.stderr)
+        return None
+
+    return content if isinstance(content, dict) else None
+
+
+def write_json(path, content):
+    """Write a file whole or not at all, so a crash never harms the old one."""
+
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(content, f, ensure_ascii=False, indent=1)
+
+    os.replace(path + ".tmp", path)
+
+
 class Library:
-    """The folder of saved melodies, one JSON file for each."""
+    """The folder of projects: <id>-<title>/project.json for each melody."""
 
     def __init__(self, folder):
         self.folder = os.path.abspath(folder)
         self.lock = threading.Lock()
+
+        # The folder used for each id, so that a copy made by hand is never mistaken for it
+        self.names = {}
         os.makedirs(self.folder, exist_ok=True)
 
-    def path(self, melody_id):
-        """The file of a melody. The id has been checked by MELODY_PATH."""
+    def find(self, melody_id):
+        """The name of the melody's folder, or None. What follows the id may be anything."""
 
-        return os.path.join(self.folder, melody_id + ".json")
+        known = self.names.get(melody_id)
+
+        if known and os.path.exists(os.path.join(self.folder, known, PROJECT_FILE)):
+            return known
+
+        names = [n for n in sorted(os.listdir(self.folder))
+                 if PROJECT_NAME.fullmatch(n) and n[:12] == melody_id and os.path.isdir(os.path.join(self.folder, n))]
+
+        # A folder left behind with other files in it only counts when there is no better one
+        names.sort(key=lambda n: not os.path.exists(os.path.join(self.folder, n, PROJECT_FILE)))
+        self.names[melody_id] = names[0] if names else None
+
+        return self.names[melody_id]
 
     def all(self):
         """Every readable melody. A broken file is reported and left alone."""
 
         melodies = []
 
-        for name in sorted(os.listdir(self.folder)):
+        with self.lock:
 
-            if not re.fullmatch(r"[0-9a-f]{12}\.json", name):
-                continue
+            for name in sorted(os.listdir(self.folder)):
 
-            try:
-                with open(os.path.join(self.folder, name), encoding="utf-8") as f:
-                    melody = json.load(f)
-            except (OSError, ValueError) as e:
-                print("cannot read %s: %s" % (name, e), file=sys.stderr)
-                continue
+                if not PROJECT_NAME.fullmatch(name):
+                    continue
 
-            if isinstance(melody, dict):
-                melody["id"] = name[:-5]
+                melody = read_json(os.path.join(self.folder, name, PROJECT_FILE))
+
+                if melody is None:
+                    continue
+
+                if self.find(name[:12]) != name:
+                    print("left out %s: another folder has the same id" % name, file=sys.stderr)
+                    continue
+
+                melody["id"] = name[:12]
                 melodies.append(melody)
 
         return melodies
 
     def save(self, melody_id, melody):
-        """Write a melody whole or not at all, so a crash never harms the old one."""
+        """Write a melody into its folder, named for its title, and return the folder."""
 
         with self.lock:
-            temporary = self.path(melody_id) + ".tmp"
+            name = self.find(melody_id)
+            title = folder_title(melody.get("title", ""))
+            wanted = melody_id + ("-" + title if title else "")
 
-            with open(temporary, "w", encoding="utf-8") as f:
-                json.dump(melody, f, ensure_ascii=False)
+            if name is None:
+                os.makedirs(os.path.join(self.folder, wanted))
+                name = wanted
+            elif name != wanted and not os.path.exists(os.path.join(self.folder, wanted)):
 
-            os.replace(temporary, self.path(melody_id))
+                # The old name does as well, when the folder cannot be renamed now
+                try:
+                    os.rename(os.path.join(self.folder, name), os.path.join(self.folder, wanted))
+                    name = wanted
+                except OSError as e:
+                    print("cannot rename %s: %s" % (name, e), file=sys.stderr)
+
+            self.names[melody_id] = name
+            folder = os.path.join(self.folder, name)
+            write_json(os.path.join(folder, PROJECT_FILE), melody)
+
+            return folder
 
     def delete(self, melody_id):
-        """Remove a melody. One that is gone already is no problem."""
+        """Remove a melody. Other files put in its folder are not the program's to delete."""
 
         with self.lock:
+            name = self.find(melody_id)
+
+            if name is None:
+                return
+
+            folder = os.path.join(self.folder, name)
 
             try:
-                os.remove(self.path(melody_id))
+                os.remove(os.path.join(folder, PROJECT_FILE))
             except FileNotFoundError:
                 pass
+
+            if os.listdir(folder):
+                print("kept %s: there are other files in it" % folder, file=sys.stderr)
+            else:
+                os.rmdir(folder)
+
+    def settings(self):
+        """What belongs to no single melody: the one that was open last."""
+
+        return read_json(os.path.join(self.folder, SETTINGS_FILE)) or {}
+
+    def save_settings(self, settings):
+        """Write those settings."""
+
+        with self.lock:
+            write_json(os.path.join(self.folder, SETTINGS_FILE), settings)
+
+    def move_in(self, old):
+        """Give melodies saved by version 0.3.0 or older, <id>.json in one folder, folders of their own."""
+
+        if not os.path.isdir(old):
+            return
+
+        moved = 0
+
+        for name in sorted(os.listdir(old)):
+
+            if not re.fullmatch(r"[0-9a-f]{12}\.json", name):
+                continue
+
+            melody = read_json(os.path.join(old, name))
+
+            # One that is here already is newer. A broken one stays where it is
+            if melody is None or self.find(name[:12]):
+                continue
+
+            self.save(name[:12], melody)
+            os.remove(os.path.join(old, name))
+            moved += 1
+
+        if moved:
+            print("melodies moved from %s into project folders: %d" % (old, moved), file=sys.stderr)
 
 
 def make_mp3(wav, title):
@@ -186,6 +306,19 @@ class Handler(BaseHTTPRequestHandler):
 
     do_GET = do_PUT = do_POST = do_DELETE = handle_request
 
+    def json_body(self):
+        """The object the page sent."""
+
+        try:
+            content = json.loads(self.body(MAX_MELODY))
+        except ValueError:
+            raise Problem(400, "not JSON")
+
+        if not isinstance(content, dict):
+            raise Problem(400, "not an object")
+
+        return content
+
     def route(self):
         """The addresses there are."""
 
@@ -201,23 +334,21 @@ class Handler(BaseHTTPRequestHandler):
         elif what == ("GET", "/api/melodies"):
             self.answer(200, json.dumps(self.library.all()).encode())
 
+        elif what == ("GET", "/api/settings"):
+            self.answer(200, json.dumps(self.library.settings()).encode())
+
+        elif what == ("PUT", "/api/settings"):
+            self.library.save_settings(self.json_body())
+            self.answer(200, b"{}")
+
         elif what == ("POST", "/api/mp3"):
             title = urllib.parse.parse_qs(url.query).get("title", ["Melody"])[0]
             title = title.replace("\0", "")[:200]
             self.answer(200, make_mp3(self.body(MAX_WAV), title), "audio/mpeg")
 
         elif self.command == "PUT" and melody:
-
-            try:
-                content = json.loads(self.body(MAX_MELODY))
-            except ValueError:
-                raise Problem(400, "not JSON")
-
-            if not isinstance(content, dict):
-                raise Problem(400, "not a melody")
-
-            self.library.save(melody[1], content)
-            self.answer(200, b"{}")
+            folder = self.library.save(melody[1], self.json_body())
+            self.answer(200, json.dumps({"folder": folder}).encode())
 
         elif self.command == "DELETE" and melody:
             self.library.delete(melody[1])
@@ -251,8 +382,11 @@ def main():
 
     p = argparse.ArgumentParser(description="Make melodies that stay in a key, in the browser")
     p.add_argument("--version", action="version", version="%(prog)s " + VERSION)
+    p.add_argument("--projects", default=os.path.join(HERE, "projects"), metavar="DIR",
+                   help="the folder the project folders are saved in (default: projects, next to this program)")
     p.add_argument("--melodies", default=os.path.join(HERE, "melodies"), metavar="DIR",
-                   help="the folder the melodies are saved in (default: melodies, next to this program)")
+                   help="a folder of melodies from version 0.3.0 or older, to move into project folders "
+                        "(default: melodies, next to this program)")
     p.add_argument("--port", type=int, default=8775,
                    help="port to serve on (default 8775, the next free one if taken)")
     p.add_argument("--no-browser", action="store_true", help="only print the address, open no browser")
@@ -264,10 +398,11 @@ def main():
     if not os.path.exists(PAGE):
         sys.exit("melody_creator.html must be next to melody_creator.py")
 
-    Handler.library = Library(args.melodies)
+    Handler.library = Library(args.projects)
+    Handler.library.move_in(os.path.abspath(args.melodies))
     server = open_server(args.port)
     url = "http://127.0.0.1:%d/" % server.server_address[1]
-    print("Melody creator is at %s\nmelodies in %s\nCtrl+C here stops it" % (url, Handler.library.folder),
+    print("Melody creator is at %s\nprojects in %s\nCtrl+C here stops it" % (url, Handler.library.folder),
           file=sys.stderr)
 
     if not args.no_browser:
