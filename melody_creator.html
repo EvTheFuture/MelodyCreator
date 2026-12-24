@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Melody creator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23161d27'/%3E%3Cpath d='M2 11h4v2H2zM6 7h4v2H6zM10 3h4v2h-4z' fill='%23e5a46a'/%3E%3C/svg%3E">
 <style>
@@ -22,6 +22,9 @@
     --bad: #f08f7e;
     --radius: 6px;
     --row: 25px;
+    --ruler: 24px;
+    --names: 62px;
+    --chords: 37px;
     color-scheme: dark;
 }
 
@@ -47,6 +50,11 @@ body {
 button, input, select {
     font: inherit;
     color: inherit;
+}
+
+/* A quick second tap is another tap, not a zoom */
+button, #grid, #ruler {
+    touch-action: manipulation;
 }
 
 button {
@@ -141,6 +149,11 @@ input[type="range"] {
 
 #newMelody {
     width: 100%;
+}
+
+/* Opens the list where there is no room to show it all the time */
+#listButton {
+    display: none;
 }
 
 #list {
@@ -289,7 +302,7 @@ input[type="range"] {
 
 #board {
     display: grid;
-    grid-template-columns: 62px minmax(0, 1fr);
+    grid-template-columns: var(--names) minmax(0, 1fr);
     border: 1px solid var(--line);
     border-radius: var(--radius);
     overflow: hidden;
@@ -297,7 +310,7 @@ input[type="range"] {
 }
 
 #names {
-    padding-top: 24px;
+    padding-top: var(--ruler);
     background: var(--desk);
     border-right: 1px solid var(--line-strong);
 }
@@ -343,7 +356,7 @@ input[type="range"] {
 }
 
 #chords, #names .chords {
-    height: 37px;
+    height: var(--chords);
 }
 
 #arp, #names .arp {
@@ -353,7 +366,7 @@ input[type="range"] {
 #chords select {
     position: absolute;
     top: 3px;
-    height: 29px;
+    height: calc(var(--chords) - 8px);
     padding: 0 4px;
     background: var(--raised);
     border: 1px solid var(--line);
@@ -486,11 +499,12 @@ input[type="range"] {
 #scroll {
     position: relative;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
 }
 
 #ruler {
     position: relative;
-    height: 24px;
+    height: var(--ruler);
     background: var(--desk);
     cursor: pointer;
 }
@@ -507,7 +521,9 @@ input[type="range"] {
 #grid {
     position: relative;
     cursor: cell;
+    -webkit-user-select: none;
     user-select: none;
+    -webkit-touch-callout: none;
 }
 
 #grid > svg {
@@ -556,8 +572,8 @@ input[type="range"] {
 #hint {
     position: absolute;
     left: 0;
-    right: 0;
     top: 42%;
+    padding: 0 12px;
     text-align: center;
     color: var(--dim);
     font-size: 16px;
@@ -565,6 +581,11 @@ input[type="range"] {
 }
 
 /* ------------------------------------------------------------ transport */
+
+/* On a wide screen its buttons are part of the line they are in */
+#transport {
+    display: contents;
+}
 
 #play {
     min-width: 96px;
@@ -619,19 +640,240 @@ input[type="range"] {
     font-weight: 600;
 }
 
-@media (max-width: 800px) {
+/* ------------------------------------------------------------ fingers */
+
+@media (pointer: coarse) {
+    :root {
+        --row: 32px;
+        --ruler: 32px;
+        --chords: 48px;
+    }
+
+    .btn, .field, #synthParts select {
+        min-height: 44px;
+    }
+
+    /* Safari on iPhone zooms in on smaller text when it is edited */
+    input, select {
+        font-size: 16px;
+    }
+
+    #tempo {
+        width: 76px;
+    }
+
+    input[type="range"] {
+        min-height: 36px;
+    }
+
+    #synthParts label {
+        min-height: 44px;
+    }
+
+    #ruler span {
+        top: 7px;
+    }
+
+    .note i {
+        width: min(20px, 50%);
+    }
+
+    #list .open {
+        padding-right: 48px;
+    }
+
+    #list .drop {
+        width: 44px;
+        height: 44px;
+        margin-top: -22px;
+    }
+
+    #toast button {
+        min-height: 44px;
+    }
+
+    /* A finger that slides while it plays a note must not scroll the page */
+    #names.recording button {
+        touch-action: none;
+    }
+
+    #names button {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+}
+
+@media (hover: none) {
+    #list .drop {
+        opacity: 1;
+    }
+}
+
+/* Without a mouse there is hardly a keyboard, so its letters are left out */
+@media (hover: none) and (pointer: coarse) {
+    :root {
+        --names: 56px;
+    }
+
+    #names button {
+        display: block;
+    }
+
+    #names small {
+        display: none;
+    }
+
+    #names .lane {
+        padding-left: 4px;
+        font-size: 11px;
+    }
+}
+
+/* ------------------------------------------------------------ small screens */
+
+/* A phone, upright or on its side. The whole page scrolls */
+@media (max-width: 800px), (max-height: 500px) {
+    html, body {
+        height: auto;
+    }
+
     #app {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: 190px minmax(0, 1fr);
+        display: block;
+        height: auto;
     }
 
     #rail {
         border-right: 0;
         border-bottom: 1px solid var(--line);
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    }
+
+    #rail header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+    }
+
+    #rail h1 {
+        flex: 1;
+        margin: 0;
+    }
+
+    #newMelody {
+        width: auto;
+    }
+
+    #listButton {
+        display: block;
+    }
+
+    #list {
+        display: none;
+        max-height: 50vh;
+    }
+
+    #rail.open #list {
+        display: block;
     }
 
     #stage {
-        padding: 12px;
+        overflow: visible;
+        padding: 12px calc(12px + env(safe-area-inset-right)) calc(92px + env(safe-area-inset-bottom))
+            calc(12px + env(safe-area-inset-left));
+    }
+
+    .line {
+        gap: 8px 12px;
+    }
+
+    .group {
+        flex-wrap: wrap;
+        max-width: 100%;
+    }
+
+    /* Fewer lines above the grid: undo beside the name, and the beat beside the key */
+    #title {
+        flex-basis: 90px;
+    }
+
+    .group:has(> #root) {
+        order: -2;
+    }
+
+    .group:has(> #meter) {
+        order: -1;
+    }
+
+    .group:has(> #tempo) {
+        flex: 1 1 250px;
+        flex-wrap: nowrap;
+        max-width: 420px;
+    }
+
+    #tempoSlide {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .track {
+        flex: 1 1 min(300px, 100%);
+    }
+
+    .track input[type="range"] {
+        flex: 1;
+    }
+
+    #synth {
+        scroll-margin-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+
+    #synthParts {
+        grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+    }
+
+    /* Play is always within reach of the thumb */
+    #transport {
+        position: fixed;
+        z-index: 1;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        padding: 18px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
+            calc(8px + env(safe-area-inset-left));
+        background: var(--desk);
+        border-top: 1px solid var(--line-strong);
+    }
+
+    #transport .btn {
+        flex: 1 1 auto;
+        max-width: 180px;
+        min-width: 0;
+        padding: 5px 8px;
+    }
+
+    #beats {
+        position: absolute;
+        top: 6px;
+        left: 0;
+        right: 0;
+        justify-content: center;
+    }
+
+    #beats i {
+        width: 7px;
+        height: 7px;
+    }
+
+    #toast {
+        z-index: 2;
+        bottom: calc(84px + env(safe-area-inset-bottom));
+        width: max-content;
+        overflow-wrap: anywhere;
     }
 }
 </style>
@@ -641,6 +883,7 @@ input[type="range"] {
     <aside id="rail">
         <header>
             <h1>Melody creator</h1>
+            <button class="btn" id="listButton" aria-expanded="false" aria-controls="list">Melodies</button>
             <button class="btn" id="newMelody">New melody</button>
         </header>
         <ul id="list"></ul>
@@ -721,11 +964,13 @@ input[type="range"] {
         </div>
 
         <div class="line">
-            <button class="btn main" id="play" title="Play or stop (Space)">Play</button>
-            <button class="btn" id="inspire" title="A new random melody in this key that follows the chords. Without chords it picks those too">Inspire me</button>
-            <button class="btn" id="record" title="One bar of clicks, then play with the letters shown beside the notes">Record</button>
-            <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
-            <div id="beats" aria-hidden="true"></div>
+            <div id="transport">
+                <button class="btn main" id="play" title="Play or stop (Space)">Play</button>
+                <button class="btn" id="inspire" title="A new random melody in this key that follows the chords. Without chords it picks those too">Inspire me</button>
+                <button class="btn" id="record" title="One bar of clicks, then play with the letters shown beside the notes, or press the names of the notes">Record</button>
+                <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
+                <div id="beats" aria-hidden="true"></div>
+            </div>
             <div class="group" title="Moves what you record to the nearest beat">
                 <label for="quantize">Quantize</label>
                 <select class="field" id="quantize">
@@ -1684,9 +1929,15 @@ async function deleteMelody(gone) {
 
 /* ------------------------------------------------------------ drawing */
 
+// Fingers need larger squares than a mouse does
+const fingers = matchMedia("(pointer: coarse)");
+
+// The height of a row, which the style sheet decides
+let rowHeight = 25;
+
 function squareWidth() {
     const squares = totalTicks() / melody.step;
-    const least = melody.step === 1 ? 15 : 20;
+    const least = fingers.matches ? (melody.step === 1 ? 28 : 36) : melody.step === 1 ? 15 : 20;
 
     return Math.max(least, $("scroll").clientWidth / squares);
 }
@@ -1739,6 +1990,7 @@ function draw() {
 
 function drawBoard() {
     const names = [];
+    rowHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--row"));
 
     for (let row = ROWS - 1; row >= 0; row--) {
         const b = document.createElement("button");
@@ -1752,7 +2004,7 @@ function drawBoard() {
         b.className = root ? "root" : "";
         b.title = "Hear this note (" + KEYS[row].slice(3) + ")";
         b.tabIndex = -1;
-        b.onclick = () => hear(row);
+        playByName(b, row);
         names.push(b);
     }
 
@@ -1767,15 +2019,15 @@ function drawBoard() {
 
     const meter = METERS[melody.meter];
     const width = totalTicks() * tickWidth();
-    const height = ROWS * 25;
+    const height = ROWS * rowHeight;
     let lines = "";
 
     for (let row = 0; row < ROWS; row++) {
-        const y = (ROWS - 1 - row) * 25;
+        const y = (ROWS - 1 - row) * rowHeight;
 
         // The rows of the key's own note are tinted
         if (row % 7 === 0) {
-            lines += `<rect x="0" y="${y}" width="${width}" height="25" fill="#e5a46a" fill-opacity="0.09"/>`;
+            lines += `<rect x="0" y="${y}" width="${width}" height="${rowHeight}" fill="#e5a46a" fill-opacity="0.09"/>`;
         }
 
         lines += `<path d="M0 ${y + 0.5}H${width}" stroke="#212b38"/>`;
@@ -1790,7 +2042,11 @@ function drawBoard() {
     $("grid").style.width = $("ruler").style.width = width + "px";
     $("grid").style.height = height + "px";
     $("grid").innerHTML = `<svg aria-hidden="true">${lines}</svg><div id="notes"></div>`
-        + `<div id="hint">Click anywhere to place your first note, or press Inspire me</div>`;
+        + `<div id="hint">${fingers.matches ? "Tap" : "Click"} anywhere to place your first note, or press Inspire me</div>`;
+
+    // In the part that is seen, also where the grid is wider than the screen
+    $("hint").style.width = $("scroll").clientWidth + "px";
+    $("hint").hidden = melody.notes.length > 0;
 
     $("ruler").replaceChildren(...Array.from({length: melody.bars}, (_, i) => {
         const s = document.createElement("span");
@@ -1860,7 +2116,7 @@ function drawNotes(notes) {
         e.setAttribute("aria-label", noteName(n.d) + ", bar " + (Math.floor(n.s / METERS[melody.meter].bar) + 1)
             + ". Arrow keys move it, Shift and arrow keys change its length, Delete removes it");
         e.style.left = n.s * wide + "px";
-        e.style.top = (ROWS - 1 - n.d) * 25 + "px";
+        e.style.top = (ROWS - 1 - n.d) * rowHeight + "px";
         e.style.width = n.l * wide - 2 + "px";
         e.append(document.createElement("i"));
         return e;
@@ -1905,7 +2161,13 @@ function drawList() {
         about.textContent = keyName(m) + ", " + m.tempo;
         words.append(title, about);
         open.append(words);
-        open.onclick = () => m.id === melody.id || openMelody(m);
+        open.onclick = () => {
+            showList(false);
+
+            if (m.id !== melody.id) {
+                openMelody(m);
+            }
+        };
         li.append(open);
 
         if (melodies.includes(m)) {
@@ -1920,6 +2182,12 @@ function drawList() {
 
         return li;
     }));
+}
+
+// Only a small screen hides the list. A wide one shows it whatever this says
+function showList(open) {
+    $("rail").classList.toggle("open", open);
+    $("listButton").setAttribute("aria-expanded", open);
 }
 
 let toastTimer = 0;
@@ -1939,7 +2207,7 @@ function toast(text, action, run) {
     toastTimer = setTimeout(() => $("toast").hidden = true, action ? 9000 : 5000);
 }
 
-/* ------------------------------------------------------------ the mouse on the grid */
+/* ------------------------------------------------------------ the mouse or a finger on the grid */
 
 let drag = null;
 
@@ -1948,7 +2216,7 @@ function placeOf(e) {
 
     return {
         square: clamp(Math.floor((e.clientX - box.left) / squareWidth()), 0, totalTicks() / melody.step - 1),
-        row: clamp(ROWS - 1 - Math.floor((e.clientY - box.top) / 25), 0, ROWS - 1),
+        row: clamp(ROWS - 1 - Math.floor((e.clientY - box.top) / rowHeight), 0, ROWS - 1),
     };
 }
 
@@ -1963,13 +2231,19 @@ $("grid").addEventListener("pointerdown", e => {
         return;
     }
 
-    // Editing by mouse ends a recording
+    const on = e.target.closest(".note");
+    const {square, row} = placeOf(e);
+
+    // A finger on an empty square may be about to scroll. It has tapped when it is lifted
+    if (e.pointerType === "touch" && !on) {
+        drag = {kind: "tap", x: e.clientX, y: e.clientY, pointer: e.pointerId};
+        return;
+    }
+
+    // Editing the notes ends a recording
     if (take) {
         stop();
     }
-
-    const on = e.target.closest(".note");
-    const {square, row} = placeOf(e);
 
     if (on) {
         const note = melody.notes.find(n => n.s === Number(on.dataset.s));
@@ -1993,7 +2267,13 @@ $("grid").addEventListener("pointermove", e => {
         return;
     }
 
-    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) {
+    // A finger is less steady than a mouse
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < (e.pointerType === "touch" ? 9 : 4)) {
+        return;
+    }
+
+    if (drag.kind === "tap") {
+        drag = null;
         return;
     }
 
@@ -2034,15 +2314,40 @@ $("grid").addEventListener("pointerup", e => {
     const {kind, moved, others, now} = drag;
     drag = null;
 
+    if (kind === "tap") {
+
+        if (take) {
+            stop();
+        }
+
+        const {square, row} = placeOf(e);
+        const start = square * melody.step;
+        change({notes: withNote(melody.notes, {d: row, s: start, l: Math.min(melody.step, room(melody.notes, start))})});
+        hearIfQuiet(row);
+        return;
+    }
+
     // A plain click on a note takes it away
     change({notes: kind !== "new" && !moved ? others : withNote(others, now)});
 });
 
 // The browser took the gesture for something else, such as scrolling by touch
-$("grid").addEventListener("pointercancel", () => {
+$("grid").addEventListener("pointercancel", e => {
+
+    if (!drag || e.pointerId !== drag.pointer) {
+        return;
+    }
+
+    const {kind} = drag;
     drag = null;
-    drawNotes(melody.notes);
+
+    if (kind !== "tap") {
+        drawNotes(melody.notes);
+    }
 });
+
+// A finger held still on a note is about to move it, not asking for a menu
+$("board").addEventListener("contextmenu", e => fingers.matches && e.preventDefault());
 
 $("grid").addEventListener("keydown", e => {
 
@@ -2087,6 +2392,12 @@ let speaker = null;
 function wakeAudio() {
 
     if (!audio) {
+
+        // Heard on an iPhone also when its ringer is silenced, where Safari can do that
+        if (navigator.audioSession) {
+            navigator.audioSession.type = "playback";
+        }
+
         audio = new AudioContext();
         speaker = audio.createGain();
         speaker.gain.value = 0.55;
@@ -2689,6 +3000,7 @@ function play(from = startTick, recording = false) {
     if (recording) {
         take = {before: melody.notes, fresh: new Set()};
         $("record").setAttribute("aria-pressed", "true");
+        $("names").classList.add("recording");
     }
 
     schedule();
@@ -2710,6 +3022,7 @@ function stop() {
     keepTake();
     take = null;
     $("record").setAttribute("aria-pressed", "false");
+    $("names").classList.remove("recording");
     clearInterval(timer);
     cancelAnimationFrame(frame);
 
@@ -2847,7 +3160,7 @@ function togglePlay() {
     }
 }
 
-/* ------------------------------------------------------------ playing by the computer keyboard */
+/* ------------------------------------------------------------ playing by the computer keyboard or the names of the notes */
 
 // The recording under way: the notes from before it, and the starts of those
 // recorded since the melody last started over
@@ -2916,6 +3229,32 @@ function letGo() {
     take.fresh.add(s);
     melody = {...melody, notes: withNote(melody.notes, {d: row, s, l})};
     drawNotes(melody.notes);
+}
+
+// The name of a note lets it be heard. In a recording it is a key to play on,
+// as a phone has no other
+function playByName(button, row) {
+    let played = false;
+
+    button.onpointerdown = e => {
+        played = take !== null && e.button === 0;
+
+        if (played) {
+            button.setPointerCapture(e.pointerId);
+            press("name" + e.pointerId, row);
+        }
+    };
+
+    button.onpointerup = button.onpointercancel = e => held?.code === "name" + e.pointerId && letGo();
+
+    button.onclick = () => {
+
+        if (!played) {
+            hear(row);
+        }
+
+        played = false;
+    };
 }
 
 // Make what has been recorded so far one change, that one Undo takes back
@@ -3128,7 +3467,12 @@ function makeMidi() {
 $("play").onclick = togglePlay;
 $("undo").onclick = () => step(undoStack, redoStack);
 $("redo").onclick = () => step(redoStack, undoStack);
-$("newMelody").onclick = () => openMelody(freshMelody());
+$("newMelody").onclick = () => {
+    showList(false);
+    openMelody(freshMelody());
+};
+
+$("listButton").onclick = () => showList(!$("rail").classList.contains("open"));
 $("title").onchange = () => change({title: $("title").value.trim() || "Untitled"});
 $("title").onkeydown = e => e.key === "Enter" && $("title").blur();
 $("root").onchange = () => change({root: Number($("root").value)});
@@ -3142,7 +3486,21 @@ $("tempoSlide").oninput = () => $("tempo").value = $("tempoSlide").value;
 $("tempoSlide").onchange = () => change({tempo: Number($("tempoSlide").value)});
 $("times").onchange = () => changeSettings({exportTimes: Number($("times").value)});
 $("what").onchange = () => changeSettings({exportWhat: $("what").value});
-$("record").onclick = () => take ? stop() : play(startTick, true);
+
+$("record").onclick = () => {
+
+    if (take) {
+        stop();
+        return;
+    }
+
+    play(startTick, true);
+
+    if (fingers.matches) {
+        toast("After the clicks, play on the names of the notes, to the left of the grid.");
+    }
+};
+
 $("suggest").onclick = () => change({chords: suggestChords()});
 
 $("inspire").onclick = () => {
@@ -3306,13 +3664,35 @@ $("mp3").onclick = async () => {
 
 $("midi").onclick = () => deliver(melody.id, makeMidi(), fileName("mid"));
 
+// Browsers have a clipboard only for this computer and for https. Over the
+// network the old way is left: to copy what is selected in a field
+async function copyText(text) {
+
+    if (navigator.clipboard) {
+        return navigator.clipboard.writeText(text);
+    }
+
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.readOnly = true;
+    field.style.cssText = "position: fixed; top: 0; opacity: 0; font-size: 16px";
+    document.body.append(field);
+    field.select();
+    const copied = document.execCommand("copy");
+    field.remove();
+
+    if (!copied) {
+        throw new Error("not copied");
+    }
+}
+
 $("describe").onclick = async () => {
     const chords = melody.chords.slice(0, melody.bars).filter(c => c !== null).map(c => chordName(c));
     const text = `${keyName()}, ${melody.tempo} BPM, ${melody.meter} time`
         + (chords.length && melody.tracks.chords.on ? ", chords " + chords.join(" ") : "");
 
     try {
-        await navigator.clipboard.writeText(text);
+        await copyText(text);
         toast("Copied: " + text);
     } catch {
         toast("The browser did not allow copying. The text is: " + text);
@@ -3364,6 +3744,9 @@ window.addEventListener("keyup", e => {
 });
 
 new ResizeObserver(() => melody && !drag && draw()).observe($("scroll"));
+
+// A tablet may get a mouse, or lose it
+fingers.addEventListener("change", () => melody && !drag && draw());
 
 (async () => {
     let last = null;

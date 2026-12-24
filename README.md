@@ -11,13 +11,33 @@ doas apk add python3 ffmpeg
 python3 melody_creator.py
 ```
 
-This starts a small web server on this computer only and opens the page in the browser. Keep
+This starts a small web server, on this computer only, and opens the page in the browser. Keep
 `melody_creator.py` and `melody_creator.html` in the same folder. Ctrl+C stops it.
 
+- `--host 0.0.0.0` lets phones and other computers on your network in, see below
 - `--port N` uses another port than 8775
 - `--projects DIR` saves the projects in another folder than `projects`, next to the program
 - `--melodies DIR` is where melodies from version 0.3.0 or older are, if not in `melodies`
 - `--no-browser` only prints the address
+
+## On a phone
+
+```sh
+python3 melody_creator.py --host 0.0.0.0
+```
+
+The program prints the address to open on the phone, such as `http://192.168.1.20:8775/`. The phone has to be
+on the same network as the computer, and a firewall on the computer has to let the port through.
+
+**There is no password.** Anyone on the network can open, change and delete the melodies, so do this only on a
+network you trust, and never open the port to the internet.
+
+- Tap a square to add a note, and tap the note to remove it. Drag a note to move it, or drag its right end to
+  make it longer. Swipe on empty squares to scroll.
+- **Record** is played on the names of the notes, to the left of the grid.
+- **Melodies** at the top opens the list of melodies.
+- The melodies are the same as on the computer. Do not change one in both places at once, as the last change
+  replaces the other. Reload the page to see what was changed elsewhere.
 
 ## Using it
 

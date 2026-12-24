@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Melody creator: a local web page for making melodies that stay in a key.
 
-Serves melody_creator.html on this computer only, keeps each melody with
-its settings in a project folder of its own, and turns the sound made in the browser into MP3 with
-ffmpeg. Needs nothing but Python's standard library and ffmpeg.
+Serves melody_creator.html, on this computer only unless told otherwise, keeps
+each melody with its settings in a project folder of its own, and turns the
+sound made in the browser into MP3 with ffmpeg. Needs nothing but Python's standard library and ffmpeg.
 """
 
 import argparse
+import errno
+import ipaddress
 import json
 import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -21,13 +24,16 @@ import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "melody_creator.html")
 
 # The largest melody and the largest WAV taken from the page, in bytes
 MAX_MELODY = 512 * 1024
 MAX_WAV = 200 * 1024 * 1024
+
+# Endings that home networks give the names of their computers. None can be bought on the internet
+HOME_ENDINGS = ("", ".local", ".lan", ".home", ".home.arpa", ".internal")
 
 # The file of a project in its folder, and the one for what belongs to no project
 PROJECT_FILE = "project.json"
@@ -286,6 +292,50 @@ def make_mp3(wav, title):
             return f.read()
 
 
+def is_loopback(address):
+    """Whether an IP address is reached from this computer only."""
+
+    return ipaddress.ip_address(address).is_loopback
+
+
+def host_allowed(header, listening):
+    """Whether a Host header names this computer, given the IP address listened on.
+
+    A web site can point a name of its own at this computer, and the browser would then let
+    it read the answers. It can't do that with a plain IP address or with this computer's name.
+    """
+
+    name = re.sub(r":\d+$", "", header or "").lower()
+
+    if name in ("127.0.0.1", "localhost"):
+        return True
+
+    if is_loopback(listening):
+        return name == listening
+
+    try:
+        ipaddress.IPv4Address(name)
+        return True
+    except ValueError:
+        own = socket.gethostname().lower()
+        return name in [part + ending for part in (own, own.split(".")[0]) if part for ending in HOME_ENDINGS]
+
+
+def network_address():
+    """This computer's IP address on the local network, or None when it has none."""
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+
+        # Nothing is sent. It only finds the network card that would be used
+        try:
+            s.connect(("192.0.2.1", 9))
+            address = s.getsockname()[0]
+        except OSError:
+            return None
+
+    return None if is_loopback(address) else address
+
+
 class Handler(BaseHTTPRequestHandler):
     """Answers the page's requests."""
 
@@ -322,9 +372,7 @@ class Handler(BaseHTTPRequestHandler):
     def check_sender(self):
         """Refuse other web sites that try to reach this program through the browser."""
 
-        port = self.server.server_address[1]
-
-        if self.headers.get("Host") not in ("127.0.0.1:%d" % port, "localhost:%d" % port):
+        if not host_allowed(self.headers.get("Host"), self.server.server_address[0]):
             raise Problem(403, "wrong address")
 
         # Another site cannot set this header without being allowed to first
@@ -415,15 +463,18 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
-def open_server(first_port):
+def open_server(host, first_port):
     """A server on the first free port from the wanted one."""
 
     for port in list(range(first_port, min(first_port + 20, 65536))) + [0]:
 
         try:
-            return Server(("127.0.0.1", port), Handler)
-        except OSError:
-            continue
+            return Server((host, port), Handler)
+        except OSError as e:
+
+            # Another port does not help when the address is wrong
+            if isinstance(e, socket.gaierror) or e.errno == errno.EADDRNOTAVAIL:
+                sys.exit("Cannot listen on %s: it is not an address of this computer" % host)
 
     sys.exit("No free port from %d on" % first_port)
 
@@ -438,6 +489,9 @@ def main():
     p.add_argument("--melodies", default=os.path.join(HERE, "melodies"), metavar="DIR",
                    help="a folder of melodies from version 0.3.0 or older, to move into project folders "
                         "(default: melodies, next to this program)")
+    p.add_argument("--host", default="127.0.0.1", metavar="ADDRESS",
+                   help="address to listen on (default 127.0.0.1, this computer only). 0.0.0.0 lets phones and "
+                        "other computers on the network in, without a password")
     p.add_argument("--port", type=int, default=8775,
                    help="port to serve on (default 8775, the next free one if taken)")
     p.add_argument("--no-browser", action="store_true", help="only print the address, open no browser")
@@ -451,10 +505,18 @@ def main():
 
     Handler.library = Library(args.projects)
     Handler.library.move_in(os.path.abspath(args.melodies))
-    server = open_server(args.port)
-    url = "http://127.0.0.1:%d/" % server.server_address[1]
+    server = open_server(args.host, args.port)
+    host, port = server.server_address
+    everywhere = host == "0.0.0.0"
+    url = "http://%s:%d/" % ("127.0.0.1" if everywhere else host, port)
     print("Melody creator is at %s\nprojects in %s\nCtrl+C here stops it" % (url, Handler.library.folder),
           file=sys.stderr)
+
+    if not is_loopback(host):
+        reached = network_address() if everywhere else host
+        print("On a phone in the same network, open http://%s:%d/\n"
+              "There is no password: anyone on the network can open, change and delete the melodies"
+              % (reached or "<the address of this computer>", port), file=sys.stderr)
 
     if not args.no_browser:
         threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
