@@ -27,6 +27,15 @@ This starts a small web server on this computer only and opens the page in the b
 - **More** has the length, sixteenths, the octave and Clear all notes.
 - Every change is saved by itself and can be undone.
 
+## Inspire me
+
+**Inspire me** makes a random melody in the key you have picked and plays it. Press it again for another.
+
+- It follows the chords under the grid and keeps them. A progression shorter than the melody is repeated.
+- Without chords it picks a common progression too. **Clear** beside the chords and press again for a new one.
+- It uses the beat, the length and the squares (eighths or sixteenths) that are set.
+- It replaces the notes that are there. Undo brings them back.
+
 ## Recording and quantization
 
 **Record** gives one bar of clicks and then records what you play on the computer keyboard. The letters

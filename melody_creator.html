@@ -656,6 +656,7 @@ input[type="range"] {
 
         <div class="line">
             <button class="btn main" id="play" title="Play or stop (Space)">Play</button>
+            <button class="btn" id="inspire" title="A new random melody in this key that follows the chords. Without chords it picks those too">Inspire me</button>
             <button class="btn" id="record" title="One bar of clicks, then play with the letters shown beside the notes">Record</button>
             <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
             <div id="beats" aria-hidden="true"></div>
@@ -765,6 +766,24 @@ const LIKED = {
     major: [0.15, 0, -0.05, 0.1, 0.1, 0.1, -0.3],
     minor: [0.15, -0.3, 0.1, 0.1, 0.05, 0.1, 0.1],
 };
+
+// Chords that are often heard together, four bars at a time, for a random
+// melody where none are chosen. 0 is the chord on the key's own note
+const PROGRESSIONS = {
+    major: [[0, 4, 5, 3], [5, 3, 0, 4], [0, 5, 3, 4], [0, 3, 5, 4], [0, 2, 3, 4], [3, 0, 4, 5], [0, 5, 1, 4]],
+    minor: [[0, 5, 2, 6], [0, 6, 5, 6], [0, 3, 5, 6], [0, 2, 6, 3], [0, 3, 6, 2], [0, 5, 3, 4], [5, 6, 0, 0]],
+};
+
+// Rhythms for a random melody, as the lengths of its notes in ticks, by how
+// many ticks they fill together. Those with odd lengths need sixteenths
+const RHYTHMS = {
+    4: [[4], [2, 2], [3, 1], [2, 1, 1], [1, 1, 2]],
+    6: [[6], [4, 2], [2, 2, 2], [2, 4], [3, 1, 2]],
+    8: [[8], [6, 2], [4, 4], [4, 2, 2], [2, 2, 4], [2, 4, 2], [2, 2, 2, 2], [3, 3, 2], [4, 3, 1]],
+};
+
+// Which of those rhythms, one after the other, make a bar
+const BAR_PARTS = {"4/4": [8, 8], "3/4": [8, 4], "6/8": [6, 6]};
 
 // The keys of the computer keyboard by their place, so that they work with
 // every layout: the middle letter row for the low octave, the one above for
@@ -963,6 +982,139 @@ function suggestChords(m = melody) {
     }
 
     return chords;
+}
+
+function pick(list) {
+    return list[Math.floor(Math.random() * list.length)];
+}
+
+// One of a list by chance, where a larger weight is a larger chance
+function pickWeighted(list, weigh) {
+    const weights = list.map(weigh);
+    let left = Math.random() * weights.reduce((sum, w) => sum + w, 0);
+
+    return list.find((_, i) => (left -= weights[i]) < 0) ?? list[list.length - 1];
+}
+
+function inChord(row, chord) {
+    return [0, 2, 4].includes((row - chord + 7) % 7);
+}
+
+// The chords for a random melody. Those chosen are kept, and a progression
+// shorter than the melody is repeated to its end. With none, a common one
+function inspiredChords(m = melody) {
+    const chosen = m.chords.slice(0, m.bars);
+    const last = chosen.findLastIndex(c => c !== null);
+    const loop = last < 0 ? pick(PROGRESSIONS[m.scale]) : chosen;
+
+    // An empty bar that rounds off a progression, such as the fourth, stays empty
+    const period = last < 0 ? 4 : [1, 2, 4, 8, 16].find(bars => bars > last);
+
+    return m.chords.map((chord, i) => i < m.bars ? loop[i % period] : chord);
+}
+
+// A bar of notes without pitches: where each starts, and how long it is
+function inspiredRhythm(m) {
+    const fill = ticks => pick(RHYTHMS[ticks].filter(r => r.every(l => l % m.step === 0)));
+    let lengths = [];
+
+    while (lengths.length < 3) {
+        lengths = BAR_PARTS[m.meter].flatMap(fill);
+    }
+
+    let s = 0;
+    const notes = lengths.map(l => ({s: (s += l) - l, l}));
+
+    // Now and then a rest instead of a note, but never on the first beat
+    if (notes.length > 3 && Math.random() < 0.35) {
+        notes.splice(1 + Math.floor(Math.random() * (notes.length - 1)), 1);
+    }
+
+    return notes;
+}
+
+// The last bar of a phrase: a long note, and then a rest to breathe in
+function inspiredEnding(m) {
+    const {bar, beat} = METERS[m.meter];
+    const at = pick([0, beat]);
+    const lead = at ? pick(RHYTHMS[beat].filter(r => r.every(l => l % m.step === 0))) : [];
+    let s = 0;
+
+    return [...lead.map(l => ({s: (s += l) - l, l})), {s: at, l: bar - at - (bar - at > 8 ? 4 : 2)}];
+}
+
+// How far above or below the middle each note of a bar would like to be
+function inspiredShape(count) {
+    const shape = [0];
+
+    while (shape.length < count) {
+        shape.push(shape[shape.length - 1] + pick([-2, -1, -1, 0, 1, 1, 2]));
+    }
+
+    const middle = (Math.max(...shape) + Math.min(...shape)) / 2;
+    return shape.map(v => v - middle);
+}
+
+// A random melody over the chords. Phrases of four bars come back, and so do
+// bars within them, as a melody without repeats is hard to remember. Notes on
+// a beat and long notes are always from the chord. Others may lie between,
+// and then move on by a single step
+function inspiredNotes(chords, m = melody) {
+    const {bar, beat} = METERS[m.meter];
+    const form = {4: "A", 8: "AA", 16: "AABA"}[m.bars];
+    const themes = {};
+    const notes = [];
+    let chord = chords.find(c => c !== null);
+    let before = null;
+    let outside = false;
+
+    for (const [letter, middle] of [["A", pick([6, 7, 8])], ["B", pick([9, 10])]]) {
+        const bars = [0, 1].map(() => {
+            const rhythm = inspiredRhythm(m);
+            return {rhythm, shape: inspiredShape(rhythm.length)};
+        });
+        themes[letter] = {middle, bars, order: pick([[0, 1, 0], [0, 0, 1], [0, 1, 1]]),
+            rise: pick([[0, 1, 2, 0], [0, 2, 1, -1], [1, 0, 1, -1], [0, -1, 1, 0]])};
+    }
+
+    for (let i = 0; i < m.bars; i++) {
+        const theme = themes[form[Math.floor(i / 4)]];
+        const ending = i % 4 === 3 ? inspiredEnding(m) : null;
+        const {rhythm, shape} = ending ? {rhythm: ending, shape: inspiredShape(ending.length)}
+            : theme.bars[theme.order[i % 4]];
+
+        // A bar without a chord goes on with the one before it
+        chord = chords[i] ?? chord;
+
+        rhythm.forEach(({s, l}, k) => {
+            const wish = theme.middle + theme.rise[i % 4] + shape[k];
+            const strong = s % beat === 0 || l > 2;
+            let rows = Array.from({length: ROWS}, (_, row) => row).filter(row => {
+                const far = before === null ? 0 : Math.abs(row - before);
+
+                if (inChord(row, chord)) {
+                    return far <= (outside ? 1 : 5);
+                }
+
+                return !strong && far === 1 && row > 1 && row < ROWS - 2;
+            });
+
+            // The very end comes home to the key's own note where the chord has it
+            if (i === m.bars - 1 && k === rhythm.length - 1 && rows.some(row => row % 7 === 0)) {
+                rows = rows.filter(row => row % 7 === 0);
+            }
+
+            const row = pickWeighted(rows, row => Math.exp(-0.9 * Math.abs(row - wish)
+                - 0.35 * Math.abs(row - (before ?? row))) * (row === before ? 0.5 : 1)
+                * (row < 2 || row > ROWS - 3 ? 0.2 : 1));
+
+            notes.push({d: row, s: i * bar + s, l});
+            outside = !inChord(row, chord);
+            before = row;
+        });
+    }
+
+    return notes;
 }
 
 function quantized(value, to) {
@@ -1272,7 +1424,7 @@ function drawBoard() {
     $("grid").style.width = $("ruler").style.width = width + "px";
     $("grid").style.height = height + "px";
     $("grid").innerHTML = `<svg aria-hidden="true">${lines}</svg><div id="notes"></div>`
-        + `<div id="hint">Click anywhere to place your first note</div>`;
+        + `<div id="hint">Click anywhere to place your first note, or press Inspire me</div>`;
 
     $("ruler").replaceChildren(...Array.from({length: melody.bars}, (_, i) => {
         const s = document.createElement("span");
@@ -2184,6 +2336,26 @@ $("tempoSlide").onchange = () => change({tempo: Number($("tempoSlide").value)});
 $("times").onchange = $("what").onchange = drawExport;
 $("record").onclick = () => take ? stop() : play(startTick, true);
 $("suggest").onclick = () => change({chords: suggestChords()});
+
+$("inspire").onclick = () => {
+
+    if (drag) {
+        return;
+    }
+
+    // What is being recorded becomes a change of its own first
+    stop();
+    const replaced = melody.notes.length > 0;
+    const chords = inspiredChords();
+    change({chords, notes: inspiredNotes(chords)});
+    startTick = 0;
+    play();
+
+    if (replaced) {
+        toast("A new melody took the place of the old one. Undo brings it back.");
+    }
+};
+
 $("noChords").onclick = () => change({chords: Array(16).fill(null)});
 $("quantize").value = quantizeTo;
 
