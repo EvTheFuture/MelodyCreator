@@ -1885,6 +1885,7 @@ function openMelody(next) {
 
     // Opened first the next time. Without it that is the one changed last
     send("/api/settings", {method: "PUT", body: JSON.stringify({open: melody.id})}).catch(() => {});
+    $("title").value = melody.title;
     draw();
     drawList();
     $("scroll").scrollLeft = 0;
@@ -1956,8 +1957,8 @@ function draw() {
         $(id).value = m[id];
     }
 
-    // Not while it is being typed in, which would move the cursor
-    if ($("title").value !== m.title) {
+    // Not while it is being typed in, as the keyboard of a phone may resize the page and draw it again
+    if (document.activeElement !== $("title")) {
         $("title").value = m.title;
     }
 
@@ -3473,8 +3474,19 @@ $("newMelody").onclick = () => {
 };
 
 $("listButton").onclick = () => showList(!$("rail").classList.contains("open"));
-$("title").onchange = () => change({title: $("title").value.trim() || "Untitled"});
-$("title").onkeydown = e => e.key === "Enter" && $("title").blur();
+$("title").onchange = () => {
+    change({title: $("title").value.trim() || "Untitled"});
+    $("title").value = melody.title;
+};
+
+// Must not return false, which would stop the key from writing anything
+$("title").onkeydown = e => {
+
+    if (e.key === "Enter") {
+        $("title").blur();
+    }
+};
+
 $("root").onchange = () => change({root: Number($("root").value)});
 $("scale").onchange = () => change({scale: $("scale").value});
 $("step").onchange = () => change({step: Number($("step").value)});
