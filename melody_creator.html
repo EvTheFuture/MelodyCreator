@@ -1475,6 +1475,15 @@ const KINDS = [
     {label: "Added ninth", steps: [0, 2, 4, 1]},
 ];
 
+// The octaves a single chord can be moved to. The place of its octave here times
+// 700 is added to the number it is saved as, so one that is not moved adds nothing
+const CHORD_OCTAVES = [
+    {octave: 0, label: "Normal octave", mark: ""},
+    {octave: 1, label: "Octave up", mark: " ↑"},
+    {octave: -1, label: "Octave down", mark: " ↓"},
+];
+const MOVED = 700;
+
 // Where a random progression may begin and which chord may follow which, each
 // with how likely it is. A larger number is more likely
 const STARTS = {
@@ -2015,7 +2024,8 @@ function readMelody(raw) {
     const readNotes = notes => list(notes).filter(n => n && Number.isInteger(n.d) && Number.isFinite(n.s) && Number.isFinite(n.l)
         && n.d >= 0 && n.d < ROWS && n.s >= 0 && n.s < 256 && n.l > 0 && n.l <= 256)
         .map(n => ({d: n.d, s: n.s, l: n.l}));
-    const validChord = chord => Number.isInteger(chord) && chord >= 0 && chord < 7 * KINDS.length ? chord : null;
+    const validChord = chord => Number.isInteger(chord) && chord >= 0 && chord < MOVED * CHORD_OCTAVES.length
+        && chord % MOVED < 7 * KINDS.length ? chord : null;
     const readBar = entry => {
 
         if (!Array.isArray(entry)) {
@@ -2137,16 +2147,17 @@ function noteName(row, m = melody) {
     return letters[letter] + (off > 0 ? "♯".repeat(off) : "♭".repeat(-off));
 }
 
-// The step of the key a chord is built on, and its kind. Not every kind can be
+// The step of the key a chord is built on, its kind and its octave. Not every kind can be
 // made on every step with the notes of the key. Where it can't, such as after
 // a change from major to minor, the chord is a plain one
 function readChord(chord, m = melody) {
     const step = chord % 7;
-    const kind = Math.floor(chord / 7);
+    const kind = Math.floor(chord % MOVED / 7);
+    const {octave} = CHORD_OCTAVES[Math.floor(chord / MOVED)];
     const above = up => midiOf(step + up, m) - midiOf(step, m);
     const possible = [true, true, above(1) === 2, above(3) === 5, above(1) === 2][kind] && (kind < 2 || above(4) === 7);
 
-    return {step, kind: possible ? kind : 0, third: above(2), fifth: above(4), seventh: above(6)};
+    return {step, kind: possible ? kind : 0, octave, third: above(2), fifth: above(4), seventh: above(6)};
 }
 
 // The name of a chord, such as Am, Bdim, Fmaj7 or Dsus2
@@ -2165,11 +2176,11 @@ function chordName(chord, m = melody) {
 }
 
 // The notes of a chord, each in the octave that starts at a pitch, so that one
-// chord moves gently to the next
+// chord moves gently to the next. One with an octave of its own is moved from there
 function chordPitches(chord, lowest, m = melody) {
-    const {step, kind} = readChord(chord, m);
+    const {step, kind, octave} = readChord(chord, m);
 
-    return KINDS[kind].steps.map(up => lowest + (midiOf(step + up, m) - lowest + 120) % 12).sort((a, b) => a - b);
+    return KINDS[kind].steps.map(up => lowest + (midiOf(step + up, m) - lowest + 120) % 12 + 12 * octave).sort((a, b) => a - b);
 }
 
 // The notes of a chord on a track, without the bass
@@ -2214,7 +2225,8 @@ function bassLine(name, i, m = melody, entry = chordsOf(name, m)[i]) {
     });
 }
 
-// The pitches that the letters of a bass line stand for, with a chord in a bar
+// The pitches that the letters of a bass line stand for, with a chord in a bar.
+// The octave of the chord is left out, as a bass would be too low or not a bass
 function bassPitches(name, i, chord, m) {
     const {octave} = m.tracks[name];
     const {step, kind, fifth, seventh} = readChord(chord, m);
@@ -3453,7 +3465,14 @@ function drawChords(name) {
             changes.append(new Option("One chord for the whole bar", "whole"));
         }
 
+        // The octaves it can be moved to from the one it has
+        const moved = chord === null ? 0 : Math.floor(chord / MOVED);
+        const octaves = document.createElement("optgroup");
+        octaves.label = "Octave";
+        octaves.append(...CHORD_OCTAVES.map(({label}, k) => new Option(label, "octave" + k)).filter((_, k) => k !== moved));
+
         e.append(new Option(chord === null ? "+" : "No chord", ""), ...changes.children.length ? [changes] : [],
+            ...chord === null ? [] : [octaves],
             ...KINDS.map(({label}, kind) => {
                 const group = document.createElement("optgroup");
                 const all = SCALES.major.map((_, step) => step + 7 * kind).filter(c => readChord(c).kind === kind);
@@ -3465,12 +3484,13 @@ function drawChords(name) {
         // The chord as it is heard, which may be plainer than the one chosen
         const {step, kind} = chord === null ? {} : readChord(chord);
         e.value = chord === null ? "" : step + 7 * kind;
+        e.selectedOptions[0].text += CHORD_OCTAVES[moved].mark;
         e.classList.toggle("none", chord === null);
         e.classList.toggle("part", parts.length > 1);
         e.dataset.s = s;
         e.dataset.end = s + l;
         e.title = (name === "chords" ? "Chord" : trackName(name) + ", chord") + " of bar " + (i + 1)
-            + (parts.length > 1 ? ", from beat " + count(at) : "");
+            + (parts.length > 1 ? ", from beat " + count(at) : "") + (moved ? ", " + CHORD_OCTAVES[moved].label.toLowerCase() : "");
         e.setAttribute("aria-label", e.title);
 
         // Those in the same bar are closer together
@@ -3482,8 +3502,8 @@ function drawChords(name) {
     }));
 }
 
-// What is chosen in the list of a chord: another chord, or a change of chord
-// within the bar to add or remove
+// What is chosen in the list of a chord: another chord, another octave, or a
+// change of chord within the bar to add or remove
 function changeChord(name, i, at, value) {
     const chords = [...chordsOf(name)];
     const parts = chordsInBar(chords[i]);
@@ -3497,8 +3517,12 @@ function changeChord(name, i, at, value) {
         chords[i] = barEntry(parts.filter(part => part !== here));
     } else if (value === "whole") {
         chords[i] = here.chord;
+    } else if (value.startsWith("octave")) {
+        here.chord = here.chord % MOVED + MOVED * Number(value.slice(6));
+        chords[i] = barEntry(parts);
     } else {
-        here.chord = value === "" ? null : Number(value);
+        // Another chord stays in the octave that was chosen here
+        here.chord = value === "" ? null : Number(value) + MOVED * Math.floor((here.chord ?? 0) / MOVED);
         chords[i] = barEntry(parts);
     }
 
@@ -3518,7 +3542,9 @@ function changeChord(name, i, at, value) {
 function drawLine(name, notes) {
     const wide = tickWidth();
     const bass = kindOf(name) === "bass";
-    const lowest = (bass ? BASS_LOWEST : 60) + 12 * melody.tracks[name].octave;
+
+    // Lower than usual where a chord is moved down
+    const lowest = Math.min((bass ? BASS_LOWEST : 60) + 12 * melody.tracks[name].octave, ...notes.map(p => p.pitch));
 
     // Drawn closer together when a long pattern reaches above the lane
     const tall = Math.min(1.6, 38 / (Math.max(lowest + 1, ...notes.map(p => p.pitch)) - lowest));

@@ -108,6 +108,9 @@ With Loop on you can add more each time round. One Undo removes the whole record
 - To change chord before the next bar, open the list of a chord and choose **Change chord on beat 2**, **3** or **4**.
   The bar then has two chords, and each can be changed or divided again. In 6/8 the change is on beat 4.
   **Remove this change** or **One chord for the whole bar** in the same list takes it back.
+- To move one chord, open its list and choose **Octave up** or **Octave down**. An arrow beside its name shows it, and
+  **Normal octave** takes it back. Arpeggios move with the chord, and a bass stays where it is.
+  The octave list on the **Chords** track moves all its chords.
 - **Arpeggio** plays the notes of the chords one by one, in four patterns and three speeds.
   Its length is how many notes the pattern has before it repeats, from 2 to 8. A longer one reaches into the
   octaves above. The pattern starts again at each bar and each new chord.
