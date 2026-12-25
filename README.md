@@ -80,8 +80,9 @@ Chords, arpeggios, basses and drums can be drawn and changed on the grid, the sa
 - To see several tracks together, press the boxes beside their names. Each has the colour of its box, and the orange one is
   the one you change. Press the name of another chosen track to change that one, or the name of one that is not chosen to
   have it alone. Ctrl or Shift and a press on the name is the same as the box.
-- A chosen track that is too high or low for the grid is seen in another octave, and a line above the grid says so. The
-  drums have rows of their own, so together with other tracks they are seen in their lane under the grid.
+- A chosen track that is too high or low for the grid is seen in another octave, and a line above the grid says so.
+- The drums are diamonds on the grid of another track, small ones for soft hits, with a line for each drum. On the grid
+  of the drums, the other tracks are seen as thin lines, with the high notes at the top.
 - At first you see the notes the track makes from the chords. Change one, and they become the track's own notes.
   The track is turned on if it was off.
 - **Start empty** takes those notes away, to draw everything from nothing. **Follow the chords** goes back to the notes made
@@ -265,8 +266,7 @@ Every track, the drums too, has **Mute** and **Solo** beside its volume. They wo
 - **Mute** silences the track. **Solo** plays only that track, and more tracks can have Solo on at the same time.
 - **Solo** above the grid, or the key O, plays only the tracks that are chosen there, whatever had Solo before. Press the
   boxes to add or take away tracks while it plays, or the names to listen through the tracks one by one.
-- A track with Solo is heard also when it is off in the open section. **Play song** leaves it out in the sections where it
-  is off.
+- A track with Solo is heard also in the sections where it is off, in **Play song** and in the export too.
 - They are the same in every section, and are saved with the melody. Undo leaves them alone. The button with the name of
   the track is instead for whether it takes part in the open section.
 - The export follows them too. To get each track as a file of its own, press Solo on one, export, and go on with the next.

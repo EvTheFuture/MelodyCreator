@@ -530,6 +530,19 @@ input[type="range"] {
     flex-wrap: nowrap;
 }
 
+/* The hits of the drums, over the notes of another track */
+#grid #hits {
+    z-index: 2;
+}
+
+#hits text {
+    fill: var(--good);
+    stroke: var(--ink);
+    stroke-width: 3px;
+    paint-order: stroke;
+    font-size: 10px;
+}
+
 /* A track to choose: a box to have it there together with others, and its name to change its notes */
 .tab {
     display: flex;
@@ -4618,7 +4631,7 @@ function drawTabs() {
         const pick = document.createElement("button");
         const b = document.createElement("button");
         tab.className = "tab";
-        tab.style.setProperty("--colour", name === shown ? "var(--copper)" : trackColour(name));
+        tab.style.setProperty("--colour", name === shown && name !== "drums" ? "var(--copper)" : trackColour(name));
 
         pick.className = "btn pick";
         pick.dataset.pick = name;
@@ -4669,7 +4682,7 @@ function drawTabs() {
         const {bars} = melody.drums;
         $("ownText").textContent = (bars < melody.bars ? `Repeated every ${bars === 1 ? "bar" : bars + " bars"}. ` : "")
             + "Press a hit again to make it soft, and once more to remove it."
-            + (chosen.length > 1 ? " Press the name of another chosen track to see their notes." : "");
+            + (chosen.length > 1 ? " The other tracks are behind, with their high notes at the top." : "");
         return;
     }
 
@@ -4734,16 +4747,11 @@ function putOnGrid(name, chosen) {
         stop();
     }
 
-    const before = shownTracks();
     changeSettings(onGrid(name, chosen));
 
     // The names are drawn before the rows, and tell where the notes are on them
     fitRows();
     draw();
-
-    if (isGridSolo()) {
-        shownTracks().filter(other => !before.includes(other)).forEach(tellIfOff);
-    }
 }
 
 // The card and the lane of an added track, made after those of the track before it
@@ -4875,7 +4883,7 @@ function drawTrack(name) {
 // first ones have none, and neither has a bass that is off
 function laneTracks() {
     return [...tracksOf("chords").filter(name => name === "chords" || melody.tracks[name].chords), ...tracksOf("arp"),
-        ...tracksOf("bass").filter(name => melody.tracks[name].on)];
+        ...tracksOf("bass").filter(name => takesPart(name))];
 }
 
 // The row that the first of the letter keys plays
@@ -4990,6 +4998,19 @@ function drawBoard() {
     const several = shownTracks().length > 1;
     const behind = several ? shownTracks().filter(name => name !== "drums") : tracksOf("melody").filter(name => melody.tracks[name].on);
 
+    // The rows of the drums are not pitches, so there the others share the whole height
+    if (drums) {
+        const others = behind.filter(() => several).map(name => [name, heardNotes(melody, notesOf(name)).map(n => ({...n, pitch: pitchOf(name, n.d)}))]);
+        const pitches = others.flatMap(([, notes]) => notes.map(n => n.pitch));
+        const lowest = Math.min(...pitches);
+        const tall = (height - 10) / Math.max(12, Math.max(...pitches) - lowest);
+
+        for (const [name, notes] of others) {
+            lines += notes.map(n => `<rect x="${n.s * tickWidth() + 1}" y="${height - 8 - (n.pitch - lowest) * tall}" width="${n.l * tickWidth() - 2}"`
+                + ` height="6" rx="3" fill="${trackColour(name)}" fill-opacity="0.5"/>`).join("");
+        }
+    }
+
     for (const name of drums ? [] : behind.filter(name => name !== gridTrack())) {
         const up = several ? ghostRows(name).up : rowOf(gridTrack(), pitchOf(name, 0));
 
@@ -5002,6 +5023,7 @@ function drawBoard() {
     $("grid").style.width = $("ruler").style.width = width + "px";
     $("grid").style.height = height + "px";
     $("grid").innerHTML = `<svg aria-hidden="true">${lines}</svg><div id="notes"></div>`
+        + (!drums && shownTracks().includes("drums") ? drawHits(height) : "")
         + `<div id="hint">${fingers.matches ? "Tap" : "Click"} anywhere ${drums ? "for a hit, or choose a drum template"
             : "to place your first note" + (kindOf(gridTrack()) === "melody" ? ", or press Inspire me" : "")}</div>`;
 
@@ -5027,6 +5049,22 @@ function drawBoard() {
     drawLanes();
     $("beats").replaceChildren(...Array.from({length: meter.bar / meter.click}, () => document.createElement("i")));
     drawHead(playing ? shownTick : startTick);
+}
+
+// The drums on the grid of another track: a line for each drum that is used, with the
+// kick at the bottom, and a diamond for each hit
+function drawHits(height) {
+    const notes = hitNotes();
+    const used = [...new Set(notes.map(n => n.d))].sort((a, b) => a - b);
+    const placeOf = d => height * (1 - (used.indexOf(d) + 0.5) / used.length);
+    const names = used.map(d => `<text x="4" y="${placeOf(d) - 9}">${DRUMS[DRUM_ROWS[d]].label}</text>`);
+    const hits = notes.map(({d, s, soft}) => {
+        const size = soft ? 3.5 : 5.5;
+        const x = (s + 0.5) * tickWidth();
+        return `<path d="M${x} ${placeOf(d) - size}l${size} ${size}l${-size} ${size}l${-size} ${-size}z"/>`;
+    });
+
+    return `<svg id="hits" aria-hidden="true">${names.join("")}<g fill="${trackColour("drums")}" stroke="#0f141b">${hits.join("")}</g></svg>`;
 }
 
 // The lanes under the grid: the chords to choose for each bar, and what the
@@ -6389,9 +6427,9 @@ function isGridSolo() {
 }
 
 // Whether a track takes part in a section. One with Solo does so also when it is off
-// there, or nothing would be heard. In a whole song it is left out where it is off
-function takesPart(name, m = melody, song = playing?.place >= 0) {
-    return (name === "drums" ? m.drums : m.tracks[name]).on || !song && marked("solo").includes(name);
+// there, so that what is chosen is heard at once and all the time
+function takesPart(name, m = melody) {
+    return (name === "drums" ? m.drums : m.tracks[name]).on || marked("solo").includes(name);
 }
 
 function isHeard(name, m = melody) {
@@ -6409,8 +6447,8 @@ function headroom(m = melody) {
 }
 
 // How loud a track is, at the volume it has or another. One that is gone is silent,
-// and so is one that is off, unless it has Solo. In a whole song it is as loud in every section, and those that are off
-// in some of them are left out there when the notes are played
+// and so is one that is off, unless it has Solo. In a whole song it is as loud in every
+// section, and those that are off in some of them are left out there when the notes are played
 function trackLevel(name, volume = null, song = playing?.place >= 0) {
     const track = name === "drums" ? melody.drums : melody.tracks[name];
 
@@ -6422,7 +6460,7 @@ function trackLevel(name, volume = null, song = playing?.place >= 0) {
         return track ? (volume ?? track.volume) / 100 * Math.min(...sectionViews().map(m => headroom(m))) : 0;
     }
 
-    return track && takesPart(name, melody, false) ? (volume ?? track.volume) / 100 * headroom() : 0;
+    return track && takesPart(name) ? (volume ?? track.volume) / 100 * headroom() : 0;
 }
 
 // Bring what is playing to the volumes that are set
@@ -6834,6 +6872,7 @@ function schedule() {
         if (inSong && view && playing.tick >= totalTicks(view) && viewAt(playing.place + 1)) {
             view = viewAt(++playing.place);
             playing.tick = 0;
+            playing.parts = null;
         }
 
         if (!view || !playing.lead && playing.tick >= (playing.until ?? totalTicks(view))) {
@@ -6861,9 +6900,15 @@ function schedule() {
         // Nothing is held longer than what is to be played
         const endOf = p => Math.min(p.s + p.l, playing.until ?? Infinity);
 
+        // In a song, only the tracks that take part in the section are played. They may
+        // change in the middle of it, with Solo or when one is turned on or off
+        const parts = inSong ? new Set(Object.keys(view.tracks).filter(name => takesPart(name, view))) : null;
+        const joined = name => parts && playing.parts && !playing.parts.has(name);
+        [...parts && playing.parts || []].filter(name => !parts.has(name)).forEach(cutTrack);
+
         for (const p of lead ? [] : allParts(view)) {
 
-            if (inSong && !view.tracks[p.track].on) {
+            if (parts && !parts.has(p.track)) {
                 continue;
             }
 
@@ -6874,8 +6919,9 @@ function schedule() {
                 continue;
             }
 
-            // The rest of a chord that began before the place to play from
-            if (chords && playing.first && p.s < tick && p.s + p.l > tick) {
+            // The rest of a chord that began before the place to play from, or of any
+            // note that began before its track joined
+            if ((chords && playing.first || joined(p.track)) && p.s < tick && p.s + p.l > tick) {
                 playNote(audio, mixer[p.track], p.track, p.pitch, at, (endOf(p) - tick) * long, long, seedOf(p));
                 continue;
             }
@@ -6887,7 +6933,7 @@ function schedule() {
             }
         }
 
-        for (const p of lead || !takesPart("drums", view, inSong) ? [] : drumsAt(tick, view)) {
+        for (const p of lead || !takesPart("drums", view) ? [] : drumsAt(tick, view)) {
 
             // Heard already, as it was just recorded
             if (!take?.fresh.has(tick + ":" + p.drum)) {
@@ -6906,6 +6952,7 @@ function schedule() {
             click(out, at, first ? 1800 : 1200, loud / 100 * (first ? 1 : strong ? 0.8 : meter.click < meter.beat ? 0.35 : 0.6));
         }
 
+        playing.parts = parts;
         playing.marks.push({tick, at, long, inBar, counting: lead > 0, place: playing.place});
         playing.at += long;
 
@@ -7494,10 +7541,10 @@ function exportsSong() {
 
 // What is exported of a section: up to the last bar with something in it, or all
 // of it when more comes after
-function sectionPlan(m, alone, song, whole) {
-    const parts = allParts(m).filter(p => alone ? p.track === melodyTrack() : takesPart(p.track, m, song));
+function sectionPlan(m, alone, whole) {
+    const parts = allParts(m).filter(p => alone ? p.track === melodyTrack() : takesPart(p.track, m));
     const {bar} = METERS[m.meter];
-    const drums = !alone && takesPart("drums", m, song) && (hasDrums(m) || m.rise);
+    const drums = !alone && takesPart("drums", m) && (hasDrums(m) || m.rise);
 
     // The drums go on for as long as the rest, or all the way when they are alone
     const bars = whole || !parts.length && drums ? m.bars : Math.ceil(Math.max(0, ...parts.map(p => p.s + p.l)) / bar);
@@ -7522,7 +7569,7 @@ function exportPlan() {
     let bars = 0;
 
     all.forEach((m, i) => {
-        const plan = sectionPlan(m, alone, song, song && i < all.length - 1);
+        const plan = sectionPlan(m, alone, song && i < all.length - 1);
         marks.push({s: bars * bar, name: sectionName(m.section)});
 
         for (const p of plan.parts) {
@@ -9593,8 +9640,9 @@ function drawMarks() {
 
 function changeMarks(parts) {
     changeSettings(parts);
-    drawMarks();
-    setVolumes();
+
+    // All of it, as a bass that is off has a lane under the grid while it has Solo
+    draw();
 }
 
 // Mute or Solo on or off. Turning one of them on turns the other off, as the two are
@@ -9605,31 +9653,6 @@ function toggleMark(which, name) {
     const on = !melody.settings[which].includes(name);
     changeMarks(on ? {mute: without(mute), solo: without(solo), [which]: [...melody.settings[which], name]}
         : {[which]: without(melody.settings[which])});
-
-    if (on && which === "solo") {
-        tellIfOff(name);
-    }
-}
-
-// In a whole song a track is silent in the sections where it is off, also with Solo
-function tellIfOff(name) {
-
-    if (playing?.place >= 0 && !(name === "drums" ? melody.drums : melody.tracks[name]).on) {
-        const {id} = melody;
-        toast(soundName(name) + " is off in this section.", "Turn it on", () => {
-
-            // Another melody may have been opened meanwhile, or the track removed
-            if (melody.id !== id) {
-                return;
-            }
-
-            if (name === "drums") {
-                changeDrums({on: true});
-            } else if (melody.tracks[name]) {
-                changeTrack(name, {on: true});
-            }
-        });
-    }
 }
 
 // What was just made is to be heard, also when the track was silenced
@@ -9655,7 +9678,6 @@ $("gridSolo").onclick = () => {
     }
 
     changeMarks({solo: shown, mute: melody.settings.mute.filter(name => !shown.includes(name))});
-    shown.forEach(tellIfOff);
 };
 
 function wireMarks(name) {
