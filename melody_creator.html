@@ -366,7 +366,7 @@ input[type="range"] {
     height: var(--chords);
 }
 
-.arpLane, #names .arp, #drumLane, #names .drums {
+.arpLane, #names .arp, #names .bass, #drumLane, #names .drums {
     height: 45px;
 }
 
@@ -1176,6 +1176,7 @@ input[type="range"] {
                 <div id="grid"></div>
                 <div id="chords" class="chordLane"></div>
                 <div id="arp" class="arpLane"></div>
+                <div id="bass" class="arpLane"></div>
                 <div id="drumLane" title="Click to change the drums"></div>
                 <div id="head"></div>
             </div>
@@ -1253,6 +1254,18 @@ input[type="range"] {
                 <select class="field" id="arpFollows" title="Which chords this arpeggio plays" hidden></select>
                 <button class="btn" id="arpRemove" hidden>Remove</button>
             </div>
+            <div class="group track" id="bassCard" title="Plays a bass line from the chords">
+                <button class="btn" id="bassOn">Bass</button>
+                <input id="bassVolume" type="range" min="5" max="100" aria-label="Bass volume">
+                <button class="btn" id="bassSound" aria-expanded="false" aria-controls="synth" title="Slap bass, upright bass and others, or shape one of your own"></button>
+                <select class="field" id="bassPattern" title="How the bass moves between the notes of the chords"></select>
+                <select class="field" id="bassOctave" title="Moves this track up">
+                    <option value="1">Octave up</option>
+                    <option value="0">Normal octave</option>
+                </select>
+                <select class="field" id="bassFollows" title="Which chords this bass plays" hidden></select>
+                <button class="btn" id="bassRemove" hidden>Remove</button>
+            </div>
             <div class="group track" id="drumsCard">
                 <button class="btn" id="drumsOn">Drums</button>
                 <input id="drumsVolume" type="range" min="5" max="100" aria-label="Drums volume">
@@ -1267,6 +1280,7 @@ input[type="range"] {
             <button class="btn" id="addMelody" title="Another melody, with notes and a sound of its own">+ Melody</button>
             <button class="btn" id="addChords" title="The chords once more with another sound, or other chords">+ Chords</button>
             <button class="btn" id="addArp" title="Another arpeggio, with a pattern and a sound of its own">+ Arpeggio</button>
+            <button class="btn" id="addBass" title="Another bass, with a line and a sound of its own">+ Bass</button>
         </div>
 
         <div id="synth" hidden>
@@ -1378,6 +1392,65 @@ const PATTERNS = {
 
 // The lengths to choose from, where 0 is the usual one of the pattern
 const ARP_LENGTHS = [0, 2, 3, 4, 5, 6, 7, 8];
+
+// The lines a bass can play, for each beat, with a text for each bar and a letter
+// for each sixteenth. r is the note the chord is built on, t its third (or what
+// a sus chord has there), f its fifth, s its seventh and o its first note an
+// octave up. n is the first note of the next chord, and a the note of the key
+// beside that one, which leads there. - holds the note, and . is silence
+const BASS_PATTERNS = {
+    "4/4": {
+        "Long notes": ["r---------------"],
+        "Quarters": ["r---r---r---r---"],
+        "Eighths": ["r-r-r-r-r-r-r-r-"],
+        "Pop": ["r--r--r-r--r--f-"],
+        "Root and fifth": ["r-------f-------"],
+        "Walking": ["r---t---f---a---", "r---f---t---a---"],
+        "Funk": ["r-.r..o.r-.s..o.", "r-.r..o...f-s-o."],
+        "Disco octaves": ["r-o-r-o-r-o-r-o-"],
+        "Off the beat": ["..r-..r-..r-..r-"],
+        "Gallop": ["r-rrr-rrr-rrr-rr"],
+        "Reggae": ["r--.r-t-f---....", "r--.r-f-t---...."],
+        "Bossa nova": ["r-----f-f-----r-"],
+        "Latin": ["r-----f-----n---"],
+        "Trap": ["r-----....r-r---", "r-----..r---..o-"],
+    },
+    "3/4": {
+        "Long notes": ["r-----------"],
+        "Quarters": ["r---r---r---"],
+        "Eighths": ["r-r-r-r-r-r-"],
+        "Pop": ["r--r--r-f---"],
+        "Root and fifth": ["r-------f---"],
+        "Walking": ["r---t---a---", "r---f---a---"],
+        "Funk": ["r-.r..o.s.o.", "r-.r..f-s-o."],
+        "Disco octaves": ["r-o-r-o-r-o-"],
+        "Off the beat": ["..r-..r-..r-"],
+        "Gallop": ["r-rrr-rrr-rr"],
+        "Reggae": ["r--.t-f-....", "r--.f-t-...."],
+        "Bossa nova": ["r-----f-f---"],
+        "Latin": ["r-----f-n---"],
+        "Trap": ["r-----..r-r-", "r-----....o-"],
+    },
+    "6/8": {
+        "Long notes": ["r-----------"],
+        "Quarters": ["r-----r-----"],
+        "Eighths": ["r-r-r-r-r-r-"],
+        "Pop": ["r---r-r---f-"],
+        "Root and fifth": ["r-----f-----"],
+        "Walking": ["r-t-f-o-f-a-", "r-f-t-f-t-a-"],
+        "Funk": ["r-.r..o.r-s.", "r-.r..f-s-o."],
+        "Disco octaves": ["r---o-r---o-"],
+        "Off the beat": ["..r-r-..r-r-"],
+        "Gallop": ["r-rrr-r-rrr-"],
+        "Reggae": ["r---t-f-....", "r---f-t-...."],
+        "Bossa nova": ["r---f-f---r-"],
+        "Latin": ["r---f---n---"],
+        "Trap": ["r-----..r-r-", "r-----....o-"],
+    },
+};
+
+// The lowest note of a bass, the low E of one with four strings
+const BASS_LOWEST = 28;
 
 // How welcome each chord of the key is when chords are suggested
 const LIKED = {
@@ -1529,7 +1602,8 @@ const MELODY_STYLES = {
 // slider has the lowest and highest value and its unit, and "even" when equal
 // steps on it are equal steps of the value. Otherwise they are equal ratios.
 // Choices with numbers for names need their order told
-const WAVES = {sine: "Sine, soft", triangle: "Triangle, mellow", sawtooth: "Saw, bright", square: "Square, hollow"};
+const WAVES = {sine: "Sine, soft", triangle: "Triangle, mellow", sawtooth: "Saw, bright", square: "Square, hollow",
+    string: "String, plucked"};
 const SYNTH = {
     wave: {part: "Tone", label: "Tone 1", choices: WAVES},
     wave2: {part: "Tone", label: "Tone 2", choices: {off: "Off", ...WAVES}},
@@ -1538,6 +1612,7 @@ const SYNTH = {
     detune: {part: "Tone", label: "Detune", low: 0, high: 50, unit: "cents", even: true, shown: s => s.wave2 !== "off"},
     balance: {part: "Tone", label: "Balance", low: 0, high: 100, unit: "%", even: true, shown: s => s.wave2 !== "off"},
     noise: {part: "Tone", label: "Noise", low: 0, high: 100, unit: "%", even: true},
+    snap: {part: "Tone", label: "Snap", low: 0, high: 100, unit: "%", even: true},
     filter: {part: "Filter", label: "Kind", choices: {off: "Off", lowpass: "Low-pass, darker", highpass: "High-pass, thinner",
         bandpass: "Band-pass, narrow", vowel: "Vowel, like a voice"}},
     cutoff: {part: "Filter", label: "Cutoff", low: 60, high: 12000, unit: "Hz", shown: s => s.filter !== "off"},
@@ -1569,7 +1644,7 @@ function modulator(target = "off", parts = {}) {
 }
 
 function patch(parts, ...mods) {
-    return {wave: "sawtooth", wave2: "off", octave2: "0", detune: 8, balance: 50, noise: 0, filter: "lowpass", cutoff: 2000,
+    return {wave: "sawtooth", wave2: "off", octave2: "0", detune: 8, balance: 50, noise: 0, snap: 0, filter: "lowpass", cutoff: 2000,
         resonance: 5, attack: 10, decay: 300, sustain: 70, release: 150, ...parts,
         mods: Array.from({length: MODULATORS}, (_, i) => mods[i] ?? modulator())};
 }
@@ -1681,6 +1756,31 @@ const PRESETS = {
         modulator("volume", {shape: "square", sync: "2", amount: 95})),
     "Dream pad": patch({wave: "triangle", wave2: "sawtooth", detune: 26, balance: 35, noise: 3, cutoff: 1300, attack: 500, sustain: 100,
         release: 1500}, modulator("pitch", {rate: 0.7, amount: 8}), modulator("filter", {rate: 0.4, amount: 14})),
+
+    // Basses
+    "Finger bass": patch({wave: "string", cutoff: 600, resonance: 8, attack: 5, decay: 1800, sustain: 25, release: 90, snap: 12},
+        modulator("filter", {shape: "fall", rate: 2, amount: 32})),
+    "Slap bass": patch({wave: "string", wave2: "sawtooth", detune: 3, balance: 30, cutoff: 800, resonance: 15, attack: 2, decay: 900,
+        sustain: 12, release: 60, snap: 75}, modulator("filter", {shape: "fall", rate: 3.5, amount: 65}),
+        modulator("pitch", {shape: "fall", rate: 12, amount: 22})),
+    "Upright bass": patch({wave: "triangle", wave2: "string", detune: 2, balance: 45, cutoff: 420, resonance: 12, attack: 8,
+        decay: 1300, sustain: 0, release: 160, snap: 40}, modulator("filter", {shape: "fall", rate: 4, amount: 35}),
+        modulator("pitch", {shape: "fall", rate: 9, amount: 18})),
+    "Pick bass": patch({wave: "string", cutoff: 1300, resonance: 10, attack: 2, decay: 1400, sustain: 25, release: 70, snap: 50},
+        modulator("filter", {shape: "fall", rate: 3, amount: 38})),
+    "Fretless bass": patch({wave: "string", wave2: "triangle", detune: 5, balance: 40, cutoff: 480, resonance: 35, attack: 25, decay: 1500,
+        sustain: 60, release: 140}, modulator("filter", {shape: "envelope", amount: 25}),
+        modulator("pitch", {shape: "fall", rate: 5, amount: -28}), modulator("pitch", {rate: 5, amount: 11, fade: 500})),
+    "Muted bass": patch({wave: "string", wave2: "triangle", detune: 0, balance: 40, cutoff: 380, attack: 3, decay: 280, sustain: 0,
+        release: 60, snap: 30}, modulator("filter", {shape: "fall", rate: 8, amount: 30})),
+    "Synth bass": patch({wave2: "square", detune: 6, balance: 40, cutoff: 320, resonance: 35, attack: 4, decay: 450,
+        sustain: 50, release: 90}, modulator("filter", {shape: "envelope", amount: 45})),
+    "Sub bass": patch({wave: "sine", wave2: "triangle", octave2: "1", detune: 0, balance: 18, filter: "off", attack: 8, sustain: 100,
+        release: 90}),
+    "808 bass": patch({wave: "sine", wave2: "triangle", detune: 0, balance: 35, filter: "off", attack: 2, decay: 3000,
+        sustain: 15, release: 250, snap: 10}, modulator("pitch", {shape: "fall", rate: 9, amount: 75})),
+    "Reese bass": patch({wave2: "sawtooth", detune: 32, cutoff: 480, resonance: 20, attack: 12, sustain: 100, release: 120},
+        modulator("filter", {rate: 0.4, amount: 18})),
 };
 
 // The order they are chosen from. One that is in no group is shown last, under Other
@@ -1692,14 +1792,20 @@ const PRESET_GROUPS = {
     "Leads": ["Bright lead", "Soft lead", "Super saw", "Game console", "Laser", "Theremin", "Talking lead", "Acid", "Wobble",
         "Random robot"],
     "Pads": ["Soft pad", "Warm pad", "Glass pad", "Dream pad", "Sweeping pad", "Pulsing pad", "Chopped pad"],
+    "Basses": ["Finger bass", "Slap bass", "Upright bass", "Pick bass", "Fretless bass", "Muted bass", "Synth bass",
+        "Sub bass", "808 bass", "Reese bass"],
 };
+
+// The bass sounds of General MIDI, for the MIDI file. Others are a finger bass
+const BASS_MIDI = {"Upright bass": 32, "Pick bass": 34, "Fretless bass": 35, "Slap bass": 36, "Synth bass": 38, "Sub bass": 39,
+    "808 bass": 39, "Reese bass": 38, "Acid": 38};
 
 // The tracks of a melody are kept by a name: their kind, and a number after it for
 // those that are added. The notes of the first melody and the chords of the first
 // chords are parts of the melody itself, and the others have theirs in the track
-const TRACK_KINDS = {melody: "Melody", chords: "Chords", arp: "Arpeggio"};
+const TRACK_KINDS = {melody: "Melody", chords: "Chords", arp: "Arpeggio", bass: "Bass"};
 
-// Five of each kind, as a MIDI file has fifteen channels besides the drums
+// The most there may be of each kind
 const MOST_OF_KIND = 5;
 const ADDED = new RegExp(`^(${Object.keys(TRACK_KINDS).join("|")})[2-${MOST_OF_KIND}]$`);
 
@@ -1708,6 +1814,7 @@ const ADDED_SOUNDS = {
     melody: ["Flute", "Bright lead", "Electric piano", "Synth brass"],
     chords: ["Strings", "Electric piano", "Synth brass", "Pulsing pad"],
     arp: ["Bell", "Electric piano", "Acid", "Random robot"],
+    bass: ["Sub bass", "Slap bass", "Synth bass", "Upright bass"],
 };
 
 // The keys of the computer keyboard by their place, so that they work with
@@ -1746,6 +1853,7 @@ function freshTracks() {
         chords: {on: true, volume: 60, synth: clone(PRESETS["Soft pad"]), name: "", octave: 0},
         arp: {on: false, volume: 60, pattern: "up", rate: 2, length: 0, synth: clone(PRESETS["Pluck"]), name: "",
             octave: 0, follows: "chords"},
+        bass: {on: false, volume: 80, pattern: "Pop", synth: clone(PRESETS["Finger bass"]), name: "", octave: 0, follows: "chords"},
     };
 }
 
@@ -1755,7 +1863,7 @@ function kindOf(name) {
 
 // A track to add. Chords without any of their own are those of the first chords
 function addedTrack(kind) {
-    const own = {melody: {notes: [], octave: 0}, chords: {chords: null}, arp: {}}[kind];
+    const own = {melody: {notes: [], octave: 0}, chords: {chords: null}}[kind];
     return {...freshTracks()[kind], on: true, volume: 60, ...own};
 }
 
@@ -1800,7 +1908,7 @@ function melodyParts(parts, name = gridTrack()) {
 // The chords that a track plays. When those it followed are gone, the first ones
 function chordsOf(name, m = melody) {
     const track = m.tracks[name];
-    return kindOf(name) === "arp" ? chordsOf(track.follows, m) : track?.chords ?? m.chords;
+    return track?.follows ? chordsOf(track.follows, m) : track?.chords ?? m.chords;
 }
 
 // How a melody is worked on, saved with it. A new melody goes on with those of
@@ -1880,11 +1988,18 @@ function readMelody(raw) {
 
             // Melodies from before there was a length keep the usual one
             track.length = ARP_LENGTHS.includes(saved.length) ? saved.length : track.length;
+        }
+
+        if (kind === "bass") {
+            track.pattern = Object.hasOwn(BASS_PATTERNS["4/4"], saved.pattern) ? saved.pattern : track.pattern;
+        }
+
+        if (track.follows) {
             track.follows = kindOf(String(saved.follows)) === "chords" ? saved.follows : track.follows;
         }
 
-        if (kind === "arp" || kind === "chords") {
-            track.octave = whole(saved.octave, -1, 1, 0);
+        if (kind !== "melody") {
+            track.octave = whole(saved.octave, kind === "bass" ? 0 : -1, 1, 0);
         }
 
         if (name !== "melody" && kind === "melody") {
@@ -2017,10 +2132,49 @@ function arpPitches(name, chord, count, m = melody) {
     });
 }
 
-// Everything that is played, as pitches: the melodies, the chords with a bass
-// note under them, and the arpeggios made from the chords
+// What a bass plays in a bar of the melody. The chord may be another than the one
+// that is there, to try the sound with
+function bassLine(name, i, m = melody, chord = chordsOf(name, m)[i]) {
+
+    if (chord === null) {
+        return [];
+    }
+
+    const {bar} = METERS[m.meter];
+    const {pattern, octave} = m.tracks[name];
+    const lines = BASS_PATTERNS[m.meter][pattern];
+    const {step, kind, fifth, seventh} = readChord(chord, m);
+    const lowest = BASS_LOWEST + 12 * octave;
+    const above = (from, up) => midiOf(from + up, m) - midiOf(from, m);
+    const rootAt = from => lowest + (midiOf(from, m) - lowest + 120) % 12;
+    const root = rootAt(step);
+
+    // After the last bar comes the first. Without a chord there it stays on this one
+    const next = readChord(chordsOf(name, m)[(i + 1) % m.bars] ?? chord, m).step;
+    const goal = rootAt(next);
+    const pitches = {
+        r: root,
+        t: root + above(step, KINDS[kind].steps[1]),
+        f: root + fifth,
+        s: root + seventh,
+        o: root + 12,
+        n: goal,
+
+        // From below when the line comes from there, but never under the lowest note
+        a: root < goal && goal + above(next, 6) - 12 >= lowest ? goal + above(next, 6) - 12 : goal + above(next, 1),
+    };
+
+    return [...lines[i % lines.length].matchAll(/([a-z])-*/g)]
+        .map(({0: held, 1: letter, index}) => ({track: name, pitch: pitches[letter], s: i * bar + index, l: held.length}));
+}
+
+// Everything that is played, as pitches: the melodies, the chords with a low
+// note under them, and the arpeggios and basses made from the chords
 function allParts(m = melody) {
     const {bar} = METERS[m.meter];
+
+    // Where a bass is heard, the chords leave the low notes to it
+    const basses = tracksOf("bass", m).filter(name => m.tracks[name].on).map(name => chordsOf(name, m));
 
     return Object.keys(m.tracks).flatMap(name => {
         const kind = kindOf(name);
@@ -2030,8 +2184,8 @@ function allParts(m = melody) {
             return heardNotes(m, notesOf(name, m)).map(n => ({track: name, pitch: midiOf(n.d, m, octave), s: n.s, l: n.l}));
         }
 
-        if (!["chords", "arp"].includes(kind)) {
-            return [];
+        if (kind === "bass") {
+            return Array.from({length: m.bars}, (_, i) => bassLine(name, i, m)).flat();
         }
 
         const {octave, rate} = m.tracks[name];
@@ -2046,8 +2200,9 @@ function allParts(m = melody) {
                 return arpPitches(name, chord, bar / rate, m).map((pitch, n) => ({track: name, pitch, s: i * bar + n * rate, l: rate}));
             }
 
-            const [bass] = chordPitches(chord, 36, m).filter(p => (p - midiOf(chord % 7, m)) % 12 === 0);
-            return [bass + 12 * octave, ...chordVoices(name, chord, m)].map(pitch => ({track: name, pitch, s: i * bar, l: bar}));
+            const low = basses.some(chords => chords[i] !== null) ? []
+                : chordPitches(chord, 36, m).filter(p => (p - midiOf(chord % 7, m)) % 12 === 0).map(p => p + 12 * octave);
+            return [...low, ...chordVoices(name, chord, m)].map(pitch => ({track: name, pitch, s: i * bar, l: bar}));
         });
     });
 }
@@ -3058,8 +3213,17 @@ function drawTrack(name) {
     part("Follows").replaceChildren(...others.map(other => new Option("Plays " + trackName(other), other)));
     part("Follows").value = others.includes(track.follows) ? track.follows : "chords";
 
+    if (kind === "bass") {
+        part("Pattern").replaceChildren(...Object.keys(BASS_PATTERNS[melody.meter]).map(pattern => new Option(pattern, pattern)));
+    }
+
     part("Pattern").value = track.pattern;
     part("Pattern").setAttribute("aria-label", shown + " pattern");
+
+    if (kind === "bass") {
+        return;
+    }
+
     part("Rate").value = track.rate;
     part("Rate").setAttribute("aria-label", shown + " speed");
 
@@ -3074,9 +3238,10 @@ function drawTrack(name) {
 }
 
 // The tracks that have a lane under the grid. Chords that are the same as the
-// first ones have none
+// first ones have none, and neither has a bass that is off
 function laneTracks() {
-    return [...tracksOf("chords").filter(name => name === "chords" || melody.tracks[name].chords), ...tracksOf("arp")];
+    return [...tracksOf("chords").filter(name => name === "chords" || melody.tracks[name].chords), ...tracksOf("arp"),
+        ...tracksOf("bass").filter(name => melody.tracks[name].on)];
 }
 
 function drawBoard() {
@@ -3173,20 +3338,20 @@ function drawBoard() {
 }
 
 // The lanes under the grid: a chord to choose for each bar, and what the
-// arpeggios make of them
+// arpeggios and basses make of them
 function drawLanes() {
     const lanes = laneTracks();
     const parts = allParts();
 
-    for (const name of [...tracksOf("chords"), ...tracksOf("arp")]) {
+    for (const name of ["chords", "arp", "bass"].flatMap(kind => tracksOf(kind))) {
         $(name).hidden = !lanes.includes(name);
         $(name).style.width = totalTicks() * tickWidth() + "px";
         $(name).classList.toggle("muted", !melody.tracks[name].on);
 
-        if (kindOf(name) === "arp") {
-            drawArp(name, parts.filter(p => p.track === name));
-        } else {
+        if (kindOf(name) === "chords") {
             drawChords(name);
+        } else {
+            drawLine(name, parts.filter(p => p.track === name));
         }
     }
 }
@@ -3227,14 +3392,16 @@ function drawChords(name) {
     }));
 }
 
-function drawArp(name, arp) {
+// The notes of an arpeggio or a bass
+function drawLine(name, notes) {
     const wide = tickWidth();
-    const lowest = 60 + 12 * melody.tracks[name].octave;
+    const bass = kindOf(name) === "bass";
+    const lowest = (bass ? BASS_LOWEST : 60) + 12 * melody.tracks[name].octave;
 
     // Drawn closer together when a long pattern reaches above the lane
-    const tall = Math.min(1.6, 38 / (Math.max(lowest + 1, ...arp.map(p => p.pitch)) - lowest));
-    const bits = arp.map(p =>
-        `<rect x="${p.s * wide + 1}" y="${40 - (p.pitch - lowest) * tall}" width="${Math.max(2, p.l * wide - 2)}" height="3" rx="1" fill="#8ab8e2"/>`);
+    const tall = Math.min(1.6, 38 / (Math.max(lowest + 1, ...notes.map(p => p.pitch)) - lowest));
+    const bits = notes.map(p =>
+        `<rect x="${p.s * wide + 1}" y="${40 - (p.pitch - lowest) * tall}" width="${Math.max(2, p.l * wide - 2)}" height="3" rx="1" fill="${bass ? "#c9a7eb" : "#8ab8e2"}"/>`);
     $(name).innerHTML = `<svg aria-hidden="true">${bits.join("")}</svg>`;
 }
 
@@ -3630,7 +3797,7 @@ for (const kind of ["click", "touchend", "keydown"]) {
 }
 
 // How loud one note of each kind of track is, as several of a chord sound together
-const LEVELS = {melody: 0.5, chords: 0.1, arp: 0.25};
+const LEVELS = {melody: 0.5, chords: 0.1, arp: 0.25, bass: 0.45};
 
 // One turn of each wave a modulator can follow, and a second of noise. The
 // random ones are the same every time, so that the export is what was heard
@@ -3680,6 +3847,20 @@ function bufferOf(kind) {
     }
 
     return buffers[kind] = buffer;
+}
+
+// The wave of a string that is plucked at a fifth of its length, for each output.
+// The tones that have no movement at that place are missing in it
+const strings = new WeakMap();
+
+function stringWave(ctx) {
+
+    if (!strings.has(ctx)) {
+        const parts = Float32Array.from({length: 48}, (_, n) => n ? Math.sin(Math.PI * n / 5) / n ** 1.2 : 0);
+        strings.set(ctx, ctx.createPeriodicWave(new Float32Array(parts.length), parts));
+    }
+
+    return strings.get(ctx);
 }
 
 // Let a value rise and fall as the envelope says, from 0 to 1. Gives back what
@@ -3808,7 +3989,13 @@ function playNote(ctx, out, track, midi, at, seconds = null, long = tickSeconds(
     const addTone = (type, frequency, detune, level) => {
         const tone = ctx.createOscillator();
         const gain = ctx.createGain();
-        tone.type = type;
+
+        if (type === "string") {
+            tone.setPeriodicWave(stringWave(ctx));
+        } else {
+            tone.type = type;
+        }
+
         tone.frequency.value = frequency;
         tone.detune.value = detune;
         gain.gain.value = level;
@@ -3892,6 +4079,22 @@ function playNote(ctx, out, track, midi, at, seconds = null, long = tickSeconds(
     level.gain.value = LEVELS[kindOf(track)];
     last.connect(loudness).connect(level).connect(out);
 
+    // The knock of a finger or a pick as the note begins, brighter when the sound is
+    if (synth.snap) {
+        const knock = ctx.createBufferSource();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        knock.buffer = bufferOf("noise");
+        filter.type = "bandpass";
+        filter.frequency.value = synth.filter === "off" ? 2500 : clamp(synth.cutoff * 3, 500, 5000);
+        filter.Q.value = 0.8;
+        gain.gain.setValueAtTime(synth.snap / 100 * 1.2, at);
+        gain.gain.setTargetAtTime(0, at, 0.009);
+        knock.connect(filter).connect(gain).connect(level);
+        knock.start(at, seed * 0.137 % 0.9);
+        knock.stop(at + 0.08);
+    }
+
     const letGoAt = time => {
         const end = Math.max(time, at + 0.02);
         releases.forEach(release => release(end));
@@ -3916,10 +4119,10 @@ function makeMixer(ctx, out, names = [...Object.keys(melody.tracks), "drums"]) {
 }
 
 // Many tracks together would be distorted, so all are turned down when there is
-// more than the output can take. The first three with drums never are. A chord
-// is up to five notes, and a drum is as loud as a note of a melody
+// more than the output can take. A chord is up to five notes, and a drum is as loud
+// as a note of a melody
 function headroom() {
-    const one = {melody: LEVELS.melody, chords: LEVELS.chords * 5, arp: LEVELS.arp, drums: 0.5};
+    const one = {melody: LEVELS.melody, chords: LEVELS.chords * 5, arp: LEVELS.arp, bass: LEVELS.bass, drums: 0.5};
     const loud = Object.entries({...melody.tracks, drums: melody.drums}).filter(([, track]) => track.on)
         .reduce((sum, [name, {volume}]) => sum + one[kindOf(name)] * volume / 100, 0);
     return Math.min(1, 1.8 / loud);
@@ -4181,7 +4384,7 @@ function showSynth(name) {
     }
 }
 
-// A little of the track that is shown: a note, a chord or an arpeggio
+// A little of the track that is shown: a note, a chord, an arpeggio or a bar of the bass
 function trySound() {
     endTrial();
     wakeAudio();
@@ -4199,6 +4402,8 @@ function trySound() {
         playNote(audio, out, shownTrack, midiOf(7, melody, octaveOf(shownTrack)), at, 1.2, long);
     } else if (kind === "chords") {
         chordVoices(shownTrack, chord).forEach(pitch => playNote(audio, out, shownTrack, pitch, at, 2, long, pitch));
+    } else if (kind === "bass") {
+        bassLine(shownTrack, 0, melody, chord).forEach(p => playNote(audio, out, shownTrack, p.pitch, at + p.s * long, p.l * long, long, seedOf(p)));
     } else {
         arpPitches(shownTrack, chord, 8).forEach((pitch, i) => playNote(audio, out, shownTrack, pitch, at + i * rate * long, rate * long, long, i * 7));
     }
@@ -4692,26 +4897,22 @@ function makeMidi() {
     ];
 
     // General MIDI sound (Voice Oohs, Warm Pad, Harp) and loudness
-    const kinds = {melody: [53, 96], chords: [89, 64], arp: [46, 76], drums: [0, 100]};
+    const kinds = {melody: [53, 96], chords: [89, 64], arp: [46, 76], bass: [33, 96], drums: [0, 100]};
     const used = [...Object.keys(melody.tracks), "drums"].filter(track => parts.some(p => p.track === track));
 
-    // The first three have the first channels, and those added the rest. The
-    // tenth channel, 9 when counted from 0, is always drums
-    const channelOf = track => {
-
-        if (track === "drums") {
-            return 9;
-        }
-
-        const kind = Object.keys(TRACK_KINDS).indexOf(kindOf(track));
-        const channel = ADDED.test(track) ? 3 + kind * (MOST_OF_KIND - 1) + Number(track.slice(-1)) - 2 : kind;
-        return channel < 9 ? channel : channel + 1;
+    // The tenth channel, 9 when counted from 0, is always drums. When the other
+    // fifteen are taken, the rest are on the channels of a second port
+    const placeOfTrack = track => {
+        const free = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+        const at = used.indexOf(track);
+        return track === "drums" ? {port: 0, channel: 9} : {port: Math.floor(at / free.length), channel: free[at % free.length]};
     };
 
     const events = track => {
-        const [sound, loud] = kinds[kindOf(track)];
-        const channel = channelOf(track);
-        const bytes = [0, 0xc0 | channel, sound];
+        const [usual, loud] = kinds[kindOf(track)];
+        const sound = kindOf(track) === "bass" ? BASS_MIDI[presetOf(synthOf(track))] ?? usual : usual;
+        const {port, channel} = placeOfTrack(track);
+        const bytes = [...port ? [0, 0xff, 0x21, 1, port] : [], 0, 0xc0 | channel, sound];
         const all = [];
         let last = 0;
 
@@ -5636,12 +5837,24 @@ function changeTrack(name, parts) {
     change({tracks: {...melody.tracks, [name]: {...melody.tracks[name], ...parts}}});
 }
 
+// A bass has nothing to play without chords, so offer some
+function tellIfSilent(name) {
+
+    if (kindOf(name) === "bass" && melody.tracks[name].on && chordsOf(name).slice(0, melody.bars).every(c => c === null)) {
+        toast(trackName(name) + " plays the notes of the chords, and there are none yet.", "Inspire chords",
+            () => $("inspireChords").click());
+    }
+}
+
 // What the controls of a track do, both of the first ones and of those added
 function wireTrack(name) {
     const kind = kindOf(name);
     const part = id => $(name + id);
 
-    part("On").onclick = () => changeTrack(name, {on: !melody.tracks[name].on});
+    part("On").onclick = () => {
+        changeTrack(name, {on: !melody.tracks[name].on});
+        tellIfSilent(name);
+    };
     part("Volume").onchange = () => changeTrack(name, {volume: Number(part("Volume").value)});
 
     // Heard while it is dragged, and one change when it is let go
@@ -5663,6 +5876,16 @@ function wireTrack(name) {
     }
 
     part("Follows").onchange = () => changeTrack(name, {follows: part("Follows").value});
+
+    if (kind === "bass") {
+        // Turned on, or the line would not be heard
+        part("Pattern").onchange = () => {
+            changeTrack(name, {pattern: part("Pattern").value, on: true});
+            tellIfSilent(name);
+        };
+        return;
+    }
+
     part("Pattern").onchange = () => changeTrack(name, {pattern: part("Pattern").value});
     part("Rate").onchange = () => changeTrack(name, {rate: Number(part("Rate").value)});
     part("Length").onchange = () => changeTrack(name, {length: Number(part("Length").value)});
@@ -5696,6 +5919,11 @@ function addTrack(kind) {
         track.pattern = melody.tracks.arp.pattern === "broken" ? "up" : "broken";
     }
 
+    // Two basses with different lines would be a muddle, so it plays along
+    if (kind === "bass") {
+        track.pattern = melody.tracks.bass.pattern;
+    }
+
     change({tracks: inOrder({...melody.tracks, [name]: track})});
 
     if (kind === "melody") {
@@ -5725,6 +5953,7 @@ Object.keys(TRACK_KINDS).forEach(wireTrack);
 $("addMelody").onclick = () => addTrack("melody");
 $("addChords").onclick = () => addTrack("chords");
 $("addArp").onclick = () => addTrack("arp");
+$("addBass").onclick = () => addTrack("bass");
 
 // Without a name, or with the usual one, it is called by its kind and number
 $("trackName").onchange = () => {
@@ -5846,8 +6075,11 @@ async function copyText(text) {
 
 $("describe").onclick = async () => {
     const chords = melody.chords.slice(0, melody.bars).filter(c => c !== null).map(c => chordName(c));
+    const basses = [...new Set(tracksOf("bass").filter(name => melody.tracks[name].on)
+        .map(name => (presetOf(synthOf(name)) ?? "bass").toLowerCase().replace(/^(?!.*bass$)(.*)$/, "$1 bass")))];
     const text = `${keyName()}, ${melody.tempo} BPM, ${melody.meter} time`
         + (chords.length && melody.tracks.chords.on ? ", chords " + chords.join(" ") : "")
+        + (chords.length && basses.length ? ", " + basses.join(" and ") : "")
         + (melody.drums.on && templateOf() ? `, ${templateOf().toLowerCase()} drums` : "");
 
     try {

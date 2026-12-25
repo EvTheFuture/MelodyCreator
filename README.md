@@ -110,6 +110,15 @@ With Loop on you can add more each time round. One Undo removes the whole record
   octaves above. The pattern starts again at each bar.
 - Each track has an on/off button and a volume.
 
+## Bass
+
+**Bass** plays a line made from the chords. Press it to turn it on.
+
+- **Sound** has a finger bass, slap bass, upright bass, pick bass, fretless bass, 808 bass and more, under Basses.
+- The list beside it is what the bass plays: long notes, pop, walking, funk, disco octaves, reggae, bossa nova and others.
+- It follows the chords when they or the key are changed, and is silent in a bar without a chord.
+- While a bass is on, the chords leave out their own lowest note, so that the two do not blur.
+
 ## Drums
 
 - **Choose a template** has ready-made patterns, such as pop, rock, house, trap, bossa nova and reggaeton. 3/4 and 6/8
@@ -124,7 +133,7 @@ With Loop on you can add more each time round. One Undo removes the whole record
 
 ## More tracks
 
-**+ Melody**, **+ Chords** and **+ Arpeggio** under the tracks add another of each, up to five of a kind. Every
+**+ Melody**, **+ Chords**, **+ Arpeggio** and **+ Bass** under the tracks add another of each, up to five of a kind. Every
 track has its own sound, volume and on/off button. **Remove** takes an added track away, and Undo brings it back.
 
 - With several melodies, the buttons above the grid choose which one is on it. The others are seen behind it in blue.
@@ -132,7 +141,7 @@ track has its own sound, volume and on/off button. **Remove** takes an added tra
 - **Lower** under **More** makes a melody into a bass line.
 - Added chords are the same as the first ones, to put two sounds together. Choose **Its own chords** to give them a
   lane of their own under the grid.
-- An arpeggio can follow any of the chords, and chords and arpeggios can be moved an octave up or down.
+- An arpeggio or a bass can follow any of the chords. Chords and arpeggios can be moved an octave up or down, and a bass up.
 - To name a track, press **Sound** on it and write the name at the top.
 
 ## Sounds
@@ -141,7 +150,8 @@ Each track but the drums has a synthesizer of its own. Press **Sound** on the tr
 in groups such as keys, winds and pads, and change it from there if you like. **Try it** plays a little of the track, and while the melody plays the
 changes are heard in the notes that follow.
 
-- **Tone** is one or two waves, a little noise, and how far apart the two are.
+- **Tone** is one or two waves, a little noise, and how far apart the two are. **Snap** is the knock of a finger or a pick
+  as a note begins.
 - **Filter** takes away the high or low part of the tone, or makes it a vowel.
 - **Envelope** is how a note rises, falls, is held and dies away.
 - **Modulators** move the pitch, the filter or the volume while a note is held. There are three. Each has a
