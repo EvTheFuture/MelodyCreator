@@ -95,6 +95,25 @@ Chords, arpeggios, basses and drums can be drawn and changed on the grid, the sa
   Arpeggios and basses with notes of their own keep all of them.
 - Each section has its own notes on every track.
 
+## Copy and paste an area
+
+**Select**, beside Solo above the grid, is for copying a part of the music to another place.
+
+1. Press **Select** and drag over the notes. For whole bars, press the bar numbers instead: one bar, and then another to have
+   all bars between them too. A press on a note takes just that note.
+2. Press **Copy**, or **Cut** to take it away from there as well.
+3. Press the grid where it shall begin. Press again to paste it once more, or **Paste after** to put it right after the
+   last one. Open another section or melody first to paste it there. **Done** goes back to drawing notes.
+
+- The area has the notes of all tracks that are chosen above the grid. The drums come along when the area is as high as the
+  grid, as it is for whole bars and after **All rows**.
+- What is pasted takes the place of what was there, in its own tracks and rows only. Undo brings it back.
+- Whole bars are pasted at the beginning of a bar, and other areas at the square you press. The notes keep their pitch.
+- To copy from one track to another, copy with only that track chosen, and then put the other one on the grid.
+- The chords under the grid come along with the **Chords** track, when the area is as high as the grid and has whole beats.
+- When drums are pasted, a short pattern becomes as long as it needs to be for only that place to change.
+- On a phone, hold the finger at the edge while you drag to go on further. To scroll, swipe on the bar numbers.
+
 ## Sections and a whole song
 
 A melody begins with one section, the verse. Above the grid you can add more, to make a song.
@@ -300,6 +319,8 @@ The sounds are saved in the project and are in the MP3. A MIDI file has only the
 | M | Metronome on or off |
 | L | Loop on or off |
 | O | Solo for the tracks chosen above the grid, on or off |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut and paste the area chosen with Select |
+| Delete, Escape | Empty the chosen area, or leave Select |
 | Arrow keys, on a note | Move it |
 | Shift + left or right, on a note | Change its length |
 | Shift + left or right, on a chord | Change its length |

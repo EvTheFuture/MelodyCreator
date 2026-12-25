@@ -589,9 +589,14 @@ input[type="range"] {
     background: var(--line-strong);
 }
 
-#gridSolo {
+#gridSolo, #gridSelect {
     flex: none;
     order: 2;
+}
+
+#areaButtons {
+    display: flex;
+    gap: 8px;
 }
 
 /* Pressed to put the track on the grid */
@@ -893,6 +898,36 @@ input[type="range"] {
     border-right: 3px solid rgba(42, 26, 11, 0.45);
     border-radius: 0 4px 4px 0;
     cursor: ew-resize;
+}
+
+/* While an area is chosen, a press on a note is no longer for the note */
+#grid.picking, #grid.picking .note, #grid.picking .note i {
+    cursor: crosshair;
+    touch-action: none;
+}
+
+#grid.pasting, #grid.pasting .note, #grid.pasting .note i {
+    cursor: copy;
+    touch-action: manipulation;
+}
+
+/* What can be done with the area is there in place of the line about the track */
+#area:not([hidden]) + #own {
+    display: none;
+}
+
+.areaBox {
+    position: absolute;
+    background: rgba(138, 184, 226, 0.16);
+    border: 2px solid var(--steel);
+    border-radius: 4px;
+    pointer-events: none;
+}
+
+/* Where the mouse would paste */
+.areaBox.next {
+    background: rgba(229, 164, 106, 0.14);
+    border: 2px dashed var(--copper);
 }
 
 #head {
@@ -1310,6 +1345,23 @@ input[type="range"] {
     #own > span {
         flex: 1 1 0;
         min-width: 0;
+    }
+
+    /* Equal columns under the words, as many as there are buttons */
+    #area > span {
+        flex-basis: 100%;
+    }
+
+    #areaButtons {
+        display: grid;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
+        gap: 6px;
+        width: 100%;
+    }
+
+    #areaButtons .btn {
+        padding-inline: 4px;
     }
 
     /* Three equal columns under the words */
@@ -1904,6 +1956,20 @@ input[type="range"] {
         <div class="line" id="gridLine">
             <div class="line" id="gridTabs" role="group" aria-label="The tracks on the grid"></div>
             <button class="btn solo" id="gridSolo" title="Hear only the tracks that are chosen here (O). Goes along when you choose others">Solo</button>
+            <button class="btn" id="gridSelect" title="Choose an area on the grid, to copy it and paste it somewhere else">Select</button>
+        </div>
+
+        <div class="line" id="area" role="group" aria-label="The chosen area" hidden>
+            <span class="dim" id="areaText" role="status" title="A copy can also be pasted in another section or another melody"></span>
+            <div id="areaButtons">
+                <button class="btn" id="areaCopy" title="Copy what is in the area (Ctrl+C)">Copy</button>
+                <button class="btn" id="areaCut" title="Copy it and take it away from here (Ctrl+X)">Cut</button>
+                <button class="btn" id="areaAll" title="Make the area as high as the grid, with everything in the chosen tracks">All rows</button>
+                <button class="btn" id="areaPaste" title="Paste what you copied before (Ctrl+V)">Paste</button>
+                <button class="btn" id="areaAfter" title="Paste it right after the area with the frame">Paste after</button>
+                <button class="btn" id="areaNew" title="Choose another area to copy">New area</button>
+                <button class="btn" id="areaClose" title="Go back to drawing notes (Esc)">Done</button>
+            </div>
         </div>
 
         <div class="line" id="own" hidden>
@@ -4610,6 +4676,7 @@ function draw() {
     drawPicked();
     drawPads();
     drawNotes(notesOf());
+    drawArea();
     drawDrums();
     drawMarks();
     drawExport();
@@ -5691,6 +5758,11 @@ $("grid").addEventListener("pointerdown", e => {
         return;
     }
 
+    if (areaMode) {
+        pressArea(e);
+        return;
+    }
+
     const on = e.target.closest(".note");
     const {square, row} = placeOf(e);
 
@@ -5727,6 +5799,11 @@ $("grid").addEventListener("pointerdown", e => {
 $("grid").addEventListener("pointermove", e => {
 
     if (!drag || e.pointerId !== drag.pointer) {
+        return;
+    }
+
+    if (drag.kind === "area") {
+        dragArea(e);
         return;
     }
 
@@ -5781,6 +5858,11 @@ $("grid").addEventListener("pointerup", e => {
         return;
     }
 
+    if (drag.kind === "area") {
+        letGoArea(e);
+        return;
+    }
+
     const {kind, moved, others, now, x, y} = drag;
     drag = null;
 
@@ -5825,6 +5907,11 @@ $("grid").addEventListener("pointercancel", e => {
         return;
     }
 
+    if (drag.kind === "area") {
+        letGoArea(e);
+        return;
+    }
+
     const {kind} = drag;
     drag = null;
 
@@ -5862,7 +5949,7 @@ function changeHitByKey(e) {
 
 $("grid").addEventListener("keydown", e => {
 
-    if (!e.target.classList.contains("note") || e.ctrlKey || e.metaKey || e.altKey || drag) {
+    if (!e.target.classList.contains("note") || e.ctrlKey || e.metaKey || e.altKey || drag || areaMode) {
         return;
     }
 
@@ -5900,6 +5987,604 @@ $("grid").addEventListener("keydown", e => {
         }
     }
 });
+
+/* ------------------------------------------------------------ an area of the grid, to copy and paste */
+
+// What a press on the grid does while an area is being chosen: "pick" draws an area,
+// and "paste" is where the copy goes. Null is the usual, when it changes the notes
+let areaMode = null;
+
+// The area: its first tick, the tick after it, its rows, and whether it is as high as the
+// grid. "of" is the section it is in, and "track" whose rows they are
+let area = null;
+
+// What was copied. It stays when another section or another melody is opened
+let copied = null;
+
+// Where the mouse would paste, as a tick
+let pasteAt = null;
+
+// Less of a note than this, in ticks, is only one that was played a little early or late
+const SLIVER = 0.5;
+
+function areaOf() {
+    return melody.id + " " + melody.section;
+}
+
+function makeArea(from, to, low, high) {
+    const full = low <= shownRows.low && high >= shownRows.high;
+    return {of: areaOf(), track: gridTrack(), from, to, low, high, full};
+}
+
+// The area as long as it still is on the grid. One that has only some of the rows means
+// nothing when another track is there
+function areaNow() {
+    return area && area.of === areaOf() && area.to <= totalTicks() && (area.full || area.track === gridTrack()) ? area : null;
+}
+
+// The chosen tracks with the rows of their own that an area covers, as they are seen on
+// the grid. The drums have no rows of their own on the grid of another track, and the
+// others none on the grid of the drums, so they are only together when all rows are taken
+function areaTracks({low, high, full}) {
+    const grid = gridTrack();
+
+    if (full) {
+        return shownTracks().map(name => ({name, low: -Infinity, high: Infinity}));
+    }
+
+    return shownTracks().filter(name => name === grid || name !== "drums" && grid !== "drums").map(name => {
+        const {up} = name === grid ? {up: 0} : ghostRows(name);
+        return {name, low: low - up, high: high - up};
+    });
+}
+
+// Notes divided into what is in an area and what is not. One that is partly in it is cut
+function divided(notes, {from, to, low, high}) {
+    const inside = [];
+    const outside = [];
+
+    for (const n of notes) {
+        const end = n.s + n.l;
+        const s = Math.max(n.s, from);
+        const l = Math.min(end, to) - s;
+
+        if (n.d < low || n.d > high || l <= 0 || l < Math.min(SLIVER, n.l)) {
+            outside.push(n);
+            continue;
+        }
+
+        inside.push({...n, s, l});
+
+        if (from - n.s >= SLIVER) {
+            outside.push({...n, l: from - n.s});
+        }
+
+        if (end - to >= SLIVER) {
+            outside.push({...n, s: to, l: end - to});
+        }
+    }
+
+    return {inside, outside};
+}
+
+// Whether both ends of a time are where a chord can begin
+function isOnBeats(from, to) {
+    const {beat} = METERS[melody.meter];
+    return from % beat === 0 && to % beat === 0;
+}
+
+function isWholeBars(from, to) {
+    const {bar} = METERS[melody.meter];
+    return from % bar === 0 && to % bar === 0;
+}
+
+// The chords a track has of its own under the grid, or null
+function ownChords(name, m = melody) {
+
+    if (kindOf(name) !== "chords") {
+        return null;
+    }
+
+    return name === "chords" ? m.chords : m.tracks[name].chords;
+}
+
+// What is in an area, from where it begins. The chords under the grid come along with
+// the notes of their track, when the area has all of them and is made of whole beats
+function takenFrom(where) {
+    const {from, to, low, high, full} = where;
+    const tracks = [];
+
+    for (const {name, ...rows} of areaTracks(where)) {
+        const {inside} = divided(name === "drums" ? hitNotes() : heardNotes(melody, notesOf(name)), {from, to, ...rows});
+        const own = full && isOnBeats(from, to) ? ownChords(name) : null;
+        const blocks = own && chordBlocks(own).filter(b => b.s < to && b.s + b.l > from)
+            .map(b => ({...b, s: Math.max(b.s, from) - from, l: Math.min(b.s + b.l, to) - Math.max(b.s, from)}));
+
+        if (!inside.length) {
+            continue;
+        }
+
+        tracks.push({name, ...rows, pitch: name === "drums" ? 0 : pitchOf(name, 0), notes: inside.map(n => ({...n, s: n.s - from})),
+            blocks: blocks?.some(b => b.chord !== null) ? blocks : null});
+    }
+
+    return {long: to - from, whole: isWholeBars(from, to), low, high, full, tracks};
+}
+
+// The track that a copied track is pasted into: itself, or the one on the grid when it
+// was copied alone and is not there now. Null when there is none
+function pasteTrack(name, alone) {
+    const grid = gridTrack();
+
+    if (name === "drums") {
+        return name;
+    }
+
+    if (alone && grid !== "drums" && !shownTracks().includes(name)) {
+        return grid;
+    }
+
+    return melody.tracks[name] ? name : null;
+}
+
+// How many rows a copied track is moved to sound the same in the track it is pasted into.
+// The octave can be another in another section. In another track it can be too
+// low or high, and then goes to the nearest octave that has the most of it
+function pasteShift({name, pitch, notes}, to) {
+
+    if (to === "drums") {
+        return 0;
+    }
+
+    const same = 7 * Math.round((pitch - pitchOf(to, 0)) / 12);
+
+    if (name === to) {
+        return same;
+    }
+
+    const low = firstKeyRow(to);
+    const seen = shift => notes.filter(n => n.d + shift >= low && n.d + shift < low + ROWS).length;
+    return [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5].map(octaves => same + 7 * octaves)
+        .reduce((best, shift) => seen(shift) > seen(best) ? shift : best);
+}
+
+// A row that the track has, with the same note in another octave if need be
+function rowIn(name, row) {
+    const [low, high] = kindOf(name) === "melody" ? [0, ROWS - 1] : [LOWEST_ROW, HIGHEST_ROW];
+
+    while (row < low) {
+        row += 7;
+    }
+
+    while (row > high) {
+        row -= 7;
+    }
+
+    return row;
+}
+
+// The melody with other notes in a track. One that makes its notes from the chords
+// goes on with that if they come out the same
+function withTrackNotes(m, name, notes) {
+    const plain = list => JSON.stringify(list.map(({d, s, l}) => [s, d, l]).sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+
+    if (name === "melody") {
+        return {...m, notes};
+    }
+
+    const track = m.tracks[name];
+
+    if (kindOf(name) === "melody") {
+        return {...m, tracks: {...m.tracks, [name]: {...track, notes}}};
+    }
+
+    if (!isDrawn(name, m) && plain(notes) === plain(notesOf(name, m))) {
+        return m;
+    }
+
+    // Turned on with its first own notes, or they would not be heard
+    return {...m, tracks: {...m.tracks, [name]: {...track, drawn: notes, on: track.on || !isDrawn(name, m)}}};
+}
+
+// The melody with other hits in an area. When that would be heard in more places, as the
+// pattern is played again, the pattern becomes longer
+function withAreaHits(m, {from, to, low, high}, notes) {
+    const {drums} = m;
+    const plain = list => JSON.stringify(list.map(({d, s, soft}) => [s, d, Boolean(soft)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+    const wanted = plain([...divided(hitNotes(m), {from, to, low, high}).outside, ...notes]);
+    const rows = DRUM_ROWS.map((_, d) => d).filter(d => d >= low && d <= high);
+    const places = [...rows.flatMap(d => Array.from({length: to - from}, (_, i) => [d, from + i, "."])),
+        ...notes.map(n => [n.d, n.s, n.soft ? "o" : "x"])];
+    let next = m;
+
+    for (const bars of DRUM_LENGTHS.filter(bars => bars >= drums.bars)) {
+        const longer = {...m, drums: {...drums, bars, on: drums.on || !hasDrums(m),
+            hits: readHits(Object.fromEntries(Object.entries(drums.hits).map(([name, row]) => [name, row.repeat(16)])), bars)}};
+        next = {...longer, drums: {...longer.drums, hits: withHits(longer.drums.hits, places, longer)}};
+
+        if (plain(hitNotes(next)) === wanted) {
+            break;
+        }
+    }
+
+    return next;
+}
+
+// The melody with a copy put in, in place of what is there. What goes on after the end
+// of the section is left out
+function withPasted(copy, at) {
+    const to = Math.min(at + copy.long, totalTicks());
+    const alone = copy.tracks.length === 1;
+    const tracks = copy.tracks.map(track => ({...track, to: pasteTrack(track.name, alone)})).filter(track => track.to);
+    let next = melody;
+
+    // The chords first, as other tracks make their notes from them
+    for (const {blocks, to: name} of tracks) {
+        const own = blocks && isOnBeats(at, to) ? ownChords(name) : null;
+
+        if (own) {
+            const all = blocks.filter(b => at + b.s < to).map(b => ({...b, s: at + b.s, l: Math.min(b.l, to - at - b.s)}))
+                .reduce(withBlock, chordBlocks(own));
+            const chords = entriesOf(all, own);
+            next = name === "chords" ? {...next, chords} : {...next, tracks: {...next.tracks, [name]: {...next.tracks[name], chords}}};
+        }
+    }
+
+    for (const track of tracks) {
+        const name = track.to;
+        const shift = pasteShift(track, name);
+        const where = {from: at, to, low: track.low + shift, high: track.high + shift};
+        const notes = track.notes.map(n => ({...n, s: at + n.s})).filter(n => n.s < to).map(n => ({...n, l: Math.min(n.l, to - n.s)}));
+
+        if (name === "drums") {
+            next = withAreaHits(next, where, notes);
+            continue;
+        }
+
+        next = withTrackNotes(next, name, notes.map(n => ({d: rowIn(name, n.d + shift), s: n.s, l: n.l})).sort(byPlace)
+            .reduce((all, n) => withTrackNote(all, n, name), divided(notesOf(name, next), where).outside));
+    }
+
+    return {next, tracks};
+}
+
+// Make it a change, of only what can differ
+function changeArea({notes, chords, drums, tracks}) {
+    const {bars} = melody.drums;
+    change({notes, chords, drums, tracks});
+
+    if (drums.bars !== bars) {
+        toast(`The drum pattern is ${drums.bars} bars long now, so that only this place changed.`);
+    }
+}
+
+function copyArea() {
+    const where = areaNow();
+
+    if (!where || drag) {
+        return false;
+    }
+
+    const copy = takenFrom(where);
+
+    if (!copy.tracks.length) {
+        return false;
+    }
+
+    copied = copy;
+    areaMode = "paste";
+    drawArea();
+    return true;
+}
+
+// Take away what is in the area
+function emptyArea() {
+    const where = areaNow();
+
+    if (!where || drag) {
+        return;
+    }
+
+    const {long, tracks, ...rest} = takenFrom(where);
+    const nothing = tracks.map(track => ({...track, notes: [], blocks: track.blocks && [{s: 0, l: long, chord: null}]}));
+
+    // Each from its own track, also when there is only one
+    changeArea(withPasted({...rest, long, tracks: nothing}, where.from).next);
+}
+
+function pasteArea(at) {
+
+    if (!copied || drag || at < 0 || at >= totalTicks()) {
+        return;
+    }
+
+    const {next, tracks} = withPasted(copied, at);
+
+    if (!tracks.length) {
+        toast(copied.tracks.length === 1 && gridTrack() === "drums" ? "Put a track with notes on the grid first"
+            : "The tracks that were copied are not in this melody");
+        return;
+    }
+
+    // What was pasted is the area now, so that it is seen, and can be pasted after once more
+    const onIt = tracks.find(track => track.to === gridTrack());
+    const shift = !copied.full && onIt ? pasteShift(onIt, onIt.to) : 0;
+    const {low, high} = copied.full ? shownRows : {low: copied.low + shift, high: copied.high + shift};
+    area = {...makeArea(at, Math.min(at + copied.long, totalTicks()), low, high), full: copied.full};
+    pasteAt = null;
+    changeArea(next);
+
+    if (tracks.length < copied.tracks.length) {
+        toast("Pasted in " + tracks.map(track => soundName(track.to)).join(", ") + ". The other tracks are not in this melody");
+    }
+}
+
+// Where a copy goes with a press here. Whole bars go to a bar, and others to a square
+function pastePlace(e) {
+    const tick = placeOf(e).square * gridStep();
+    const {bar} = METERS[melody.meter];
+    return copied.whole ? Math.floor(tick / bar) * bar : tick;
+}
+
+function setAreaMode(mode) {
+
+    if (drag) {
+        return;
+    }
+
+    // Choosing an area ends a recording, as editing the notes does
+    if (mode && take) {
+        stop();
+    }
+
+    areaMode = mode;
+    pasteAt = null;
+
+    if (mode !== "paste") {
+        area = null;
+    }
+
+    drawArea();
+}
+
+// Where the area is, in words
+function areaPlace({from, to}) {
+    const {bar} = METERS[melody.meter];
+    const first = Math.floor(from / bar) + 1;
+    const last = Math.ceil(to / bar);
+    const bars = first === last ? "Bar " + first : `Bars ${first} to ${last}`;
+    return isWholeBars(from, to) ? bars : `${bars}, ${inBeats(to - from)}`;
+}
+
+function inWords({tracks}) {
+    const count = tracks.reduce((sum, {notes}) => sum + notes.length, 0);
+    const names = tracks.map(({name}) => melody.tracks[name] || name === "drums" ? soundName(name) : "a track");
+    const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0];
+    const all = tracks.every(({name}) => name === "drums") ? "hit" : "note";
+    return count ? `${count} ${all}${count === 1 ? "" : "s"} in ${list}` : "nothing here to copy";
+}
+
+function areaBox(kind, {from, to, low, high, full}) {
+    const e = document.createElement("div");
+    const top = full ? shownRows.high : Math.min(high, shownRows.high);
+    const bottom = full ? shownRows.low : Math.max(low, shownRows.low);
+    e.className = "areaBox " + kind;
+    e.hidden = bottom > top;
+    e.style.left = from * tickWidth() + "px";
+    e.style.width = (Math.min(to, totalTicks()) - from) * tickWidth() + "px";
+    e.style.top = (shownRows.high - top) * rowHeight + "px";
+    e.style.height = (top - bottom + 1) * rowHeight + "px";
+    return e;
+}
+
+// The frame round the area, and the line above the grid with what can be done with it
+function drawArea() {
+    const where = areaMode && areaNow();
+    const pasting = areaMode === "paste";
+    $("gridSelect").setAttribute("aria-pressed", Boolean(areaMode));
+    $("area").hidden = !areaMode;
+    $("grid").classList.toggle("picking", areaMode === "pick");
+    $("grid").classList.toggle("pasting", pasting);
+    $("grid").querySelectorAll(".areaBox").forEach(e => e.remove());
+
+    if (!areaMode) {
+        return;
+    }
+
+    if (where) {
+        $("grid").append(areaBox("", where));
+    }
+
+    if (pasting && pasteAt !== null) {
+        $("grid").append(areaBox("next", {...copied, from: pasteAt, to: pasteAt + copied.long}));
+    }
+
+    const inside = !pasting && where ? takenFrom(where) : null;
+    $("areaText").textContent = pasting
+        ? `Copied ${inWords(copied)}. Press where it shall begin.`
+        : inside ? `${areaPlace(where)}: ${inWords(inside)}.` : "Drag over what you want to copy, or press the bar numbers.";
+    $("areaCopy").hidden = $("areaCut").hidden = $("areaAll").hidden = !inside;
+    $("areaCopy").disabled = $("areaCut").disabled = !inside?.tracks.length;
+    $("areaAll").disabled = Boolean(where?.full);
+    $("areaPaste").hidden = pasting || Boolean(inside) || !copied;
+    $("areaAfter").hidden = !pasting || !where;
+    $("areaAfter").disabled = !where || where.to >= totalTicks();
+    $("areaNew").hidden = !pasting;
+}
+
+// The area between where a drag began and where it is now
+function draggedArea({square, row}, to) {
+    return makeArea(Math.min(square, to.square) * gridStep(), (Math.max(square, to.square) + 1) * gridStep(),
+        Math.min(row, to.row), Math.max(row, to.row));
+}
+
+function pressArea(e) {
+    drag = {kind: "area", mode: areaMode, x: e.clientX, y: e.clientY, start: placeOf(e), pointer: e.pointerId, moved: false};
+
+    // A finger that pastes may be about to scroll instead
+    if (areaMode === "pick" || e.pointerType !== "touch") {
+        $("grid").setPointerCapture(e.pointerId);
+    }
+}
+
+function dragArea(e) {
+
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < (e.pointerType === "touch" ? 9 : 4)) {
+        return;
+    }
+
+    if (drag.mode === "paste") {
+
+        if (e.pointerType === "touch") {
+            drag = null;
+        }
+
+        return;
+    }
+
+    drag.moved = true;
+    drag.last = {clientX: e.clientX, clientY: e.clientY};
+    drag.scroller ??= setInterval(scrollArea, 30);
+    area = draggedArea(drag.start, placeOf(e));
+    drawArea();
+}
+
+// The grid goes on under a drag that is held at its edge
+function scrollArea() {
+    const view = $("scroll");
+    const {left, right} = view.getBoundingClientRect();
+    const {clientX} = drag.last;
+    const by = clientX > right - 24 ? 9 : clientX < left + 24 ? -9 : 0;
+    const before = view.scrollLeft;
+    view.scrollLeft += by;
+
+    if (view.scrollLeft !== before) {
+        area = draggedArea(drag.start, placeOf(drag.last));
+        drawArea();
+    }
+}
+
+function letGoArea(e) {
+    const {mode, moved, start, scroller} = drag;
+    clearInterval(scroller);
+    drag = null;
+
+    if (e.type === "pointercancel") {
+        drawArea();
+        return;
+    }
+
+    if (mode === "paste") {
+        pasteArea(pastePlace(e));
+        return;
+    }
+
+    // A press without a drag is for the note there, or for nothing
+    if (!moved) {
+        const tick = start.square * gridStep();
+        const note = notesOf().find(n => n.d === start.row && n.s < tick + gridStep() && n.s + n.l > tick);
+        const step = gridStep();
+        area = note ? makeArea(Math.floor(note.s / step) * step, Math.min(totalTicks(), Math.ceil((note.s + note.l) / step) * step), note.d, note.d)
+            : null;
+    }
+
+    // What happened meanwhile, such as another section in a song, was not drawn
+    draw();
+}
+
+// A bar number is pressed: that bar, or all bars from those that are chosen to it
+function pressBar(e) {
+
+    if (areaMode === "paste") {
+        pasteArea(pastePlace(e));
+        return;
+    }
+
+    const {bar} = METERS[melody.meter];
+    const from = Math.floor(placeOf(e).square * gridStep() / bar) * bar;
+    const now = areaNow();
+    const more = now?.full && isWholeBars(now.from, now.to) && (from < now.from || from >= now.to);
+    area = makeArea(more ? Math.min(now.from, from) : from, more ? Math.max(now.to, from + bar) : from + bar, shownRows.low, shownRows.high);
+    drawArea();
+}
+
+$("grid").addEventListener("pointermove", e => {
+
+    if (areaMode !== "paste" || e.pointerType === "touch") {
+        return;
+    }
+
+    const at = pastePlace(e);
+
+    if (at !== pasteAt) {
+        pasteAt = at;
+        drawArea();
+    }
+});
+
+$("grid").addEventListener("pointerleave", () => {
+
+    if (pasteAt !== null) {
+        pasteAt = null;
+        drawArea();
+    }
+});
+
+$("gridSelect").onclick = () => setAreaMode(areaMode ? null : "pick");
+$("areaClose").onclick = () => setAreaMode(null);
+$("areaNew").onclick = () => setAreaMode("pick");
+$("areaPaste").onclick = () => setAreaMode("paste");
+$("areaCopy").onclick = copyArea;
+$("areaCut").onclick = () => copyArea() && emptyArea();
+$("areaAfter").onclick = () => areaNow() && pasteArea(areaNow().to);
+$("areaAll").onclick = () => {
+    const {from, to} = areaNow();
+    area = makeArea(from, to, shownRows.low, shownRows.high);
+    drawArea();
+};
+
+// The usual keys. Returns whether the key was for the area
+function pressAreaKey(key, e) {
+    const held = e.ctrlKey || e.metaKey;
+
+    // Paste is there without pressing Select first, when there is something to paste
+    if (held && key === "v" && copied) {
+
+        if (areaMode !== "paste") {
+            setAreaMode("paste");
+        } else if (pasteAt !== null) {
+            pasteArea(pasteAt);
+        } else if (areaNow()) {
+            pasteArea(areaNow().to);
+        }
+
+        return true;
+    }
+
+    if (!areaMode) {
+        return false;
+    }
+
+    if (held && key === "c") {
+        return copyArea();
+    }
+
+    if (held && key === "x") {
+        return copyArea() && (emptyArea(), true);
+    }
+
+    if (!held && e.key === "Escape") {
+        setAreaMode(null);
+        return true;
+    }
+
+    if (!held && (e.key === "Delete" || e.key === "Backspace")) {
+        emptyArea();
+        return true;
+    }
+
+    return false;
+}
 
 /* ------------------------------------------------------------ sound */
 
@@ -9924,6 +10609,11 @@ $("ruler").onclick = e => {
         return;
     }
 
+    if (areaMode) {
+        pressBar(e);
+        return;
+    }
+
     const {square} = placeOf(e);
     startTick = square * gridStep();
     play();
@@ -10036,6 +10726,8 @@ window.addEventListener("keydown", e => {
         } else {
             step(undoStack, redoStack);
         }
+    } else if (!typing && !e.altKey && !document.querySelector("dialog[open]") && pressAreaKey(key, e)) {
+        e.preventDefault();
     } else if (typing || e.ctrlKey || e.metaKey || e.altKey) {
         return;
     } else if (key === " ") {
