@@ -47,8 +47,23 @@ network you trust, and never open the port to the internet.
 - Changing the key moves the melody along and keeps its shape.
 - Click the line with the bar numbers to play from there. The arrow beside a number plays only that bar, and so does a
   long press on the line.
-- **More** has the length, sixteenths, the octave and Clear all notes.
+- **More** has sixteenths, the octave and Clear all notes.
 - Every change is saved by itself.
+
+## Sections and a whole song
+
+A melody begins with one section, the verse. Above the grid you can add more, to make a song.
+
+- **+ Section** adds an intro, chorus, bridge or other part. **Inspire it** makes a random one that goes with the open
+  section, **Copy of** begins with the same music, and **Empty** has nothing in it.
+- **Inspire song** makes a whole song around the verse you have: intro, verse, chorus, verse, chorus, bridge, chorus and
+  outro. The verse is kept, and is made first if it is empty. Press it again for another song.
+- Each section has its own notes, chords, drums and length, and its own choice of which tracks are on and how the arpeggio
+  and bass move. The key, tempo, beat, sounds and volumes are the same in all of them.
+- Press the name of a section to put it on the grid. **Play** plays that section, and Loop repeats it.
+- **Play song** plays the sections in the order beside it, once, and the grid follows along. Press a place in the order to
+  play from there, move it earlier or later, or take it out. The **+** button beside the order adds the open section once more.
+- A section can be 4, 8 or 16 bars. There can be 12 sections, and 40 places in the song.
 
 ## Undo and redo
 
@@ -58,6 +73,7 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 - On a phone they are the two arrows in the bar at the bottom.
 - Each melody has its own history. It is still there after opening another melody, reloading the page or
   restarting the program, up to the last 100 steps.
+- A step made in another section opens that section, so that you see what changed.
 - Loop, the metronome, quantize and the export choices are not part of the music, and Undo leaves them alone.
 
 ## Inspire me
@@ -207,6 +223,9 @@ The sounds are saved in the project and are in the MP3. A MIDI file has only the
 ## Exporting
 
 The file goes to the browser's downloads and to the melody's project folder.
+
+With several sections, choose **Whole song** or only the open section. In the MIDI file of a song, markers tell where the
+sections begin.
 
 The export has the tracks that are on, or only the melody on the grid, and never the metronome. In the MIDI file
 each track is its own. Empty bars at the end are left out. **Repeat** makes a

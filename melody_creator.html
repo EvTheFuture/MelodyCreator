@@ -909,7 +909,65 @@ input[type="range"] {
     border-top: 1px solid var(--line);
 }
 
-#ask {
+/* ------------------------------------------------------------ the song and its sections */
+
+#song {
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+#song .line {
+    gap: 8px;
+    margin-bottom: 0;
+}
+
+#song .line + .line {
+    margin-top: 10px;
+}
+
+#sectionName {
+    width: 130px;
+}
+
+/* The order of the song goes on to the right, in one row */
+#order {
+    display: flex;
+    flex: 1 1 260px;
+    min-width: 0;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+#order button {
+    flex: none;
+    min-height: 34px;
+    padding: 5px 12px;
+    background: none;
+    border: 0;
+    border-right: 1px solid var(--line);
+}
+
+#order button:hover {
+    background: var(--raised);
+}
+
+#order button:focus-visible {
+    outline-offset: -2px;
+}
+
+#order [aria-pressed="true"] {
+    background: var(--raised);
+    color: var(--copper);
+}
+
+#order .on {
+    box-shadow: inset 0 -3px var(--steel);
+}
+
+#ask, #newSection {
     max-width: min(520px, calc(100vw - 32px));
     padding: 18px 20px;
     background: var(--desk);
@@ -918,15 +976,15 @@ input[type="range"] {
     color: var(--text);
 }
 
-#ask::backdrop {
+#ask::backdrop, #newSection::backdrop {
     background: rgba(0, 0, 0, 0.5);
 }
 
-#ask p {
+#ask p, #newSection p {
     margin: 0 0 16px;
 }
 
-#ask .group {
+#ask .group, #newSection .group {
     flex-wrap: wrap;
 }
 
@@ -963,7 +1021,7 @@ input[type="range"] {
         --drum: 32px;
     }
 
-    .btn, .field, #synthParts select {
+    .btn, .field, #synthParts select, #order button {
         min-height: 44px;
     }
 
@@ -1177,6 +1235,31 @@ input[type="range"] {
         padding: 5px 8px;
     }
 
+    /* The sections in one row that goes on to the right, so that the grid is not far down */
+    #sectionsLabel {
+        display: none;
+    }
+
+    #sections {
+        flex: 1 1 100%;
+        flex-wrap: nowrap;
+        min-width: 0;
+        overflow-x: auto;
+    }
+
+    #sections .btn {
+        flex: none;
+    }
+
+    #song:not(.more) #sections {
+        flex: none;
+    }
+
+    #order {
+        flex-basis: 100%;
+        order: 1;
+    }
+
     /* Play is always within reach of the thumb */
     #transport {
         position: fixed;
@@ -1310,14 +1393,6 @@ input[type="range"] {
         </div>
 
         <div class="line" id="more" hidden>
-            <div class="group">
-                <label for="bars">Length</label>
-                <select class="field" id="bars">
-                    <option value="4">4 bars</option>
-                    <option value="8">8 bars</option>
-                    <option value="16">16 bars</option>
-                </select>
-            </div>
             <div class="group" title="The shortest note a square stands for">
                 <label for="step">Squares</label>
                 <select class="field" id="step">
@@ -1331,6 +1406,37 @@ input[type="range"] {
                 <button class="btn" id="higher" title="The whole melody an octave up">Higher</button>
             </div>
             <button class="btn" id="clear">Clear all notes</button>
+        </div>
+
+        <div id="song" role="group" aria-label="Song">
+            <div class="line">
+                <span class="dim" id="sectionsLabel">Sections</span>
+                <div class="group" id="sections"></div>
+                <button class="btn" id="addSection" title="Another part of the song, with notes, chords and drums of its own">+ Section</button>
+                <button class="btn" id="inspireSong" title="Makes a whole song around the section you have: intro, verse, chorus, bridge and outro. Press again for another">Inspire song</button>
+            </div>
+            <div class="line">
+                <input class="field" id="sectionName" aria-label="Name of the section" title="Rename the section" maxlength="30" spellcheck="false" autocomplete="off">
+                <select class="field" id="bars" aria-label="Length of the section" title="Length of the section">
+                    <option value="4">4 bars</option>
+                    <option value="8">8 bars</option>
+                    <option value="16">16 bars</option>
+                </select>
+                <button class="btn" id="removeSection" title="Remove this section from the song">Remove</button>
+            </div>
+            <div class="line" id="orderLine">
+                <button class="btn main" id="playSong" title="Play the sections in this order, once">Play song</button>
+                <div id="order" role="group" aria-label="The order of the song"></div>
+                <button class="btn" id="addPlace"></button>
+                <span id="songLength" class="dim num"></span>
+            </div>
+            <div class="line" id="placeLine" hidden>
+                <span id="placeName"></span>
+                <button class="btn" id="playPlace">Play from here</button>
+                <button class="btn" id="earlier" title="Move it one place earlier in the song">Earlier</button>
+                <button class="btn" id="later" title="Move it one place later in the song">Later</button>
+                <button class="btn" id="dropPlace" title="The section itself is kept">Take out</button>
+            </div>
         </div>
 
         <div class="line" id="melodyTabs" role="group" aria-label="The melody on the grid" hidden></div>
@@ -1507,6 +1613,10 @@ input[type="range"] {
         <div class="line" id="export">
             <button class="btn main" id="mp3">Export MP3</button>
             <button class="btn" id="midi" title="The notes themselves. Mureka's developer documentation recommends this format for melodies">MIDI</button>
+            <select class="field" id="exportPart" aria-label="How much to export">
+                <option value="song">Whole song</option>
+                <option value="section"></option>
+            </select>
             <select class="field" id="what" aria-label="What to export">
                 <option value="heard">Tracks that are on</option>
                 <option value="melody">Melody alone</option>
@@ -1530,6 +1640,16 @@ input[type="range"] {
         <button class="btn main" id="askLonger"></button>
         <button class="btn" id="askNew">Replace it with a new one</button>
         <button class="btn" id="askCancel">Cancel</button>
+    </div>
+</dialog>
+<dialog id="newSection" aria-labelledby="newSectionText">
+    <p id="newSectionText">What is the new section?</p>
+    <p><select class="field" id="newSectionKind" aria-label="Kind of section"></select></p>
+    <div class="group">
+        <button class="btn main" id="newInspired">Inspire it</button>
+        <button class="btn" id="newCopy"></button>
+        <button class="btn" id="newEmpty">Empty</button>
+        <button class="btn" id="newCancel">Cancel</button>
     </div>
 </dialog>
 <div id="toast" role="status" hidden><span></span><button hidden></button></div>
@@ -2262,6 +2382,102 @@ function heardChords(name, m = melody) {
     return chordParts(chordsOf(name, m), m).filter(part => part.chord !== null);
 }
 
+/* ------------------------------------------------------------ the sections of a song */
+
+// A melody has sections, such as a verse and a chorus. The open one is the melody
+// itself: its notes, chords and so on are where they would be if there were no
+// sections. The others are kept aside in "sections", each with its content:
+// what is its own. The key, tempo, beat, tracks, sounds and volumes are the same
+// in all of them. "song" is the order they are played in, by their ids
+const SECTION_NAMES = ["Intro", "Verse", "Pre-chorus", "Chorus", "Bridge", "Solo", "Outro"];
+const MOST_SECTIONS = 12;
+const MOST_PLACES = 40;
+const FIRST_SECTION = "1";
+
+// What each section has of its own in a track of each kind
+const OWN_IN_TRACK = {melody: ["on", "notes", "octave"], chords: ["on", "chords"], arp: ["on", "pattern", "rate", "length"],
+    bass: ["on", "pattern"]};
+
+function contentOf(m) {
+    const {bars, step, octave, notes, chords, drums} = m;
+    const own = ([name, track]) => [name, Object.fromEntries(OWN_IN_TRACK[kindOf(name)]
+        .filter(key => Object.hasOwn(track, key)).map(key => [key, track[key]]))];
+
+    return {bars, step, octave, notes, chords, drums: {on: drums.on, bars: drums.bars, hits: drums.hits},
+        tracks: Object.fromEntries(Object.entries(m.tracks).map(own))};
+}
+
+// A melody with other content. A track that was added while the section was not
+// open has nothing in it yet
+function withContent(m, content) {
+    const {bars = 8, step = 2, octave = 0, notes = [], chords = Array(16).fill(null), drums, tracks} = content ?? {};
+    const nothing = {melody: {on: true, notes: [], octave: 0}, chords: {on: true, chords: null}, arp: {on: true}, bass: {on: true}};
+    const inTrack = name => tracks?.[name] ?? (ADDED.test(name) ? nothing[kindOf(name)] : {on: true});
+
+    return {...m, bars, step, octave, notes, chords, drums: {...m.drums, ...drums},
+        tracks: Object.fromEntries(Object.entries(m.tracks).map(([name, track]) => [name, {...track, ...inTrack(name)}]))};
+}
+
+// The melody with another of its sections open
+function inSection(m, id) {
+    const other = m.sections.find(s => s.id === id);
+
+    if (id === m.section || !other) {
+        return m;
+    }
+
+    const sections = m.sections.map(s => s === other ? {...s, content: null} : s.id === m.section ? {...s, content: contentOf(m)} : s);
+    return {...withContent(m, other.content), sections, section: id};
+}
+
+// The melody as it is in each of its sections. Asked for at every tick while a
+// song is played, so they are kept until the melody changes
+let views = {of: null, all: []};
+
+function sectionViews(m = melody) {
+
+    if (views.of !== m) {
+        views = {of: m, all: m.sections.map(s => inSection(m, s.id))};
+    }
+
+    return views.all;
+}
+
+function sectionName(id = melody.section, m = melody) {
+    return m.sections.find(s => s.id === id)?.name ?? "";
+}
+
+// Whether there is more to the song than one section, played once
+function isSong(m = melody) {
+    return m.sections.length > 1 || m.song.length > 1;
+}
+
+function validSection(id) {
+    return typeof id === "string" && /^\w{1,12}$/.test(id);
+}
+
+// The sections of a melody from a file, when the rest of it has been read
+function readSections(raw, m) {
+    const list = Array.isArray(raw.sections) ? raw.sections : [];
+    const known = list.filter((s, i) => validSection(s?.id) && list.findIndex(other => other?.id === s.id) === i).slice(0, MOST_SECTIONS);
+    const section = known.find(s => s.id === raw.section)?.id ?? FIRST_SECTION;
+
+    // The open one is always there
+    if (!known.some(s => s.id === section)) {
+        known.unshift({id: section, name: "Verse"});
+    }
+
+    const sections = known.map(s => ({
+        id: s.id,
+        name: typeof s.name === "string" && s.name.trim() ? s.name.trim().slice(0, 30) : "Section",
+        content: s.id === section ? null : contentOf(readMelody({...withContent({...m, ...raw, tracks: m.tracks, drums: m.drums}, s.content),
+            sections: null})),
+    }));
+    const song = (Array.isArray(raw.song) ? raw.song : []).filter(id => sections.some(s => s.id === id)).slice(0, MOST_PLACES);
+
+    return {sections, section, song: song.length ? song : [section]};
+}
+
 // How a melody is worked on, saved with it. A new melody goes on with those of
 // the one before. Versions up to 0.3.0 kept some of them in the browser
 function freshSettings() {
@@ -2274,6 +2490,7 @@ function freshSettings() {
         quantize: [0, 1, 2, 4].includes(Number(old("quantize") ?? 2)) ? Number(old("quantize") ?? 2) : 2,
         exportWhat: "heard",
         exportTimes: 1,
+        exportPart: "song",
         grid: "melody",
         style: "",
         chordStyle: "",
@@ -2293,7 +2510,7 @@ function freshMelody() {
 
     return {id, title: "Melody " + number, root: 9, scale: "minor", tempo: 90, meter: "4/4", bars: 8, step: 2,
         octave: 0, notes: [], chords: Array(16).fill(null), tracks: freshTracks(),
-        drums: freshDrums(),
+        drums: freshDrums(), sections: [{id: FIRST_SECTION, name: "Verse", content: null}], section: FIRST_SECTION, song: [FIRST_SECTION],
         settings: {...freshSettings(), grid: "melody", padTrack: "chords"}, updated: 0};
 }
 
@@ -2391,6 +2608,7 @@ function readMelody(raw) {
     settings.quantize = [0, 1, 2, 4].includes(saved.quantize) ? saved.quantize : settings.quantize;
     settings.exportWhat = ["heard", "melody"].includes(saved.exportWhat) ? saved.exportWhat : settings.exportWhat;
     settings.exportTimes = [1, 2, 4].includes(saved.exportTimes) ? saved.exportTimes : settings.exportTimes;
+    settings.exportPart = ["song", "section"].includes(saved.exportPart) ? saved.exportPart : settings.exportPart;
     settings.style = saved.style === "" || Object.hasOwn(MELODY_STYLES, saved.style) ? saved.style : "";
     settings.chordStyle = Object.hasOwn(CHORD_STYLES, saved.chordStyle) ? saved.chordStyle : "";
     settings.grid = Object.hasOwn(tracks, saved.grid) ? saved.grid : "melody";
@@ -2398,7 +2616,7 @@ function readMelody(raw) {
     settings.padHold = saved.padHold === true;
     settings.padTrack = Object.hasOwn(tracks, saved.padTrack) ? saved.padTrack : "chords";
 
-    return {
+    const m = {
         id: raw.id,
         title: typeof raw.title === "string" ? raw.title : base.title,
         root: whole(raw.root, 0, 11, base.root),
@@ -2415,6 +2633,8 @@ function readMelody(raw) {
         notes: readNotes(raw.notes),
         updated: whole(raw.updated, 0, Number.MAX_SAFE_INTEGER, 0),
     };
+
+    return {...m, ...readSections(raw, m)};
 }
 
 function totalTicks(m = melody) {
@@ -3131,7 +3351,7 @@ function change(parts) {
         return;
     }
 
-    undoStack.push(difference(before, after));
+    undoStack.push(stepBetween(before, after));
     redoStack.length = 0;
     settle(after);
 }
@@ -3175,19 +3395,32 @@ function difference(from, to) {
     return parts;
 }
 
-function withParts(m, parts) {
+// A step from one melody back to another. It is made in the section that is open
+// in the first, and leaves the other's section open
+function stepBetween(to, from) {
+    return {...difference(to, from), section: to.section, was: from.section};
+}
+
+function withParts(m, {was, ...parts}) {
     return {...m, ...parts, tracks: inOrder({...m.tracks, ...parts.tracks})};
 }
 
 // What a step changes, in the words on the page
-function stepName(parts) {
+function stepName({section, was = FIRST_SECTION, ...parts}) {
+    const {tracks} = inSection(melody, was);
+
+    // One that was added or removed, or a whole new song
+    if (section !== was) {
+        return parts.sections?.length === melody.sections.length ? "section" : "sections";
+    }
+
     const words = {title: "name", root: "key", scale: "key", tempo: "tempo", meter: "beat", bars: "length",
-        step: "squares", octave: "octave", notes: "notes", chords: "chords", drums: "drums"};
+        step: "squares", octave: "octave", notes: "notes", chords: "chords", drums: "drums", sections: "sections", song: "song order"};
     const inTrack = {on: "on or off", rate: "speed", synth: "sound", follows: "chords"};
     const names = Object.keys(parts).filter(key => key !== "tracks").map(key => words[key] ?? key);
 
     for (const [name, track] of Object.entries(parts.tracks ?? {})) {
-        const now = melody.tracks[name];
+        const now = tracks[name];
 
         // One that was added or removed
         if (!track || !now) {
@@ -3214,20 +3447,35 @@ function drawSteps() {
 // The history of a melody as it was saved. One saved with another version of
 // the melody, such as after a change by hand, does not belong to it
 function readHistory(raw, m) {
-    const read = steps => (Array.isArray(steps) ? steps : []).filter(s => s && typeof s === "object").map(s => {
-        const sound = readMelody(withParts(m, s));
-        const parts = Object.fromEntries(Object.keys(s).filter(key => key !== "tracks" && Object.hasOwn(m, key)
-            && !["id", "settings", "updated"].includes(key)).map(key => [key, sound[key]]));
-        const tracks = Object.keys(s.tracks ?? {}).filter(name => ADDED.test(name) || Object.hasOwn(sound.tracks, name));
+    const read = steps => {
+        const good = (Array.isArray(steps) ? steps : []).filter(s => s && typeof s === "object").reverse();
 
-        if (tracks.length) {
-            parts.tracks = Object.fromEntries(tracks.map(name => [name, sound.tracks[name] ?? null]));
-        }
-
-        return parts;
-    }).filter(parts => Object.keys(parts).length);
+        // From the newest back, each is read with the melody as the step after it left it,
+        // as it may be about a section that is gone now
+        let at = m;
+        return good.map(s => {
+            const was = at.sections.some(other => other.id === s.was) ? s.was : at.section;
+            const {parts, sound} = readStep(s, inSection(at, was), was);
+            at = sound;
+            return parts;
+        }).reverse().filter(parts => Object.keys(parts).length > 2);
+    };
 
     return raw.updated === m.updated ? {undo: read(raw.undo), redo: read(raw.redo)} : {undo: [], redo: []};
+}
+
+// A step from a file, and what the melody it is for becomes with it
+function readStep(s, m, was) {
+    const sound = readMelody(withParts(m, s));
+    const parts = Object.fromEntries(Object.keys(s).filter(key => key !== "tracks" && Object.hasOwn(m, key)
+        && !["id", "settings", "updated", "section"].includes(key)).map(key => [key, sound[key]]));
+    const tracks = Object.keys(s.tracks ?? {}).filter(name => ADDED.test(name) || Object.hasOwn(sound.tracks, name));
+
+    if (tracks.length) {
+        parts.tracks = Object.fromEntries(tracks.map(name => [name, sound.tracks[name] ?? null]));
+    }
+
+    return {parts: {...parts, section: sound.section, was}, sound};
 }
 
 // A melody can be saved, by the page before a reload or on a phone, just after it
@@ -3371,10 +3619,17 @@ function step(from, to) {
 
     const parts = from.pop();
     const name = stepName(parts);
-    const next = withParts(melody, parts);
+
+    // The section it was made in is opened first
+    const now = inSection(melody, parts.was ?? FIRST_SECTION);
+    const next = withParts(now, parts);
     const other = parts.notes ? "melody" : Object.keys(parts.tracks ?? {}).find(track => kindOf(track) === "melody"
-        && next.tracks[track]?.notes && JSON.stringify(next.tracks[track].notes) !== JSON.stringify(melody.tracks[track]?.notes));
-    to.push(clone(difference(melody, next)));
+        && next.tracks[track]?.notes && JSON.stringify(next.tracks[track].notes) !== JSON.stringify(now.tracks[track]?.notes));
+    to.push(clone(stepBetween(now, next)));
+
+    if (next.section !== melody.section) {
+        leaveSection();
+    }
 
     // Notes that change are put on the grid, to be seen
     if (other) {
@@ -3384,7 +3639,7 @@ function step(from, to) {
     settle(next);
 
     // What changed may be out of sight
-    toast((from === undoStack ? "Undone: " : "Redone: ") + name);
+    toast((from === undoStack ? "Undone: " : "Redone: ") + name + (isSong() ? ", in " + sectionName() : ""));
 }
 
 // Melodies waiting to be written, by id, and the writing under way
@@ -3468,6 +3723,7 @@ function openMelody(next) {
     letGoChord();
     endTrial();
     picked = null;
+    pickedPlace = -1;
     melody = next;
     loadHistory(melody);
     undoStack = histories.get(melody.id).undo;
@@ -3561,6 +3817,7 @@ function draw() {
     $("lower").disabled = octaveOf() <= -1;
     $("higher").disabled = octaveOf() >= 2;
     drawSteps();
+    drawSong();
     $("clear").disabled = $("quantizeNow").disabled = !notesOf().length;
     $("suggest").disabled = !allNotes(m).length;
     $("noChords").disabled = m.chords.every(c => c === null);
@@ -4694,13 +4951,13 @@ function watchAudio() {
         audio.resume().catch(() => {});
     } else if (cures === 2 && !take) {
         const tick = Math.floor(shownTick);
-        const {until} = playing;
+        const {until, place} = playing;
         stop();
         makeAudio();
 
         // A single bar may have come to its end
         if (until === null || tick < until) {
-            play(tick, false, until);
+            play(tick, false, until, place);
         }
     } else {
         cures = 0;
@@ -5052,16 +5309,23 @@ function makeMixer(ctx, out, names = [...Object.keys(melody.tracks), "drums"]) {
 // Many tracks together would be distorted, so all are turned down when there is
 // more than the output can take. A chord is up to five notes, and a drum is as loud
 // as a note of a melody
-function headroom() {
+function headroom(m = melody) {
     const one = {melody: LEVELS.melody, chords: LEVELS.chords * 5, arp: LEVELS.arp, bass: LEVELS.bass, drums: 0.5};
-    const loud = Object.entries({...melody.tracks, drums: melody.drums}).filter(([, track]) => track.on)
+    const loud = Object.entries({...m.tracks, drums: m.drums}).filter(([, track]) => track.on)
         .reduce((sum, [name, {volume}]) => sum + one[kindOf(name)] * volume / 100, 0);
     return Math.min(1, 1.8 / loud);
 }
 
-// How loud a track is, at the volume it has or another. One that is off or gone is silent
-function trackLevel(name, volume = null) {
+// How loud a track is, at the volume it has or another. One that is off or gone is
+// silent. In a whole song it is as loud in every section, and those that are off
+// in some of them are left out there when the notes are played
+function trackLevel(name, volume = null, song = playing?.place >= 0) {
     const track = name === "drums" ? melody.drums : melody.tracks[name];
+
+    if (song) {
+        return track ? (volume ?? track.volume) / 100 * Math.min(...sectionViews().map(m => headroom(m))) : 0;
+    }
+
     return track?.on ? (volume ?? track.volume) / 100 * headroom() : 0;
 }
 
@@ -5375,8 +5639,9 @@ let startTick = 0;
 let shownTick = 0;
 
 // Play from a tick. A recording begins with one bar of clicks before it, whose
-// ticks are below the first. It ends at a tick when one is given, whatever Loop says
-function play(from = startTick, recording = false, until = null) {
+// ticks are below the first. It ends at a tick when one is given, whatever Loop says.
+// With a place in the song, it goes on from there to the end of the song
+function play(from = startTick, recording = false, until = null, place = -1) {
     endTrial();
     stop();
     letGoChord();
@@ -5392,8 +5657,8 @@ function play(from = startTick, recording = false, until = null) {
     const {bar} = METERS[melody.meter];
     const lead = recording ? bar : 0;
     from = recording ? from - from % bar : from;
-    playing = {out, mixer: makeMixer(audio, out), from, lead, until, tick: from, first: true, at: audio.currentTime + 0.08,
-        marks: []};
+    playing = {out, mixer: makeMixer(audio, out), from, lead, until, tick: from, first: true, place,
+        at: audio.currentTime + 0.08, marks: []};
 
     for (const [name, gain] of Object.entries(playing.mixer)) {
         gain.gain.value = trackLevel(name);
@@ -5409,6 +5674,7 @@ function play(from = startTick, recording = false, until = null) {
     playing.timer = setInterval(schedule, 25);
     playing.frame = requestAnimationFrame(follow);
     $("play").textContent = "Stop";
+    $("playSong").textContent = place < 0 ? "Play song" : "Stop";
 }
 
 function stop() {
@@ -5433,9 +5699,16 @@ function stop() {
     out.gain.setTargetAtTime(0, audio.currentTime, 0.015);
     setTimeout(() => out.disconnect(), 150);
     $("play").textContent = "Play";
+    $("playSong").textContent = "Play song";
+    markPlace(-1);
     lightBeat(-1);
     markSounding(-1);
     drawHead(startTick);
+}
+
+// The melody as it is at a place in the song
+function viewAt(place) {
+    return sectionViews().find(m => m.section === melody.song[place]);
 }
 
 // One bar and no more. Play goes on from where it would have
@@ -5450,10 +5723,18 @@ function schedule() {
     const ahead = document.hidden ? 1.5 : 0.12;
 
     while (playing.at < audio.currentTime + ahead) {
+        const inSong = playing.place >= 0;
+        let view = inSong ? viewAt(playing.place) : melody;
 
-        if (!playing.lead && playing.tick >= (playing.until ?? totalTicks())) {
+        // On to the next section
+        if (inSong && view && playing.tick >= totalTicks(view) && viewAt(playing.place + 1)) {
+            view = viewAt(++playing.place);
+            playing.tick = 0;
+        }
 
-            if (playing.until !== null || !melody.settings.loop) {
+        if (!view || !playing.lead && playing.tick >= (playing.until ?? totalTicks(view))) {
+
+            if (inSong || playing.until !== null || !melody.settings.loop) {
                 // The last notes may ring out
                 playing.end ??= playing.at + longestTail(Object.keys(playing.mixer).filter(name => trackLevel(name)));
                 return;
@@ -5476,7 +5757,12 @@ function schedule() {
         // Nothing is held longer than what is to be played
         const endOf = p => Math.min(p.s + p.l, playing.until ?? Infinity);
 
-        for (const p of lead ? [] : allParts()) {
+        for (const p of lead ? [] : allParts(view)) {
+
+            if (inSong && !view.tracks[p.track].on) {
+                continue;
+            }
+
             const chords = kindOf(p.track) === "chords";
 
             // Chords that are played live are heard instead of those that are there
@@ -5497,7 +5783,7 @@ function schedule() {
             }
         }
 
-        for (const p of lead || !melody.drums.on ? [] : drumsAt(tick)) {
+        for (const p of lead || !view.drums.on ? [] : drumsAt(tick, view)) {
             playDrum(audio, mixer.drums, p, at, long);
         }
 
@@ -5512,7 +5798,7 @@ function schedule() {
             click(out, at, first ? 1800 : 1200, loud / 100 * (first ? 1 : strong ? 0.8 : meter.click < meter.beat ? 0.35 : 0.6));
         }
 
-        playing.marks.push({tick, at, long, inBar, counting: lead > 0});
+        playing.marks.push({tick, at, long, inBar, counting: lead > 0, place: playing.place});
         playing.at += long;
 
         if (lead) {
@@ -5544,7 +5830,18 @@ function follow() {
     }
 
     if (marks.length && marks[0].at <= now) {
-        const {tick, at, long, inBar, counting} = marks[0];
+        const {tick, at, long, inBar, counting, place} = marks[0];
+
+        // The grid follows the song from section to section, but not under a drag
+        if (place >= 0 && !drag) {
+            const id = melody.song[place];
+            markPlace(place);
+
+            if (id && id !== melody.section) {
+                showSection(id);
+            }
+        }
+
         const exact = tick + Math.min(1, (now - at) / long);
         shownTick = Math.max(0, exact);
         drawHead(shownTick, true);
@@ -6001,31 +6298,60 @@ function keepTake() {
 
 // Whether there may be more to export than the melody on the grid
 function hasMore() {
-    return tracksOf("melody").length > 1 || hasDrums() || tracksOf("chords").some(name => heardChords(name).length);
+    return tracksOf("melody").length > 1
+        || sectionViews().some(m => hasDrums(m) || tracksOf("chords").some(name => heardChords(name, m).length));
 }
 
-// What is exported: up to the last bar with something in it, as many times as chosen
-function exportPlan() {
-    const alone = $("what").value === "melody";
-    const parts = allParts().filter(p => alone ? p.track === gridTrack() : melody.tracks[p.track].on);
-    const bar = METERS[melody.meter].bar;
-    const drums = !alone && melody.drums.on && hasDrums();
+// Whether the whole song is exported, or only the section that is open
+function exportsSong() {
+    return isSong() && melody.settings.exportPart === "song";
+}
+
+// What is exported of a section: up to the last bar with something in it, or all
+// of it when more comes after
+function sectionPlan(m, alone, whole) {
+    const parts = allParts(m).filter(p => alone ? p.track === gridTrack() : m.tracks[p.track].on);
+    const {bar} = METERS[m.meter];
+    const drums = !alone && m.drums.on && hasDrums(m);
 
     // The drums go on for as long as the rest, or all the way when they are alone
-    const bars = !parts.length && drums ? melody.bars : Math.ceil(Math.max(0, ...parts.map(p => p.s + p.l)) / bar);
+    const bars = whole || !parts.length && drums ? m.bars : Math.ceil(Math.max(0, ...parts.map(p => p.s + p.l)) / bar);
 
     if (drums) {
-        parts.push(...drumParts(bars));
+        parts.push(...drumParts(bars, m));
     }
 
-    const times = Number($("times").value);
-    const all = [];
+    return {parts, bars};
+}
 
-    for (let i = 0; i < times; i++) {
-        all.push(...parts.map(p => ({...p, s: p.s + i * bars * bar})));
-    }
+// Everything that is exported, as many times as chosen, and where each section begins
+function exportPlan() {
+    const alone = $("what").value === "melody";
+    const {bar} = METERS[melody.meter];
+    const song = exportsSong();
+    const once = song ? melody.song.map((_, place) => viewAt(place)) : [melody];
+    const all = Array.from({length: Number($("times").value)}, () => once).flat();
+    const parts = [];
+    const marks = [];
+    let bars = 0;
 
-    return {alone, parts: all, bars: bars * times, seconds: bars * times * bar * tickSeconds()};
+    all.forEach((m, i) => {
+        const plan = sectionPlan(m, alone, song && i < all.length - 1);
+        marks.push({s: bars * bar, name: sectionName(m.section)});
+
+        for (const p of plan.parts) {
+            parts.push({...p, s: p.s + bars * bar});
+        }
+
+        bars += plan.bars;
+    });
+
+    return {alone, song, parts, marks: song ? marks : [], bars, seconds: bars * bar * tickSeconds()};
+}
+
+function minutes(seconds) {
+    const whole = Math.round(seconds);
+    return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
 }
 
 function drawExport() {
@@ -6035,7 +6361,10 @@ function drawExport() {
     $("mp3").disabled = $("midi").disabled = empty;
     $("what").hidden = !hasMore();
     $("what").querySelector("[value=melody]").textContent = trackName(gridTrack()) + " alone";
-    $("length").textContent = empty ? "Nothing to export yet" : `${bars} bars, ${seconds.toFixed(1)} seconds`
+    $("exportPart").hidden = !isSong();
+    $("exportPart").value = melody.settings.exportPart;
+    $("exportPart").querySelector("[value=section]").textContent = "Only " + sectionName();
+    $("length").textContent = empty ? "Nothing to export yet" : `${bars} bars, ${seconds < 60 ? seconds.toFixed(1) + " seconds" : minutes(seconds)}`
         + (seconds < 10 ? ". Mureka may refuse less than 10, so try Repeat" : "");
 }
 
@@ -6047,7 +6376,10 @@ function fileName(ending) {
     const key = ROOTS[melody.scale][melody.root].replace("#", "s") + (melody.scale === "minor" ? "m" : "");
     const alone = $("what").value === "melody" && hasMore() ? "-" + gridTrack() : "";
 
-    return `${title}-${key}-${melody.tempo}bpm${alone}.${ending}`;
+    // Only one section of a song
+    const part = isSong() && !exportsSong() ? "-" + (sectionName().toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-") || "section") : "";
+
+    return `${title}-${key}-${melody.tempo}bpm${part}${alone}.${ending}`;
 }
 
 function download(blob, name) {
@@ -6075,29 +6407,52 @@ async function deliver(id, blob, name) {
 
 // The tracks without the metronome, as a 16 bit mono WAV
 async function renderWav() {
-    const {alone, parts, seconds} = exportPlan();
+    const {alone, song, parts, seconds} = exportPlan();
     const rate = 44100;
     const tail = longestTail([...new Set(parts.map(p => p.track))]);
-    const ctx = new OfflineAudioContext(1, Math.ceil((seconds + tail) * rate), rate);
     const long = tickSeconds();
+    const sound = new Float32Array(Math.ceil((seconds + tail) * rate));
 
-    const mixer = makeMixer(ctx, ctx.destination);
-
-    for (const [name, gain] of Object.entries(mixer)) {
-        gain.gain.value = alone ? 1 : trackLevel(name);
-    }
+    // A few bars at a time, laid over one another where they ring out. All at once
+    // takes far longer, as every note of the song would be waited for all the time
+    const piece = 4 * METERS[melody.meter].bar;
+    const pieces = new Map();
 
     for (const p of parts) {
-
-        if (p.track === "drums") {
-            playDrum(ctx, mixer.drums, p, p.s * long, long);
-            continue;
-        }
-
-        playNote(ctx, mixer[p.track], p.track, p.pitch, p.s * long, p.l * long, long, seedOf(p));
+        const i = Math.floor(p.s / piece);
+        pieces.set(i, pieces.get(i) ?? []);
+        pieces.get(i).push(p);
     }
 
-    const sound = (await ctx.startRendering()).getChannelData(0);
+    for (const [i, some] of pieces) {
+
+        // Some of the sound is worked out 128 samples at a time, so begin where such a block does
+        const from = Math.floor(i * piece * long * rate / 128) * 128;
+        const end = Math.max(...some.map(p => p.s + p.l)) * long + tail;
+        const ctx = new OfflineAudioContext(1, Math.min(sound.length - from, Math.ceil(end * rate) - from), rate);
+        const mixer = makeMixer(ctx, ctx.destination);
+
+        for (const [name, gain] of Object.entries(mixer)) {
+            gain.gain.value = alone ? 1 : trackLevel(name, null, song);
+        }
+
+        for (const p of some) {
+            const at = Math.max(0, p.s * long - from / rate);
+
+            if (p.track === "drums") {
+                playDrum(ctx, mixer.drums, p, at, long);
+            } else {
+                playNote(ctx, mixer[p.track], p.track, p.pitch, at, p.l * long, long, seedOf(p));
+            }
+        }
+
+        const made = (await ctx.startRendering()).getChannelData(0);
+
+        for (let k = 0; k < made.length; k++) {
+            sound[from + k] += made[k];
+        }
+    }
+
     let peak = 0;
 
     for (const value of sound) {
@@ -6130,7 +6485,7 @@ async function renderWav() {
 // A MIDI file: name, beat, key and tempo first, then a track for each part. A
 // melody alone is one track, which every program can read
 function makeMidi() {
-    const {parts, bars} = exportPlan();
+    const {parts, bars, marks} = exportPlan();
     const meter = METERS[melody.meter];
     const perTick = 120;
     const end = bars * meter.bar * perTick;
@@ -6160,6 +6515,12 @@ function makeMidi() {
         0, 0xff, 0x59, 2, SIGNATURES[melody.scale][melody.root] & 255, melody.scale === "minor" ? 1 : 0,
         0, 0xff, 0x51, 3, ...split(quarter, 3),
     ];
+
+    // Where the sections of a song begin
+    marks.forEach(({s, name}, i) => {
+        const bytes = [...new TextEncoder().encode(name)];
+        about.push(...wait((s - (marks[i - 1]?.s ?? 0)) * perTick), 0xff, 0x06, ...wait(bytes.length), ...bytes);
+    });
 
     // General MIDI sound (Voice Oohs, Warm Pad, Harp) and loudness
     const kinds = {melody: [53, 96], chords: [89, 64], arp: [46, 76], bass: [33, 96], drums: [0, 100]};
@@ -6197,7 +6558,7 @@ function makeMidi() {
         return [...bytes, ...wait(end - last), 0xff, 0x2f, 0];
     };
 
-    const tracks = used.length === 1 && kindOf(used[0]) === "melody" ? [[...about, ...events(used[0])]]
+    const tracks = used.length === 1 && kindOf(used[0]) === "melody" && !marks.length ? [[...about, ...events(used[0])]]
         : [[...about, 0, 0xff, 0x2f, 0], ...used.map(track => [...name(track === "drums" ? "Drums" : trackName(track)), ...events(track)])];
     const file = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, tracks.length > 1 ? 1 : 0, ...split(tracks.length, 2),
         ...split(perTick * 4, 2)];
@@ -6586,13 +6947,17 @@ function drumBuffer(kit, name) {
 }
 
 // Work out the sounds before they are needed, or the first bar may stumble
+function allHits() {
+    return [...new Set(sectionViews().flatMap(m => Object.keys(m.drums.hits)))];
+}
+
 function readyDrums() {
-    Object.keys(melody.drums.hits).forEach(name => drumBuffer(melody.drums.kit, name));
+    allHits().forEach(name => drumBuffer(melody.drums.kit, name));
 }
 
 // How long the drums go on after the last hit, in seconds
 function drumTail() {
-    return Math.max(0, ...Object.keys(melody.drums.hits).map(name => drumBuffer(melody.drums.kit, name).duration));
+    return Math.max(0, ...allHits().map(name => drumBuffer(melody.drums.kit, name).duration));
 }
 
 // One hit. The same code plays here and in the export
@@ -6867,7 +7232,7 @@ $("drumsVolume").onchange = () => changeDrums({volume: Number($("drumsVolume").v
 // Heard while it is dragged, and one change when it is let go
 $("drumsVolume").oninput = () => {
 
-    if (playing && melody.drums.on) {
+    if (playing) {
         playing.mixer.drums.gain.setTargetAtTime(trackLevel("drums", $("drumsVolume").value), audio.currentTime, 0.01);
     }
 };
@@ -6931,6 +7296,350 @@ $("drumBars").onchange = () => {
 
 $("clearDrums").onclick = () => changeDrums({hits: {}});
 
+/* ------------------------------------------------------------ the song */
+
+// The place in the order that is picked, or -1
+let pickedPlace = -1;
+
+function drawSong() {
+    const {sections, section, song} = melody;
+    const more = isSong();
+    const name = sectionName();
+
+    $("sections").replaceChildren(...sections.map(s => {
+        const b = document.createElement("button");
+        b.className = "btn";
+        b.textContent = s.name;
+        b.setAttribute("aria-pressed", s.id === section);
+        b.onclick = () => openSection(s.id);
+        return b;
+    }));
+    $("addSection").disabled = sections.length >= MOST_SECTIONS;
+
+    if (document.activeElement !== $("sectionName")) {
+        $("sectionName").value = name;
+    }
+
+    $("removeSection").hidden = sections.length < 2;
+    $("orderLine").hidden = !more;
+    $("song").classList.toggle("more", more);
+    pickedPlace = more && pickedPlace < song.length ? pickedPlace : -1;
+    $("order").replaceChildren(...song.map((id, i) => {
+        const b = document.createElement("button");
+        b.textContent = sectionName(id);
+        b.title = "Open this section, or move it in the song";
+        b.setAttribute("aria-pressed", i === pickedPlace);
+        b.classList.toggle("on", i === playing?.shownPlace);
+        b.onclick = () => pickPlace(i);
+        return b;
+    }));
+    $("addPlace").textContent = "+ " + name;
+    $("addPlace").title = `Play ${name} once more, ` + (pickedPlace < 0 ? "at the end" : "after the one that is picked");
+    $("addPlace").disabled = song.length >= MOST_PLACES;
+
+    const bars = song.reduce((sum, _, place) => sum + viewAt(place).bars, 0);
+    $("songLength").textContent = `${bars} bars, ${minutes(bars * METERS[melody.meter].bar * tickSeconds())}`;
+    $("placeLine").hidden = pickedPlace < 0;
+    $("placeName").textContent = pickedPlace < 0 ? "" : `${sectionName(song[pickedPlace])}, number ${pickedPlace + 1} in the song`;
+    $("earlier").disabled = pickedPlace <= 0;
+    $("later").disabled = pickedPlace >= song.length - 1;
+    $("dropPlace").disabled = song.length < 2;
+}
+
+// Show which place in the song is heard
+function markPlace(place) {
+
+    if (!playing) {
+        [...$("order").children].forEach(e => e.classList.remove("on"));
+    } else if (playing.shownPlace !== place) {
+        playing.shownPlace = place;
+        [...$("order").children].forEach((e, i) => e.classList.toggle("on", i === place));
+        const {offsetLeft, offsetWidth} = $("order").children[place] ?? {offsetLeft: 0, offsetWidth: 0};
+        $("order").scrollLeft = offsetLeft - $("order").offsetLeft - ($("order").clientWidth - offsetWidth) / 2;
+    }
+}
+
+// What belongs to the place in the section that was open
+function leaveSection() {
+    startTick = 0;
+    picked = null;
+    $("scroll").scrollLeft = 0;
+}
+
+// Put another section on the grid. It is no change to the music, so Undo has no step for it
+function showSection(id) {
+    melody = inSection(melody, id);
+    leaveSection();
+    keepMelody();
+    draw();
+    saveSoon();
+}
+
+// A section is chosen. When the one before was playing, this one is played instead
+function openSection(id) {
+
+    if (drag || id === melody.section && !(playing?.place >= 0)) {
+        return;
+    }
+
+    const goOn = playing && playing.place < 0 && !take;
+    stop();
+    showSection(id);
+
+    if (goOn) {
+        play(0);
+    }
+}
+
+function pickPlace(i) {
+
+    if (drag) {
+        return;
+    }
+
+    pickedPlace = i === pickedPlace ? -1 : i;
+
+    if (playing?.place >= 0) {
+        stop();
+    }
+
+    openSection(melody.song[i]);
+    drawSong();
+}
+
+function changeSong(song) {
+    stop();
+    change({song});
+}
+
+// The picked place changes places with the one beside it
+function movePlace(by) {
+    const song = [...melody.song];
+    const [id] = song.splice(pickedPlace, 1);
+    pickedPlace += by;
+    song.splice(pickedPlace, 0, id);
+    changeSong(song);
+}
+
+// A name that no other section has
+function freeName(kind, names) {
+    let number = 2;
+
+    if (!names.includes(kind)) {
+        return kind;
+    }
+
+    while (names.includes(kind + " " + number)) {
+        number++;
+    }
+
+    return kind + " " + number;
+}
+
+function freeId(sections) {
+    let number = 1;
+
+    while (sections.some(s => s.id === String(number))) {
+        number++;
+    }
+
+    return String(number);
+}
+
+// The melody with one more section, which is open and last in the song
+function withSection(m, name, content) {
+    const id = freeId(m.sections);
+    const next = inSection({...m, sections: [...m.sections, {id, name: freeName(name, m.sections.map(s => s.name)), content}]}, id);
+    return {...next, song: [...m.song, id].slice(0, MOST_PLACES)};
+}
+
+// A section without any notes, chords or drums. The tracks are on or off as in the open one
+function emptyContent(m = melody) {
+    const content = contentOf(m);
+    const tracks = Object.fromEntries(Object.entries(content.tracks).map(([name, track]) =>
+        [name, {...track, ...track.notes ? {notes: []} : {}, ...Object.hasOwn(track, "chords") ? {chords: null} : {}}]));
+
+    return {...content, notes: [], chords: Array(16).fill(null), drums: {...content.drums, hits: {}}, tracks};
+}
+
+// A random section of a kind that goes with the open one. An intro and an outro
+// are its chords without the melody, a chorus has everything on, and a bridge no drums
+function inspiredContent(kind, m = melody) {
+    const {drums} = contentOf(m);
+    const edge = /intro|outro/i.test(kind);
+    const chorus = /^chorus/i.test(kind);
+    const turn = (content, on) => ({...content, tracks: Object.fromEntries(Object.entries(content.tracks)
+        .map(([name, track]) => [name, {...track, on: on[kindOf(name)] ?? track.on}]))});
+    const empty = {...emptyContent(m), drums};
+
+    if (edge) {
+        const bars = 4;
+        const chords = [...m.chords.slice(0, bars), ...Array(12).fill(null)];
+
+        // The outro comes home to the chord of the key
+        if (/outro/i.test(kind)) {
+            chords[bars - 1] = 0;
+        }
+
+        return turn({...empty, bars, chords, drums: {...drums, on: false}}, {melody: false, chords: true, arp: true, bass: false});
+    }
+
+    const content = turn(empty, chorus ? {melody: true, chords: true, arp: true, bass: true} : {melody: true, chords: true});
+    const base = withContent({...m, settings: {...m.settings, grid: "melody"}}, {...content, step: styleOf(m).fine ? 1 : m.step});
+    let chords = inspiredChords(base);
+
+    // Other chords than the section it goes with
+    for (let i = 0; i < 5 && JSON.stringify(chords) === JSON.stringify(m.chords); i++) {
+        chords = inspiredChords(base);
+    }
+
+    const {bars, hits} = chorus && !hasDrums(m) ? inspiredDrums(base) : drums;
+    return {...content, step: base.step, chords, notes: inspiredNotes(chords, base),
+        drums: {on: chorus || drums.on && !/bridge/i.test(kind), bars, hits}};
+}
+
+// A whole song around the open section, or around the verse when there is one.
+// What that section lacks is made first
+function inspiredSong() {
+    const verse = melody.sections.find(s => /^verse/i.test(s.name))?.id ?? melody.section;
+    let m = inSection(melody, verse);
+    const kept = m.sections.filter(s => s.id === verse);
+    m = {...m, settings: {...m.settings, grid: "melody"}, sections: kept, song: []};
+
+    if (m.chords.every(entry => chordsInBar(entry, m).every(({chord}) => chord === null))) {
+        m = {...m, chords: inspiredChords(m)};
+    }
+
+    if (!allNotes(m).length) {
+        m = {...m, step: styleOf(m).fine ? 1 : m.step};
+        m = {...m, notes: inspiredNotes(m.chords, m), tracks: {...m.tracks, melody: {...m.tracks.melody, on: true}}};
+    }
+
+    let all = m;
+    const ids = {verse};
+
+    for (const kind of ["Intro", "Chorus", "Bridge", "Outro"]) {
+        all = withSection(all, kind, inspiredContent(kind, m));
+        ids[kind.toLowerCase()] = all.section;
+    }
+
+    const {intro, chorus, bridge, outro} = ids;
+    const order = [intro, verse, chorus, bridge, outro];
+    all = inSection(all, intro);
+    return {...all, sections: order.map(id => all.sections.find(s => s.id === id)),
+        song: [intro, verse, chorus, verse, chorus, bridge, chorus, outro]};
+}
+
+$("playSong").onclick = () => {
+
+    if (playing?.place >= 0) {
+        stop();
+    } else {
+        playSong(0);
+    }
+};
+
+function playSong(place) {
+
+    if (drag) {
+        return;
+    }
+
+    stop();
+    showSection(melody.song[place]);
+    play(0, false, null, place);
+}
+
+$("playPlace").onclick = () => playSong(pickedPlace);
+$("earlier").onclick = () => movePlace(-1);
+$("later").onclick = () => movePlace(1);
+$("dropPlace").onclick = () => {
+    const at = pickedPlace;
+    pickedPlace = -1;
+    changeSong(melody.song.filter((_, i) => i !== at));
+};
+$("addPlace").onclick = () => {
+    const at = pickedPlace < 0 ? melody.song.length : pickedPlace + 1;
+    changeSong([...melody.song.slice(0, at), melody.section, ...melody.song.slice(at)]);
+};
+
+$("sectionName").onchange = () => {
+    const name = $("sectionName").value.trim() || sectionName();
+    change({sections: melody.sections.map(s => s.id === melody.section ? {...s, name} : s)});
+    $("sectionName").value = name;
+};
+
+// Must not return false, which would stop the key from writing anything
+$("sectionName").onkeydown = e => {
+
+    if (e.key === "Enter") {
+        $("sectionName").blur();
+    }
+};
+
+$("removeSection").onclick = () => {
+    stop();
+    const {section, sections, song} = melody;
+    const name = sectionName();
+    const at = sections.findIndex(s => s.id === section);
+    const other = (sections[at - 1] ?? sections[at + 1]).id;
+    const left = song.filter(id => id !== section);
+    const next = inSection(melody, other);
+    leaveSection();
+    change({...next, sections: next.sections.filter(s => s.id !== section), song: left.length ? left : [other]});
+    toast(`Removed ${name}. Undo brings it back.`);
+};
+
+$("newSectionKind").append(...SECTION_NAMES.map(name => new Option(name, name)));
+$("addSection").onclick = () => {
+
+    if (drag) {
+        return;
+    }
+
+    stop();
+    const names = melody.sections.map(s => s.name);
+    $("newSectionKind").value = ["Chorus", "Verse", "Bridge", "Intro", "Outro"].find(name => !names.includes(name)) ?? "Verse";
+    $("newCopy").textContent = "Copy of " + sectionName();
+    $("newSection").showModal();
+};
+
+function addSection(content, heard = false) {
+    const kind = $("newSectionKind").value;
+    $("newSection").close();
+    const next = withSection(melody, kind, content(kind));
+    leaveSection();
+    change(next);
+
+    if (heard) {
+        play(0);
+    }
+}
+
+$("newInspired").onclick = () => addSection(kind => inspiredContent(kind), true);
+$("newCopy").onclick = () => addSection(() => contentOf(melody));
+$("newEmpty").onclick = () => addSection(() => emptyContent());
+$("newCancel").onclick = () => $("newSection").close();
+
+// The letters and Space are not for playing while there is a question
+$("newSection").addEventListener("keydown", e => e.stopPropagation());
+
+$("inspireSong").onclick = () => {
+
+    if (drag) {
+        return;
+    }
+
+    stop();
+    const had = isSong();
+    const next = inspiredSong();
+    pickedPlace = -1;
+    leaveSection();
+    change(next);
+    playSong(0);
+    toast(had ? "A new song around your verse. Undo brings the old one back." : "Your section is the verse of a new song. Press again for another.");
+};
+
 /* ------------------------------------------------------------ the controls */
 
 $("play").onclick = togglePlay;
@@ -6965,6 +7674,7 @@ $("tempo").onchange = () => change({tempo: clamp(Math.round(Number($("tempo").va
 $("tempoSlide").oninput = () => $("tempo").value = $("tempoSlide").value;
 $("tempoSlide").onchange = () => change({tempo: Number($("tempoSlide").value)});
 $("times").onchange = () => changeSettings({exportTimes: Number($("times").value)});
+$("exportPart").onchange = () => changeSettings({exportPart: $("exportPart").value});
 $("what").onchange = () => changeSettings({exportWhat: $("what").value});
 
 $("record").onclick = () => {
@@ -7224,7 +7934,18 @@ function removeTrack(name) {
     }
 
     const gone = trackName(name);
-    change({tracks: inOrder({...melody.tracks, [name]: null})});
+
+    // Gone from the other sections too
+    const sections = melody.sections.map(s => {
+
+        if (!s.content) {
+            return s;
+        }
+
+        const {[name]: _, ...tracks} = s.content.tracks;
+        return {...s, content: {...s.content, tracks}};
+    });
+    change({tracks: inOrder({...melody.tracks, [name]: null}), sections});
     toast("Removed " + gone + ". Undo brings it back.");
 }
 
@@ -7278,7 +7999,14 @@ function changeLength(parts) {
     }
 }
 
-$("meter").onchange = () => changeLength({meter: $("meter").value, drums: drumsInMeter($("meter").value)});
+$("meter").onchange = () => {
+    const meter = $("meter").value;
+    const sections = melody.sections.map(s => {
+        const {bars, hits} = s.content ? drumsInMeter(meter, withContent(melody, s.content)) : {};
+        return s.content ? {...s, content: {...s.content, drums: {...s.content.drums, bars, hits}}} : s;
+    });
+    changeLength({meter, drums: drumsInMeter(meter), sections});
+};
 $("bars").onchange = () => changeLength({bars: Number($("bars").value)});
 
 $("moreButton").onclick = () => {
@@ -7376,18 +8104,28 @@ async function copyText(text) {
     }
 }
 
-$("describe").onclick = async () => {
-    const bars = melody.chords.slice(0, melody.bars).map(entry => chordsInBar(entry).filter(({chord}) => chord !== null)
-        .map(({chord}) => chordName(chord)).join(" ")).filter(names => names);
+// The chords of a section as text. Lines between the bars tell which chords share one
+function chordNames(m = melody) {
+    const entries = m.chords.slice(0, m.bars);
+    const bars = entries.map(entry => chordsInBar(entry, m).filter(({chord}) => chord !== null)
+        .map(({chord}) => chordName(chord, m)).join(" ")).filter(names => names);
 
-    // Lines between the bars tell which chords share one
-    const chords = bars.join(melody.chords.slice(0, melody.bars).some(Array.isArray) ? " | " : " ");
+    return bars.join(entries.some(Array.isArray) ? " | " : " ");
+}
+
+$("describe").onclick = async () => {
+    // Each section with its chords, in the order they are first heard
+    const song = [...new Set(melody.song)].map(id => sectionViews().find(m => m.section === id));
+    const about = isSong() ? song.map(m => [sectionName(m.section).toLowerCase(), m.tracks.chords.on && chordNames(m)].filter(words => words).join(": "))
+        .join("; ") : "";
+    const chords = about ? "" : chordNames();
     const basses = [...new Set(tracksOf("bass").filter(name => melody.tracks[name].on)
         .map(name => (presetOf(synthOf(name)) ?? "bass").toLowerCase().replace(/^(?!.*bass$)(.*)$/, "$1 bass")))];
     const text = `${keyName()}, ${melody.tempo} BPM, ${melody.meter} time`
         + (chords.length && melody.tracks.chords.on ? ", chords " + chords : "")
-        + (chords.length && basses.length ? ", " + basses.join(" and ") : "")
-        + (melody.drums.on && templateOf() ? `, ${templateOf().toLowerCase()} drums` : "");
+        + ((chords || about) && basses.length ? ", " + basses.join(" and ") : "")
+        + (melody.drums.on && templateOf() ? `, ${templateOf().toLowerCase()} drums` : "")
+        + (about ? `. Song: ${melody.song.map(id => sectionName(id).toLowerCase()).join(", ")}. Chords: ${about}` : "");
 
     try {
         await copyText(text);
