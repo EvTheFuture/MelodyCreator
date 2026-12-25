@@ -37,6 +37,11 @@ network you trust, and never open the port to the internet.
 - **Record** is played on the names of the notes, to the left of the grid, and on the chord pads.
 - Tap a chord to hear it, press it long to change it, and drag its right end to change its length.
 - **Melodies** at the top opens the list of melodies.
+- **Edit song** has what changes the song: the name and length of the open section, the order, **+ Section**,
+  **Inspire song** and **Auto arrange**.
+- Each track is one row with its volume, **M** for Mute and **S** for Solo. The arrow unfolds the rest, such as the sound
+  and the Inspire buttons.
+- **More** also has Quantize and the volume of the metronome.
 - The melodies are the same as on the computer. Do not change one in both places at once, as the last change
   replaces the other. Reload the page to see what was changed elsewhere.
 

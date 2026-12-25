@@ -129,6 +129,11 @@ input[type="range"] {
     font-variant-numeric: tabular-nums;
 }
 
+/* On a wide screen all that a card has is in one row */
+.track .rest {
+    display: contents;
+}
+
 /* ------------------------------------------------------------ the list */
 
 #rail {
@@ -1044,6 +1049,11 @@ input[type="range"] {
     font-weight: 600;
 }
 
+/* What only a small screen needs */
+.small {
+    display: none;
+}
+
 /* ------------------------------------------------------------ fingers */
 
 @media (pointer: coarse) {
@@ -1056,6 +1066,17 @@ input[type="range"] {
 
     .btn, .field, #synthParts select, #order button {
         min-height: 44px;
+    }
+
+    /* Safari on iPhone gives a list its own height, unless the page draws the list itself */
+    select.field, #synthParts select {
+        appearance: none;
+        padding-right: 28px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238f9db1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+        background-position: right 7px center;
+        background-repeat: no-repeat;
+        background-size: 16px;
+        text-overflow: ellipsis;
     }
 
     /* Safari on iPhone zooms in on smaller text when it is edited */
@@ -1146,9 +1167,8 @@ input[type="range"] {
 
 /* ------------------------------------------------------------ small screens */
 
-/* A phone, upright or on its side. The whole page scrolls */
 /* Undo and redo are words beside the name, and arrows beside Play on a small screen */
-#steps svg {
+#steps svg, .unfold svg {
     display: none;
     width: 20px;
     height: 20px;
@@ -1159,7 +1179,7 @@ input[type="range"] {
     stroke-linejoin: round;
 }
 
-/* The same sizes as smallScreen in the script */
+/* A phone, upright or on its side. The whole page scrolls. The same sizes as smallScreen in the script */
 @media (max-width: 800px), (max-height: 500px) {
     html, body {
         height: auto;
@@ -1220,23 +1240,48 @@ input[type="range"] {
         max-width: 100%;
     }
 
-    /* Fewer lines above the grid: the beat beside the key */
+    .small {
+        display: revert;
+    }
+
+    .btn.small {
+        display: inline-block;
+    }
+
+    /* Two lines above the song: the key, the beat and More, then the tempo and the metronome */
     #title {
         flex-basis: 90px;
     }
 
+    #settings {
+        gap: 8px;
+    }
+
+    #settings label[for="root"], #settings label[for="meter"] {
+        display: none;
+    }
+
     .group:has(> #root) {
-        order: -2;
+        order: -3;
     }
 
     .group:has(> #meter) {
+        order: -2;
+    }
+
+    #moreButton {
+        flex: 1;
         order: -1;
     }
 
     .group:has(> #tempo) {
-        flex: 1 1 250px;
+        flex: 1 1 180px;
         flex-wrap: nowrap;
-        max-width: 420px;
+        min-width: 0;
+    }
+
+    #tempo {
+        width: 60px;
     }
 
     #tempoSlide {
@@ -1244,12 +1289,177 @@ input[type="range"] {
         min-width: 0;
     }
 
+    /* The words in one column and what they are for in another */
+    #more {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    #more .group {
+        display: flex;
+        flex-wrap: nowrap;
+    }
+
+    #more .group > :first-child {
+        flex: none;
+        width: 64px;
+    }
+
+    #more .group > :not(:first-child) {
+        flex: 1 1 0;
+        min-width: 0;
+        padding-inline: 8px;
+    }
+
+    #more #quantizeNow {
+        flex: none;
+    }
+
+    #clear {
+        order: 1;
+    }
+
+    /* The cards are one row each until they are unfolded, with everything in columns */
+    #tracks {
+        gap: 6px;
+    }
+
     .track {
-        flex: 1 1 min(300px, 100%);
+        display: grid;
+        flex: 1 1 min(340px, 100%);
+        align-self: start;
+        grid-template-columns: 88px minmax(0, 1fr) 40px 40px 40px;
+        gap: 6px;
+        padding: 6px;
+    }
+
+    .track .btn, .track .field {
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+        padding-inline: 8px;
+    }
+
+    .track .field {
+        padding-right: 28px;
+    }
+
+    .track > .btn {
+        padding-inline: 4px;
     }
 
     .track input[type="range"] {
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .mute span, .solo span {
+        display: none;
+    }
+
+    .btn.unfold {
+        display: grid;
+        place-items: center;
+    }
+
+    .unfold svg {
+        display: block;
+    }
+
+    .unfold[aria-expanded="true"] svg {
+        transform: rotate(180deg);
+    }
+
+    .track .rest {
+        display: none;
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .track.open .rest {
+        display: grid;
+    }
+
+    .track .rest > :first-child {
+        grid-column: 1 / -1;
+    }
+
+    #addTracks {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    #addTracks span {
+        grid-column: 1 / -1;
+    }
+
+    #addTracks .btn {
+        padding-inline: 2px;
+        font-size: 13px;
+    }
+
+    #export {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    #export .group {
+        flex-wrap: nowrap;
+    }
+
+    #export .field {
         flex: 1;
+        min-width: 0;
+    }
+
+    #export .btn {
+        margin: 0;
+        padding-inline: 8px;
+    }
+
+    #length {
+        grid-column: 1 / -1;
+        order: 1;
+    }
+
+    /* Everything in this line has another place here */
+    .line:has(> #transport) {
+        display: contents;
+    }
+
+    #picked {
+        gap: 8px;
+    }
+
+    #pickedChord {
+        flex: 1 1 55%;
+    }
+
+    #picked .btn {
+        flex: 1 1 25%;
+    }
+
+    #synth .line {
+        gap: 8px;
+    }
+
+    #synth #trackName {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    #synth #preset {
+        flex: 1;
+        min-width: 0;
+    }
+
+    #synthParts select {
+        margin-block: 3px;
     }
 
     #synth, #drumPanel, #padPanel {
@@ -1268,29 +1478,137 @@ input[type="range"] {
         padding: 5px 8px;
     }
 
-    /* The sections in one row that goes on to the right, so that the grid is not far down */
+    /* The sections to choose from, and the rest of the song under Edit song */
+    #song {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 0 0;
+        border: 0;
+        border-top: 1px solid var(--line);
+        border-radius: 0;
+    }
+
+    #song h2, #song h3 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    #song h2 {
+        flex: 1;
+        order: 1;
+        font-size: 16px;
+    }
+
+    #song h3 {
+        flex: 1 1 100%;
+        margin-top: 6px;
+        color: var(--dim);
+    }
+
+    #song .line:not(#placeLine) {
+        display: contents;
+    }
+
+    #song #playSong, #editSong {
+        order: 1;
+    }
+
+    /* Only the Play at the bottom is orange */
+    #song #playSong {
+        background: var(--raised);
+        border-color: var(--line);
+        color: var(--text);
+        font-weight: 400;
+    }
+
     #sectionsLabel {
         display: none;
     }
 
-    #sections {
+    #sections, #order {
         flex: 1 1 100%;
         flex-wrap: nowrap;
         min-width: 0;
+        padding-right: 28px;
         overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+        mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    }
+
+    #sections {
+        order: 2;
     }
 
     #sections .btn {
         flex: none;
     }
 
-    #song:not(.more) #sections {
-        flex: none;
+    #song:not(.editing) :is(h3, #sectionName, #bars, #rise, #removeSection, #order, #addPlace, #songLength, #placeLine,
+        #addSection, #inspireSong, #arrange) {
+        display: none;
     }
 
-    #order {
-        flex-basis: 100%;
-        order: 1;
+    #sectionTitle, #sectionName, #bars, #rise, #removeSection {
+        order: 3;
+    }
+
+    #song #sectionName {
+        flex: 1 1 50%;
+        min-width: 0;
+    }
+
+    #song #bars, #rise, #removeSection, #addSection, #inspireSong {
+        flex: 1 1 30%;
+    }
+
+    #orderTitle, #order, #addPlace, #songLength, #placeLine {
+        order: 4;
+    }
+
+    /* There is an order only when there are several sections */
+    #song:not(.more) #orderTitle {
+        display: none;
+    }
+
+    #addPlace {
+        flex: 0 1 auto;
+    }
+
+    #placeLine {
+        flex: 1 1 100%;
+    }
+
+    #song #placeLine {
+        gap: 6px;
+        margin: 0;
+    }
+
+    #placeName {
+        flex: 1 1 100%;
+    }
+
+    #placeLine .btn {
+        flex: 1 1 auto;
+        padding-inline: 6px;
+    }
+
+    #makeTitle, #addSection, #inspireSong, #arrange {
+        order: 5;
+    }
+
+    #song #arrange {
+        flex: 1 1 100%;
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    #form {
+        flex: 1;
     }
 
     /* Play is always within reach of the thumb */
@@ -1359,6 +1677,18 @@ input[type="range"] {
 
 /* Six buttons in a row on the narrowest phones */
 @media (max-width: 380px) {
+    #more #quantizing {
+        flex-wrap: wrap;
+    }
+
+    #more #quantizeNow {
+        flex: 1 1 100%;
+    }
+
+    #addTracks {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     #transport,
     #transport #steps {
         gap: 4px;
@@ -1396,10 +1726,10 @@ input[type="range"] {
             </div>
         </div>
 
-        <div class="line">
+        <div class="line" id="settings">
             <div class="group" title="Only the notes of this key are shown. Changing it moves the melody along.">
                 <label for="root">Key</label>
-                <select class="field" id="root"></select>
+                <select class="field" id="root" aria-label="Key"></select>
                 <select class="field" id="scale" aria-label="Major or minor">
                     <option value="major">major</option>
                     <option value="minor">minor</option>
@@ -1412,7 +1742,7 @@ input[type="range"] {
             </div>
             <div class="group" title="Beats in a bar">
                 <label for="meter">Beat</label>
-                <select class="field" id="meter">
+                <select class="field" id="meter" aria-label="Beats in a bar">
                     <option>4/4</option>
                     <option>3/4</option>
                     <option>6/8</option>
@@ -1439,9 +1769,15 @@ input[type="range"] {
                 <button class="btn" id="higher" title="The whole melody an octave up">Higher</button>
             </div>
             <button class="btn" id="clear">Clear all notes</button>
+            <div class="group small" id="clickVolume"><label for="volume">Click</label></div>
         </div>
 
         <div id="song" role="group" aria-label="Song">
+            <h2 class="small" id="songTitle">Song</h2>
+            <button class="btn small" id="editSong" aria-expanded="false" aria-controls="song">Edit song</button>
+            <h3 class="small" id="sectionTitle">Open section</h3>
+            <h3 class="small" id="orderTitle">Order in the song</h3>
+            <h3 class="small" id="makeTitle">Make more</h3>
             <div class="line">
                 <span class="dim" id="sectionsLabel">Sections</span>
                 <div class="group" id="sections"></div>
@@ -1519,7 +1855,7 @@ input[type="range"] {
                 <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
                 <div id="beats" aria-hidden="true"></div>
             </div>
-            <div class="group" title="Moves what you record to the nearest beat">
+            <div class="group" id="quantizing" title="Moves what you record to the nearest beat">
                 <label for="quantize">Quantize</label>
                 <select class="field" id="quantize">
                     <option value="4">Quarters</option>
@@ -1537,80 +1873,95 @@ input[type="range"] {
             <div class="group track" id="melodyCard">
                 <button class="btn" id="melodyOn">Melody</button>
                 <input id="melodyVolume" type="range" min="5" max="100" aria-label="Melody volume">
-                <button class="btn mute" id="melodyMute" title="Silence this track, in every section">Mute</button>
-                <button class="btn solo" id="melodySolo" title="Hear only this track, and others with Solo on">Solo</button>
-                <button class="btn" id="melodySound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
-                <select class="field" id="style" data-only aria-label="Melody style" title="The kind of melody that Inspire melody and Inspire me make"></select>
-                <button class="btn" id="melodyInspire" title="A random melody in this style that follows the chords, or goes on from the notes you have. The same as Inspire me beside Play">Inspire melody</button>
-                <button class="btn" id="melodyRemove" hidden>Remove</button>
+                <button class="btn mute" id="melodyMute" title="Silence this track, in every section">M<span>ute</span></button>
+                <button class="btn solo" id="melodySolo" title="Hear only this track, and others with Solo on">S<span>olo</span></button>
+                <button class="btn small unfold" id="melodyMore" aria-expanded="false" aria-label="More for Melody"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+                <div class="rest">
+                    <button class="btn" id="melodySound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
+                    <select class="field" id="style" data-only aria-label="Melody style" title="The kind of melody that Inspire melody and Inspire me make"></select>
+                    <button class="btn" id="melodyInspire" title="A random melody in this style that follows the chords, or goes on from the notes you have. The same as Inspire me beside Play">Inspire melody</button>
+                    <button class="btn" id="melodyRemove" hidden>Remove</button>
+                </div>
             </div>
             <div class="group track" id="chordsCard">
                 <button class="btn" id="chordsOn">Chords</button>
                 <input id="chordsVolume" type="range" min="5" max="100" aria-label="Chords volume">
-                <button class="btn mute" id="chordsMute" title="Silence this track, in every section">Mute</button>
-                <button class="btn solo" id="chordsSolo" title="Hear only this track, and others with Solo on">Solo</button>
-                <button class="btn" id="chordsSound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
-                <select class="field" id="chordsOctave" title="Moves this track up or down">
-                    <option value="1">Octave up</option>
-                    <option value="0">Normal octave</option>
-                    <option value="-1">Octave down</option>
-                </select>
-                <select class="field" id="chordsFollows" title="Which chords this track plays" hidden></select>
-                <select class="field" id="chordStyle" data-only aria-label="Chord style" title="The kind of chords that Inspire chords and Suggest chords make, and how often they change"></select>
-                <button class="btn" id="suggest" data-only title="The chords of this style that fit the melody best">Suggest chords</button>
-                <button class="btn" id="inspireChords" data-only title="A random progression in this style, one that suits the melody if there is one. Press again for another">Inspire chords</button>
-                <button class="btn" id="openPads" data-only aria-expanded="false" aria-controls="padPanel" title="Play the chords of the key live, and record them">Chord pads</button>
-                <button class="btn" id="noChords" data-only>Clear</button>
-                <button class="btn" id="chordsRemove" hidden>Remove</button>
+                <button class="btn mute" id="chordsMute" title="Silence this track, in every section">M<span>ute</span></button>
+                <button class="btn solo" id="chordsSolo" title="Hear only this track, and others with Solo on">S<span>olo</span></button>
+                <button class="btn small unfold" id="chordsMore" aria-expanded="false" aria-label="More for Chords"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+                <div class="rest">
+                    <button class="btn" id="chordsSound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
+                    <select class="field" id="chordsOctave" title="Moves this track up or down">
+                        <option value="1">Octave up</option>
+                        <option value="0">Normal octave</option>
+                        <option value="-1">Octave down</option>
+                    </select>
+                    <select class="field" id="chordsFollows" title="Which chords this track plays" hidden></select>
+                    <select class="field" id="chordStyle" data-only aria-label="Chord style" title="The kind of chords that Inspire chords and Suggest chords make, and how often they change"></select>
+                    <button class="btn" id="suggest" data-only title="The chords of this style that fit the melody best">Suggest chords</button>
+                    <button class="btn" id="inspireChords" data-only title="A random progression in this style, one that suits the melody if there is one. Press again for another">Inspire chords</button>
+                    <button class="btn" id="openPads" data-only aria-expanded="false" aria-controls="padPanel" title="Play the chords of the key live, and record them">Chord pads</button>
+                    <button class="btn" id="noChords" data-only>Clear</button>
+                    <button class="btn" id="chordsRemove" hidden>Remove</button>
+                </div>
             </div>
             <div class="group track" id="arpCard" title="Plays the notes of the chords one by one">
                 <button class="btn" id="arpOn">Arpeggio</button>
                 <input id="arpVolume" type="range" min="5" max="100" aria-label="Arpeggio volume">
-                <button class="btn mute" id="arpMute" title="Silence this track, in every section">Mute</button>
-                <button class="btn solo" id="arpSolo" title="Hear only this track, and others with Solo on">Solo</button>
-                <button class="btn" id="arpSound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
-                <select class="field" id="arpPattern">
-                    <option value="up">Up</option>
-                    <option value="down">Down</option>
-                    <option value="updown">Up and down</option>
-                    <option value="broken">Broken</option>
-                </select>
-                <select class="field" id="arpRate">
-                    <option value="4">Quarters</option>
-                    <option value="2">Eighths</option>
-                    <option value="1">Sixteenths</option>
-                </select>
-                <select class="field" id="arpLength" title="How many notes the pattern has before it repeats. It starts again at each bar and each new chord"></select>
-                <select class="field" id="arpOctave" title="Moves this track up or down">
-                    <option value="1">Octave up</option>
-                    <option value="0">Normal octave</option>
-                    <option value="-1">Octave down</option>
-                </select>
-                <select class="field" id="arpFollows" title="Which chords this arpeggio plays" hidden></select>
-                <button class="btn" id="arpRemove" hidden>Remove</button>
+                <button class="btn mute" id="arpMute" title="Silence this track, in every section">M<span>ute</span></button>
+                <button class="btn solo" id="arpSolo" title="Hear only this track, and others with Solo on">S<span>olo</span></button>
+                <button class="btn small unfold" id="arpMore" aria-expanded="false" aria-label="More for Arpeggio"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+                <div class="rest">
+                    <button class="btn" id="arpSound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
+                    <select class="field" id="arpPattern">
+                        <option value="up">Up</option>
+                        <option value="down">Down</option>
+                        <option value="updown">Up and down</option>
+                        <option value="broken">Broken</option>
+                    </select>
+                    <select class="field" id="arpRate">
+                        <option value="4">Quarters</option>
+                        <option value="2">Eighths</option>
+                        <option value="1">Sixteenths</option>
+                    </select>
+                    <select class="field" id="arpLength" title="How many notes the pattern has before it repeats. It starts again at each bar and each new chord"></select>
+                    <select class="field" id="arpOctave" title="Moves this track up or down">
+                        <option value="1">Octave up</option>
+                        <option value="0">Normal octave</option>
+                        <option value="-1">Octave down</option>
+                    </select>
+                    <select class="field" id="arpFollows" title="Which chords this arpeggio plays" hidden></select>
+                    <button class="btn" id="arpRemove" hidden>Remove</button>
+                </div>
             </div>
             <div class="group track" id="bassCard" title="Plays a bass line from the chords">
                 <button class="btn" id="bassOn">Bass</button>
                 <input id="bassVolume" type="range" min="5" max="100" aria-label="Bass volume">
-                <button class="btn mute" id="bassMute" title="Silence this track, in every section">Mute</button>
-                <button class="btn solo" id="bassSolo" title="Hear only this track, and others with Solo on">Solo</button>
-                <button class="btn" id="bassSound" aria-expanded="false" aria-controls="synth" title="Slap bass, upright bass and others, or shape one of your own"></button>
-                <select class="field" id="bassPattern" title="How the bass moves between the notes of the chords"></select>
-                <select class="field" id="bassOctave" title="Moves this track up">
-                    <option value="1">Octave up</option>
-                    <option value="0">Normal octave</option>
-                </select>
-                <select class="field" id="bassFollows" title="Which chords this bass plays" hidden></select>
-                <button class="btn" id="bassRemove" hidden>Remove</button>
+                <button class="btn mute" id="bassMute" title="Silence this track, in every section">M<span>ute</span></button>
+                <button class="btn solo" id="bassSolo" title="Hear only this track, and others with Solo on">S<span>olo</span></button>
+                <button class="btn small unfold" id="bassMore" aria-expanded="false" aria-label="More for Bass"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+                <div class="rest">
+                    <button class="btn" id="bassSound" aria-expanded="false" aria-controls="synth" title="Slap bass, upright bass and others, or shape one of your own"></button>
+                    <select class="field" id="bassPattern" title="How the bass moves between the notes of the chords"></select>
+                    <select class="field" id="bassOctave" title="Moves this track up">
+                        <option value="1">Octave up</option>
+                        <option value="0">Normal octave</option>
+                    </select>
+                    <select class="field" id="bassFollows" title="Which chords this bass plays" hidden></select>
+                    <button class="btn" id="bassRemove" hidden>Remove</button>
+                </div>
             </div>
             <div class="group track" id="drumsCard">
                 <button class="btn" id="drumsOn">Drums</button>
                 <input id="drumsVolume" type="range" min="5" max="100" aria-label="Drums volume">
-                <button class="btn mute" id="drumsMute" title="Silence this track, in every section">Mute</button>
-                <button class="btn solo" id="drumsSolo" title="Hear only this track, and others with Solo on">Solo</button>
-                <select class="field" id="drumTemplate" aria-label="Drum template" title="A ready-made pattern to use or to change"></select>
-                <button class="btn" id="inspireDrums" title="Random drums with a fill at the end, that suit the melody if there is one. Press again for others">Inspire drums</button>
-                <button class="btn" id="editDrums" aria-expanded="false" aria-controls="drumPanel" title="Change the pattern and choose the drum kit">Edit drums</button>
+                <button class="btn mute" id="drumsMute" title="Silence this track, in every section">M<span>ute</span></button>
+                <button class="btn solo" id="drumsSolo" title="Hear only this track, and others with Solo on">S<span>olo</span></button>
+                <button class="btn small unfold" id="drumsMore" aria-expanded="false" aria-label="More for Drums"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+                <div class="rest">
+                    <select class="field" id="drumTemplate" aria-label="Drum template" title="A ready-made pattern to use or to change"></select>
+                    <button class="btn" id="inspireDrums" title="Random drums with a fill at the end, that suit the melody if there is one. Press again for others">Inspire drums</button>
+                    <button class="btn" id="editDrums" aria-expanded="false" aria-controls="drumPanel" title="Change the pattern and choose the drum kit">Edit drums</button>
+                </div>
             </div>
         </div>
 
@@ -3996,6 +4347,7 @@ function makeTrack(name, before) {
     const kind = kindOf(name);
     const card = $(kind + "Card").cloneNode(true);
     card.querySelectorAll("[data-only]").forEach(e => e.remove());
+    unfoldCard(card, false);
 
     for (const e of [card, ...card.querySelectorAll("[id]")]) {
         e.id = name + e.id.slice(kind.length);
@@ -4011,6 +4363,12 @@ function makeTrack(name, before) {
     }
 
     wireTrack(name);
+}
+
+// On a small screen a card is one row until it is unfolded
+function unfoldCard(card, open) {
+    card.classList.toggle("open", open);
+    card.querySelector(".unfold").setAttribute("aria-expanded", open);
 }
 
 // The cards of the tracks, one for each there is
@@ -5808,7 +6166,7 @@ function play(from = startTick, recording = false, until = null, place = -1) {
     playing.timer = setInterval(schedule, 25);
     playing.frame = requestAnimationFrame(follow);
     $("play").textContent = "Stop";
-    $("playSong").textContent = place < 0 ? "Play song" : "Stop";
+    $("playSong").textContent = place < 0 ? "Play song" : "Stop song";
 }
 
 function stop() {
@@ -7516,6 +7874,15 @@ $("clearDrums").onclick = () => changeDrums({hits: {}});
 
 /* ------------------------------------------------------------ the song */
 
+// Bring one of a row that goes on to the right to the middle of what is seen
+function centre(row, e) {
+    const {offsetLeft, offsetWidth} = e ?? {offsetLeft: 0, offsetWidth: 0};
+    row.scrollLeft = offsetLeft - row.offsetLeft - (row.clientWidth - offsetWidth) / 2;
+}
+
+// The section that was open when they were last drawn
+let drawnSection = null;
+
 // The place in the order that is picked, or -1
 let pickedPlace = -1;
 
@@ -7532,6 +7899,13 @@ function drawSong() {
         b.onclick = () => openSection(s.id);
         return b;
     }));
+
+    // Not each time, as the row may have been scrolled by hand
+    if (drawnSection !== melody.id + section) {
+        drawnSection = melody.id + section;
+        centre($("sections"), $("sections").querySelector("[aria-pressed=true]"));
+    }
+
     $("addSection").disabled = sections.length >= MOST_SECTIONS;
 
     if (document.activeElement !== $("sectionName")) {
@@ -7575,8 +7949,7 @@ function markPlace(place) {
     } else if (playing.shownPlace !== place) {
         playing.shownPlace = place;
         [...$("order").children].forEach((e, i) => e.classList.toggle("on", i === place));
-        const {offsetLeft, offsetWidth} = $("order").children[place] ?? {offsetLeft: 0, offsetWidth: 0};
-        $("order").scrollLeft = offsetLeft - $("order").offsetLeft - ($("order").clientWidth - offsetWidth) / 2;
+        centre($("order"), $("order").children[place]);
     }
 }
 
@@ -8524,6 +8897,7 @@ function drawMarks() {
             $(name + id).setAttribute("aria-label", id + " " + soundName(name));
         }
 
+        $(name + "More").setAttribute("aria-label", "More for " + soundName(name));
         $(name + "Card").classList.toggle("silenced", isSilenced(name));
 
         if (lane) {
@@ -8576,6 +8950,7 @@ function letBeHeard(name) {
 function wireMarks(name) {
     $(name + "Mute").onclick = () => toggleMark("mute", name);
     $(name + "Solo").onclick = () => toggleMark("solo", name);
+    $(name + "More").onclick = () => unfoldCard($(name + "Card"), !$(name + "Card").classList.contains("open"));
 }
 
 // A bass has nothing to play without chords, so offer some
@@ -8778,6 +9153,11 @@ $("moreButton").onclick = () => {
     $("moreButton").setAttribute("aria-expanded", !$("more").hidden);
 };
 
+$("editSong").onclick = () => {
+    const open = $("song").classList.toggle("editing");
+    $("editSong").setAttribute("aria-expanded", open);
+};
+
 // A long press plays only the bar that is pressed. On an iPhone the first sound can
 // only begin when the finger is lifted
 let barHeard = false;
@@ -8951,16 +9331,29 @@ window.addEventListener("keyup", e => {
 
 new ResizeObserver(() => melody && !drag && draw()).observe($("scroll"));
 
-// Undo and redo are beside the name on a large screen, and always in reach beside Play on a small one
+// What has another place on a small screen: undo and redo are always in reach beside Play, and
+// what is seldom changed is under More. A mark is left where each belongs on a large one
 const smallScreen = matchMedia("(max-width: 800px), (max-height: 500px)");
-const besideName = $("steps").parentElement;
+const moved = [["steps", "transport"], ["volume", "clickVolume"], ["quantizing", "more"]].map(([id, to]) => {
+    const mark = document.createComment(id);
+    $(id).before(mark);
+    return {mark, e: $(id), to: $(to)};
+});
 
-function placeSteps() {
-    (smallScreen.matches ? $("transport") : besideName).append($("steps"));
+function placeParts() {
+
+    for (const {mark, e, to} of moved) {
+
+        if (smallScreen.matches) {
+            to.append(e);
+        } else {
+            mark.after(e);
+        }
+    }
 }
 
-placeSteps();
-smallScreen.addEventListener("change", placeSteps);
+placeParts();
+smallScreen.addEventListener("change", placeParts);
 
 // A tablet may get a mouse, or lose it
 fingers.addEventListener("change", () => melody && !drag && draw());
