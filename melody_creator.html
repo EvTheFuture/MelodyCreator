@@ -4879,6 +4879,9 @@ $("grid").addEventListener("keydown", e => {
 
 /* ------------------------------------------------------------ sound */
 
+// How loud everything is together, the same when it plays and in the export
+const OUTPUT_LEVEL = 0.55;
+
 let audio = null;
 let speaker = null;
 
@@ -4940,7 +4943,7 @@ function makeAudio() {
     audio = old ? new AudioContext({sampleRate: 48000 - audioCount % 100}) : new AudioContext();
     audioCount++;
     speaker = audio.createGain();
-    speaker.gain.value = 0.55;
+    speaker.gain.value = OUTPUT_LEVEL;
     speaker.connect(audio.destination);
     audioMade = audioMoved = performance.now();
     audioClock = audio.currentTime;
@@ -6512,10 +6515,15 @@ async function deliver(id, blob, name) {
     }
 }
 
-// The tracks without the metronome, as a 16 bit mono WAV
+// The tracks without the metronome, as a 16 bit mono WAV. It is as loud as when
+// the page plays them, so that the file sounds the same and tracks exported one
+// by one fit together
 async function renderWav() {
     const {alone, song, parts, seconds} = exportPlan();
-    const rate = 44100;
+
+    // As the output has it, since noise is a little brighter or darker at another
+    // rate. Close to 48000 for those made anew, and no more, as an MP3 can't have it
+    const rate = audio?.sampleRate === 44100 ? 44100 : 48000;
     const tail = longestTail([...new Set(parts.map(p => p.track))]);
     const long = tickSeconds();
     const sound = new Float32Array(Math.ceil((seconds + tail) * rate));
@@ -6540,7 +6548,9 @@ async function renderWav() {
         const mixer = makeMixer(ctx, ctx.destination);
 
         for (const [name, gain] of Object.entries(mixer)) {
-            gain.gain.value = alone ? 1 : trackLevel(name, null, song);
+            // The melody alone is heard also when it is off or muted
+            gain.gain.value = OUTPUT_LEVEL * (alone && name === gridTrack()
+                ? melody.tracks[name].volume / 100 * headroom() : trackLevel(name, null, song));
         }
 
         for (const p of some) {
@@ -6560,12 +6570,6 @@ async function renderWav() {
         }
     }
 
-    let peak = 0;
-
-    for (const value of sound) {
-        peak = Math.max(peak, Math.abs(value));
-    }
-
     const view = new DataView(new ArrayBuffer(44 + sound.length * 2));
     const write = (at, text) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
 
@@ -6582,9 +6586,8 @@ async function renderWav() {
     write(36, "data");
     view.setUint32(40, sound.length * 2, true);
 
-    // Raised to just under the loudest there is
-    const level = peak ? 0.89 / peak * 32767 : 0;
-    sound.forEach((value, i) => view.setInt16(44 + i * 2, Math.round(value * level), true));
+    // What is too loud is cut off, as the output does when it plays
+    sound.forEach((value, i) => view.setInt16(44 + i * 2, Math.round(clamp(value, -1, 1) * 32767), true));
 
     return new Blob([view], {type: "audio/wav"});
 }

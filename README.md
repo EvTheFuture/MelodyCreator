@@ -201,8 +201,8 @@ Every track, the drums too, has **Mute** and **Solo** beside its volume. They wo
 - They are the same in every section, and are saved with the melody. Undo leaves them alone. The button with the name of
   the track is instead for whether it takes part in the open section.
 - The export follows them too. To get each track as a file of its own, press Solo on one, export, and go on with the next.
-  The files have the same number of bars, so they fit on top of each other, and the track is in the file name. Each MP3 is
-  made as loud as it can be, so set the balance between them again where you put them together.
+  The files have the same number of bars, so they fit on top of each other, and the track is in the file name. Each
+  track is as loud as it is in the whole, so the balance between them is kept where you put them together.
 - Inspire me, Inspire chords, Inspire drums and the drum templates make their own track heard again.
 
 ## Sounds
@@ -244,4 +244,5 @@ sections begin.
 
 The export has the tracks you hear, without those that are off or muted, or only the melody on the grid. It never has
 the metronome. In the MIDI file each track is its own. Empty bars at the end are left out. **Repeat** makes a
-short melody longer. In 6/8 the tempo counts two beats to a bar.
+short melody longer. The MP3 sounds as when you press Play, and is as loud, so the volume of each track counts there too.
+In 6/8 the tempo counts two beats to a bar.
