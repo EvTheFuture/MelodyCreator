@@ -25,7 +25,6 @@
     --ruler: 24px;
     --names: 62px;
     --chords: 37px;
-    --drum: 20px;
     color-scheme: dark;
 }
 
@@ -718,131 +717,6 @@ input[type="range"] {
     margin-bottom: 4px;
 }
 
-/* ------------------------------------------------------------ the drums */
-
-#drumPanel {
-    margin-bottom: 14px;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-}
-
-#drumPanel h2 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-}
-
-#drumPanel p {
-    margin: 10px 0 0;
-}
-
-#drumBoard {
-    display: grid;
-    grid-template-columns: 76px minmax(0, 1fr);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    overflow: hidden;
-}
-
-#drumNames {
-    padding-top: var(--row);
-    background: var(--desk);
-    border-right: 1px solid var(--line-strong);
-}
-
-#drumNames button {
-    display: block;
-    width: 100%;
-    height: var(--row);
-    padding: 0 0 0 8px;
-    background: none;
-    border: 0;
-    color: var(--dim);
-    font-size: 13px;
-    text-align: left;
-    white-space: nowrap;
-}
-
-#drumNames button:hover {
-    background: var(--raised);
-    color: var(--text);
-}
-
-#drumScroll {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-}
-
-#drumGrid {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-    grid-auto-rows: var(--row);
-    min-width: calc(var(--columns) * var(--drum));
-}
-
-#drumGrid span {
-    padding: 3px 0 0 4px;
-    background: var(--desk);
-    color: var(--dim);
-    font-size: 12px;
-}
-
-#drumGrid button {
-    position: relative;
-    min-width: 0;
-    padding: 0;
-    background: none;
-    border: 0;
-    border-top: 1px solid #212b38;
-    border-left: 1px solid #1d2632;
-}
-
-#drumGrid .beat {
-    border-left-color: #3a485c;
-}
-
-#drumGrid .bar {
-    border-left: 1px solid #5a6c85;
-}
-
-#drumGrid button:hover {
-    background: var(--raised);
-}
-
-#drumGrid button:focus-visible {
-    outline-offset: -2px;
-}
-
-/* A soft hit is a smaller mark, so that it is not told by its colour alone */
-#drumGrid button::after {
-    content: "";
-    position: absolute;
-    inset: 2px;
-    border-radius: 4px;
-}
-
-#drumGrid [data-hit="x"]::after {
-    background: var(--good);
-}
-
-#drumGrid [data-hit="o"]::after {
-    inset: 30% 22%;
-    background: var(--good);
-    opacity: 0.65;
-}
-
-#drumHead {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    background: var(--steel);
-    opacity: 0.2;
-    pointer-events: none;
-}
-
 #record[aria-pressed="true"] {
     background: var(--bad);
     border-color: var(--bad);
@@ -905,6 +779,39 @@ input[type="range"] {
 
 .note.on {
     background: #ffd9b3;
+}
+
+/* Drums are hit, and not held. A finger scrolls from them as from an empty square */
+.note.hit {
+    background: var(--good);
+    cursor: pointer;
+    touch-action: auto;
+}
+
+/* A soft hit is a smaller mark, so that it is not told by its colour alone */
+.note.soft {
+    background: linear-gradient(var(--good), var(--good)) center / 60% 45% no-repeat, rgba(134, 211, 166, 0.2);
+}
+
+.note.hit.on {
+    background-color: #d5f5e1;
+}
+
+/* What is there because the pattern is played again */
+.note.again {
+    opacity: 0.6;
+}
+
+/* The names of the drums are longer than those of the notes */
+#board.drums {
+    --names: 86px;
+}
+
+#names .drum {
+    grid-template-columns: 20px 1fr;
+    padding-left: 7px;
+    text-align: left;
+    white-space: nowrap;
 }
 
 .note i {
@@ -1110,7 +1017,6 @@ input[type="range"] {
         --row: 32px;
         --ruler: 32px;
         --chords: 48px;
-        --drum: 32px;
     }
 
     #board.tall {
@@ -1208,8 +1114,16 @@ input[type="range"] {
         --names: 56px;
     }
 
+    #board.drums {
+        --names: 64px;
+    }
+
     #names button {
         display: block;
+    }
+
+    #names .drum {
+        padding-left: 4px;
     }
 
     #names small, #pads small {
@@ -1313,9 +1227,25 @@ input[type="range"] {
         flex: 1 0 auto;
     }
 
-    #own span {
+    #own > span {
         flex: 1 1 0;
         min-width: 0;
+    }
+
+    /* Three equal columns under the words */
+    #own:has(#drumTools:not([hidden])) > span {
+        flex-basis: 100%;
+    }
+
+    #drumTools:not([hidden]) {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        width: 100%;
+    }
+
+    #drumTools .btn {
+        padding-inline: 4px;
     }
 
     .small {
@@ -1540,7 +1470,7 @@ input[type="range"] {
         margin-block: 3px;
     }
 
-    #synth, #drumPanel, #padPanel {
+    #synth, #padPanel {
         scroll-margin-bottom: calc(80px + env(safe-area-inset-bottom));
     }
 
@@ -1897,6 +1827,11 @@ input[type="range"] {
             <span class="dim" id="ownText"></span>
             <button class="btn" id="startEmpty" title="Take away the notes made from the chords, to draw this track from nothing">Start empty</button>
             <button class="btn" id="followChords" title="Let this track make its notes from the chords again">Follow the chords</button>
+            <div class="group" id="drumTools">
+                <select class="field" id="kit" aria-label="Drum kit" title="The sound of the drums"></select>
+                <select class="field" id="drumBars" aria-label="Length of the drum pattern" title="How long the pattern is before it is played again. A change in one bar is made in every repeat of it"></select>
+                <button class="btn" id="clearDrums">Clear drums</button>
+            </div>
         </div>
 
         <div id="board">
@@ -1907,7 +1842,7 @@ input[type="range"] {
                 <div id="chords" class="chordLane"></div>
                 <div id="arp" class="arpLane"></div>
                 <div id="bass" class="arpLane"></div>
-                <div id="drumLane" title="Click to change the drums"></div>
+                <div id="drumLane" title="Click to put the drums on the grid"></div>
                 <div id="head"></div>
             </div>
         </div>
@@ -2044,7 +1979,7 @@ input[type="range"] {
                 <div class="rest">
                     <select class="field" id="drumTemplate" aria-label="Drum template" title="A ready-made pattern to use or to change"></select>
                     <button class="btn" id="inspireDrums" title="Random drums with a fill at the end, that suit the melody if there is one. Press again for others">Inspire drums</button>
-                    <button class="btn" id="editDrums" aria-expanded="false" aria-controls="drumPanel" title="Change the pattern and choose the drum kit">Edit drums</button>
+                    <button class="btn" id="editDrums" title="Put the drums on the grid, to change the pattern and choose the kit">Edit drums</button>
                 </div>
             </div>
         </div>
@@ -2066,32 +2001,6 @@ input[type="range"] {
                 <button class="btn push" id="closeSynth">Close</button>
             </div>
             <div id="synthParts"></div>
-        </div>
-
-        <div id="drumPanel" hidden>
-            <div class="line">
-                <h2>Drums</h2>
-                <div class="group">
-                    <label for="kit">Kit</label>
-                    <select class="field" id="kit"></select>
-                </div>
-                <div class="group" title="The pattern is repeated through the melody">
-                    <label for="drumBars">Pattern</label>
-                    <select class="field" id="drumBars">
-                        <option value="1">1 bar</option>
-                        <option value="2">2 bars</option>
-                        <option value="4">4 bars</option>
-                        <option value="8">8 bars</option>
-                    </select>
-                </div>
-                <button class="btn" id="clearDrums">Clear drums</button>
-                <button class="btn push" id="closeDrums">Close</button>
-            </div>
-            <div id="drumBoard">
-                <div id="drumNames"></div>
-                <div id="drumScroll"><div id="drumGrid"></div></div>
-            </div>
-            <p class="dim">Press a square for a hit, again for a soft one, and once more to remove it. <span id="drumTempo"></span></p>
         </div>
 
         <div class="line" id="export">
@@ -2252,7 +2161,7 @@ const BASS_PATTERNS = {
 const BASS_LOWEST = 28;
 
 // How many octaves a track of each kind can be moved down and up
-const OCTAVES = {melody: [-1, 2], chords: [-1, 1], arp: [-1, 1], bass: [0, 1]};
+const OCTAVES = {melody: [-1, 2], chords: [-1, 1], arp: [-1, 1], bass: [0, 1], drums: [0, 0]};
 
 // How welcome each chord of the key is when chords are suggested
 const LIKED = {
@@ -2763,10 +2672,11 @@ function inOrder(tracks) {
     return Object.fromEntries(names.map(name => [name, tracks[name]]));
 }
 
-// The track that is on the grid, which is the one that is edited and recorded
+// The track that is on the grid, which is the one that is edited and recorded. It can
+// be the drums too, which are not among the tracks
 function gridTrack(m = melody) {
     const {grid} = m.settings;
-    return Object.hasOwn(m.tracks, grid) ? grid : "melody";
+    return grid === "drums" || Object.hasOwn(m.tracks, grid) ? grid : "melody";
 }
 
 // The melody that Inspire me makes and that is exported alone: the one on the
@@ -2780,6 +2690,10 @@ function melodyTrack(m = melody) {
 // notes from the chords, until it has notes of its own in "drawn"
 function notesOf(name = gridTrack(), m = melody) {
 
+    if (name === "drums") {
+        return hitNotes(m);
+    }
+
     if (kindOf(name) !== "melody") {
         return m.tracks[name].drawn ?? madeNotes(name, m);
     }
@@ -2788,17 +2702,22 @@ function notesOf(name = gridTrack(), m = melody) {
 }
 
 function octaveOf(name = gridTrack(), m = melody) {
+
+    if (name === "drums") {
+        return 0;
+    }
+
     return name === "melody" ? m.octave : m.tracks[name].octave;
 }
 
 // Whether a track has notes of its own in place of those made from the chords
 function isDrawn(name, m = melody) {
-    return Boolean(m.tracks[name].drawn);
+    return name === "drums" || Boolean(m.tracks[name].drawn);
 }
 
 // Whether several notes can sound at a time on a track
 function hasChordNotes(name) {
-    return ["chords", "arp"].includes(kindOf(name));
+    return ["chords", "arp", "drums"].includes(kindOf(name));
 }
 
 // Other notes or another octave for a track, as a change
@@ -2806,6 +2725,10 @@ function trackParts(parts, name = gridTrack()) {
 
     if (name === "melody") {
         return parts;
+    }
+
+    if (name === "drums") {
+        return {drums: {...melody.drums, hits: hitsOf(parts.notes)}};
     }
 
     const track = melody.tracks[name];
@@ -3165,7 +3088,7 @@ function readMelody(raw) {
     settings.style = saved.style === "" || Object.hasOwn(MELODY_STYLES, saved.style) ? saved.style : "";
     settings.chordStyle = Object.hasOwn(CHORD_STYLES, saved.chordStyle) ? saved.chordStyle : "";
     settings.form = Object.hasOwn(FORMS, saved.form) ? saved.form : "";
-    settings.grid = Object.hasOwn(tracks, saved.grid) ? saved.grid : "melody";
+    settings.grid = saved.grid === "drums" || Object.hasOwn(tracks, saved.grid) ? saved.grid : "melody";
     settings.padKind = Object.hasOwn(KINDS, saved.padKind) ? Number(saved.padKind) : 0;
     settings.padHold = saved.padHold === true;
     settings.padTrack = Object.hasOwn(tracks, saved.padTrack) ? saved.padTrack : "chords";
@@ -4525,15 +4448,20 @@ const fingers = matchMedia("(pointer: coarse)");
 // The height of a row, which the style sheet decides
 let rowHeight = 25;
 
+// How many ticks a square is. The drums are always in sixteenths
+function gridStep() {
+    return gridTrack() === "drums" ? 1 : melody.step;
+}
+
 function squareWidth() {
-    const squares = totalTicks() / melody.step;
-    const least = fingers.matches ? (melody.step === 1 ? 28 : 36) : melody.step === 1 ? 15 : 20;
+    const squares = totalTicks() / gridStep();
+    const least = fingers.matches ? (gridStep() === 1 ? 28 : 36) : gridStep() === 1 ? 15 : 20;
 
     return Math.max(least, $("scroll").clientWidth / squares);
 }
 
 function tickWidth() {
-    return squareWidth() / melody.step;
+    return squareWidth() / gridStep();
 }
 
 function draw() {
@@ -4557,6 +4485,7 @@ function draw() {
     $("higher").disabled = octaveOf() >= highest;
     drawSteps();
     drawSong();
+    $("step").disabled = gridTrack() === "drums";
     $("clear").disabled = $("quantizeNow").disabled = !notesOf().length;
     $("suggest").disabled = !allNotes(m).length;
     $("noChords").disabled = m.chords.every(c => c === null);
@@ -4591,11 +4520,11 @@ function drawTabs() {
     words.className = "dim";
     words.textContent = "On the grid";
 
-    tabs.replaceChildren(words, ...Object.keys(melody.tracks).map(name => {
+    tabs.replaceChildren(words, ...[...Object.keys(melody.tracks), "drums"].map(name => {
         const b = document.createElement("button");
         b.className = "btn";
-        b.textContent = trackName(name);
-        b.title = "See and change the notes of " + trackName(name);
+        b.textContent = soundName(name);
+        b.title = "See and change the notes of " + soundName(name);
         b.setAttribute("aria-pressed", name === shown);
         b.onclick = () => showOnGrid(name);
         return b;
@@ -4612,12 +4541,22 @@ function drawTabs() {
         tabs.scrollLeft = on.offsetLeft - 20;
     }
 
-    const follows = kindOf(shown) !== "melody";
+    const drums = shown === "drums";
+    const follows = !drums && kindOf(shown) !== "melody";
     const drawn = follows && isDrawn(shown);
     const any = follows && notesOf().length > 0;
-    $("own").hidden = !follows;
+    $("own").hidden = !follows && !drums;
+    $("drumTools").hidden = !drums;
     $("startEmpty").hidden = drawn || !any;
     $("followChords").hidden = !drawn;
+
+    if (drums) {
+        const {bars} = melody.drums;
+        $("ownText").textContent = (bars < melody.bars ? `Repeated every ${bars === 1 ? "bar" : bars + " bars"}. ` : "")
+            + "Press a hit again to make it soft, and once more to remove it.";
+        return;
+    }
+
     $("ownText").textContent = drawn ? "Your own notes." + (kindOf(shown) === "chords" ? " A chord you change gets new ones." : "")
         : any ? "Made from the chords. Change a note to make them your own." : "Draw notes here, or choose chords under the grid.";
 }
@@ -4771,7 +4710,7 @@ function laneTracks() {
 
 // The row that the first of the letter keys plays
 function firstKeyRow(name = gridTrack()) {
-    return {melody: 0, chords: 0, arp: 7, bass: -14}[kindOf(name)];
+    return {melody: 0, chords: 0, arp: 7, bass: -14, drums: 0}[kindOf(name)];
 }
 
 // The rows on the grid: two octaves, and more for a track that needs them. They do not
@@ -4783,6 +4722,11 @@ function fitRows() {
     const of = melody.id + name;
     const low = firstKeyRow(name);
     const high = low + ROWS - 1;
+
+    if (name === "drums") {
+        shownRows = {of, low: 0, high: DRUM_ROWS.length - 1};
+        return;
+    }
 
     if (kindOf(name) === "melody") {
         shownRows = {of, low, high};
@@ -4798,21 +4742,23 @@ function fitRows() {
 
 function drawBoard() {
     const names = [];
+    const drums = gridTrack() === "drums";
     fitRows();
+    $("board").classList.toggle("drums", drums);
     $("board").classList.toggle("tall", shownRows.high - shownRows.low >= ROWS);
     rowHeight = parseFloat(getComputedStyle($("board")).getPropertyValue("--row"));
 
     for (let row = shownRows.high; row >= shownRows.low; row--) {
         const b = document.createElement("button");
-        const root = row % 7 === 0;
+        const root = !drums && row % 7 === 0;
 
         const key = document.createElement("small");
         const letter = KEYS[row - firstKeyRow()]?.slice(3) ?? "";
         key.textContent = letter;
 
         // The octave number, on the key's own note only
-        b.append(key, noteName(row) + (root ? Math.floor(pitchOf(gridTrack(), row) / 12) - 1 : ""));
-        b.className = root ? "root" : "";
+        b.append(key, drums ? DRUMS[DRUM_ROWS[row]].label : noteName(row) + (root ? Math.floor(pitchOf(gridTrack(), row) / 12) - 1 : ""));
+        b.className = root ? "root" : drums ? "drum" : "";
         b.title = "Hear this note" + (letter ? " (" + letter + ")" : "");
         b.tabIndex = -1;
         playByName(b, row);
@@ -4835,7 +4781,11 @@ function drawBoard() {
         names.push(lane);
     }
 
-    const drumLane = document.createElement("div");
+    const drumLane = document.createElement("button");
+    drumLane.title = "Drums. Click to put them on the grid";
+    drumLane.tabIndex = -1;
+    drumLane.setAttribute("aria-pressed", drums);
+    drumLane.onclick = () => showOnGrid("drums");
     drumLane.className = "lane drums";
     drumLane.id = "drumLaneName";
     drumLane.textContent = "Drums";
@@ -4852,21 +4802,21 @@ function drawBoard() {
         const y = (shownRows.high - row) * rowHeight;
 
         // The rows of the key's own note are tinted
-        if (row % 7 === 0) {
+        if (!drums && row % 7 === 0) {
             lines += `<rect x="0" y="${y}" width="${width}" height="${rowHeight}" fill="#e5a46a" fill-opacity="0.09"/>`;
         }
 
         lines += `<path d="M0 ${y + 0.5}H${width}" stroke="#212b38"/>`;
     }
 
-    for (let tick = 0; tick < totalTicks(); tick += melody.step) {
+    for (let tick = 0; tick < totalTicks(); tick += gridStep()) {
         const colour = tick % meter.bar === 0 ? "#5a6c85" : tick % meter.beat === 0 ? "#2f3b4d" : "#1d2632";
 
         lines += `<path d="M${tick * tickWidth() + 0.5} 0V${height}" stroke="${colour}"/>`;
     }
 
     // The other melodies that are heard, behind the one that is edited
-    for (const name of tracksOf("melody").filter(name => name !== gridTrack() && melody.tracks[name].on)) {
+    for (const name of drums ? [] : tracksOf("melody").filter(name => name !== gridTrack() && melody.tracks[name].on)) {
         const up = rowOf(gridTrack(), pitchOf(name, 0));
 
         for (const n of heardNotes(melody, notesOf(name)).filter(n => n.d + up >= shownRows.low && n.d + up <= shownRows.high)) {
@@ -4878,7 +4828,8 @@ function drawBoard() {
     $("grid").style.width = $("ruler").style.width = width + "px";
     $("grid").style.height = height + "px";
     $("grid").innerHTML = `<svg aria-hidden="true">${lines}</svg><div id="notes"></div>`
-        + `<div id="hint">${fingers.matches ? "Tap" : "Click"} anywhere to place your first note${kindOf(gridTrack()) === "melody" ? ", or press Inspire me" : ""}</div>`;
+        + `<div id="hint">${fingers.matches ? "Tap" : "Click"} anywhere ${drums ? "for a hit, or choose a drum template"
+            : "to place your first note" + (kindOf(gridTrack()) === "melody" ? ", or press Inspire me" : "")}</div>`;
 
     // In the part that is seen, also where the grid is wider than the screen
     $("hint").style.width = $("scroll").clientWidth + "px";
@@ -5349,7 +5300,9 @@ function drawNotes(notes) {
     const wide = tickWidth();
     const focused = document.activeElement.classList.contains("note") ? document.activeElement.dataset : null;
 
-    $("notes").replaceChildren(...heardNotes(melody, notes).map(n => {
+    const drums = gridTrack() === "drums";
+
+    $("notes").replaceChildren(...(drums ? notes : heardNotes(melody, notes)).map(n => {
         const e = document.createElement("div");
         e.className = "note";
         e.tabIndex = 0;
@@ -5357,12 +5310,21 @@ function drawNotes(notes) {
         e.dataset.d = n.d;
         e.dataset.end = n.s + n.l;
         e.setAttribute("role", "button");
-        e.setAttribute("aria-label", noteName(n.d) + ", bar " + (Math.floor(n.s / METERS[melody.meter].bar) + 1)
-            + ". Arrow keys move it, Shift and arrow keys change its length, Delete removes it");
+        e.setAttribute("aria-label", (drums ? DRUMS[DRUM_ROWS[n.d]].label + (n.soft ? ", soft" : "") : noteName(n.d))
+            + ", bar " + (Math.floor(n.s / METERS[melody.meter].bar) + 1) + (drums ? ". Arrow keys move it, Enter makes it soft or not, Delete removes it"
+                : ". Arrow keys move it, Shift and arrow keys change its length, Delete removes it"));
         e.style.left = n.s * wide + "px";
         e.style.top = (shownRows.high - n.d) * rowHeight + "px";
         e.style.width = n.l * wide - 2 + "px";
-        e.append(document.createElement("i"));
+
+        if (drums) {
+            e.classList.add("hit");
+            e.classList.toggle("soft", n.soft);
+            e.classList.toggle("again", n.again);
+        } else {
+            e.append(document.createElement("i"));
+        }
+
         return e;
     }));
 
@@ -5472,7 +5434,7 @@ function placeOf(e) {
     const box = $("grid").getBoundingClientRect();
 
     return {
-        square: clamp(Math.floor((e.clientX - box.left) / squareWidth()), 0, totalTicks() / melody.step - 1),
+        square: clamp(Math.floor((e.clientX - box.left) / squareWidth()), 0, totalTicks() / gridStep() - 1),
         row: clamp(shownRows.high - Math.floor((e.clientY - box.top) / rowHeight), shownRows.low, shownRows.high),
     };
 }
@@ -5482,6 +5444,33 @@ function placeOf(e) {
 function room(others, start, row) {
     const near = hasChordNotes(gridTrack()) ? others.filter(o => o.d === row) : others;
     return Math.min(totalTicks(), ...near.filter(o => o.s > start).map(o => o.s)) - start;
+}
+
+// A square of the drums is pressed: a hit, then a soft one, and then none
+function pressHit(row, s) {
+    const next = NEXT_HIT[melody.drums.hits[DRUM_ROWS[row]]?.[drumPlace(s)] ?? "."];
+    changeDrums({hits: withHits(melody.drums.hits, [[row, s, next]])});
+
+    if (!playing && next !== ".") {
+        hearDrum(DRUM_ROWS[row], next === "o");
+    }
+}
+
+// What the pattern becomes with the drag of a mouse: a hit that is moved, or a row
+// of hits from the square where it began
+function draggedHits({x, y}, e) {
+    const from = placeOf({clientX: x, clientY: y});
+    const to = placeOf(e);
+    const {hits} = melody.drums;
+    const hit = hits[DRUM_ROWS[from.row]]?.[drumPlace(from.square)] ?? ".";
+
+    if (hit !== ".") {
+        return withHits(hits, [[from.row, from.square, "."], [to.row, to.square, hit]]);
+    }
+
+    const first = Math.min(from.square, to.square);
+    const count = Math.abs(from.square - to.square) + 1;
+    return withHits(hits, Array.from({length: count}, (_, i) => [from.row, first + i, "x"]));
 }
 
 $("grid").addEventListener("pointerdown", e => {
@@ -5494,7 +5483,7 @@ $("grid").addEventListener("pointerdown", e => {
     const {square, row} = placeOf(e);
 
     // A finger on an empty square may be about to scroll. It has tapped when it is lifted
-    if (e.pointerType === "touch" && !on) {
+    if (e.pointerType === "touch" && (!on || gridTrack() === "drums")) {
         drag = {kind: "tap", x: e.clientX, y: e.clientY, pointer: e.pointerId};
         return;
     }
@@ -5504,7 +5493,9 @@ $("grid").addEventListener("pointerdown", e => {
         stop();
     }
 
-    if (on) {
+    if (gridTrack() === "drums") {
+        drag = {kind: "hits", now: melody.drums.hits};
+    } else if (on) {
         const all = notesOf();
         const note = noteAt(on, all);
         const others = all.filter(n => n !== note);
@@ -5538,6 +5529,13 @@ $("grid").addEventListener("pointermove", e => {
     }
 
     drag.moved = true;
+
+    if (drag.kind === "hits") {
+        drag.now = draggedHits(drag, e);
+        drawNotes(hitNotes(melody, drag.now));
+        return;
+    }
+
     const {note, others} = drag;
     const {square, row} = placeOf(e);
     const before = drag.now;
@@ -5571,8 +5569,25 @@ $("grid").addEventListener("pointerup", e => {
         return;
     }
 
-    const {kind, moved, others, now} = drag;
+    const {kind, moved, others, now, x, y} = drag;
     drag = null;
+
+    if (kind === "hits" && moved) {
+        changeDrums({hits: now});
+        return;
+    }
+
+    if (gridTrack() === "drums") {
+
+        if (take) {
+            stop();
+        }
+
+        // Where the press began, as it may slide a little on the way
+        const {square, row} = placeOf({clientX: x, clientY: y});
+        pressHit(row, square);
+        return;
+    }
 
     if (kind === "tap") {
 
@@ -5609,9 +5624,38 @@ $("grid").addEventListener("pointercancel", e => {
 // A finger held still on a note is about to move it, not asking for a menu
 $("board").addEventListener("contextmenu", e => fingers.matches && e.preventDefault());
 
+function changeHitByKey(e) {
+    const s = Number(e.target.dataset.s);
+    const d = Number(e.target.dataset.d);
+    const across = {ArrowLeft: -1, ArrowRight: 1}[e.key] || 0;
+    const up = {ArrowUp: 1, ArrowDown: -1}[e.key] || 0;
+    const {hits} = melody.drums;
+    const hit = hits[DRUM_ROWS[d]][drumPlace(s)];
+
+    if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        changeDrums({hits: withHits(hits, [[d, s, "."]])});
+    } else if (e.key === "Enter") {
+        e.preventDefault();
+        changeDrums({hits: withHits(hits, [[d, s, hit === "x" ? "o" : "x"]])});
+        focusNote({s, d});
+    } else if (across || up) {
+        e.preventDefault();
+        const next = {d: clamp(d + up, 0, DRUM_ROWS.length - 1), s: clamp(s + across, 0, totalTicks() - 1)};
+        changeDrums({hits: withHits(hits, [[d, s, "."], [next.d, next.s, hit]])});
+        focusNote(next);
+        hearIfQuiet(next.d);
+    }
+}
+
 $("grid").addEventListener("keydown", e => {
 
     if (!e.target.classList.contains("note") || e.ctrlKey || e.metaKey || e.altKey || drag) {
+        return;
+    }
+
+    if (gridTrack() === "drums") {
+        changeHitByKey(e);
         return;
     }
 
@@ -6219,6 +6263,12 @@ function seedOf(part) {
 }
 
 function hear(row) {
+
+    if (gridTrack() === "drums") {
+        hearDrum(DRUM_ROWS[row]);
+        return;
+    }
+
     wakeAudio();
     playNote(audio, speaker, gridTrack(), pitchOf(gridTrack(), row), audio.currentTime + 0.01, 0.3);
 }
@@ -6639,7 +6689,11 @@ function schedule() {
         }
 
         for (const p of lead || !view.drums.on ? [] : drumsAt(tick, view)) {
-            playDrum(audio, mixer.drums, p, at, long);
+
+            // Heard already, as it was just recorded
+            if (!take?.fresh.has(tick + ":" + p.drum)) {
+                playDrum(audio, mixer.drums, p, at, long);
+            }
         }
 
         // The clicks before a recording are heard with the metronome off too
@@ -6725,8 +6779,6 @@ function lightBeat(which) {
 }
 
 function markSounding(tick) {
-    markDrums(tick);
-
     for (const e of $("notes").children) {
         e.classList.toggle("on", e.dataset.s <= tick && tick < e.dataset.end);
     }
@@ -6766,6 +6818,11 @@ function heardTick() {
 
 function press(code, row) {
 
+    if (gridTrack() === "drums") {
+        pressDrum(row);
+        return;
+    }
+
     if (!hasChordNotes(gridTrack())) {
         letGo();
     }
@@ -6776,6 +6833,39 @@ function press(code, row) {
     // Held as long as the key is, so the end is not known yet
     const release = playNote(audio, speaker, gridTrack(), pitchOf(gridTrack(), row), audio.currentTime);
     held.set(code, {row, release, start: take ? heardTick() : null});
+}
+
+// A drum is played by a key or its name. It is recorded at once, as it is not held
+function pressDrum(row) {
+
+    // There are fewer drums than keys
+    if (row >= DRUM_ROWS.length) {
+        return;
+    }
+
+    hearDrum(DRUM_ROWS[row]);
+    const {tick, counting} = take ? heardTick() : {};
+
+    if (!take || counting && tick < playing.from - 1) {
+        return;
+    }
+
+    // The pattern has nothing finer than sixteenths
+    let s = Math.max(counting ? playing.from : 0, quantized(tick, melody.settings.quantize || 1));
+
+    if (s >= totalTicks()) {
+
+        if (!melody.settings.loop) {
+            return;
+        }
+
+        s = 0;
+    }
+
+    take.fresh.add(s + ":" + DRUM_ROWS[row]);
+    melody = {...melody, drums: {...melody.drums, on: true, hits: withHits(melody.drums.hits, [[row, s, "x"]])}};
+    drawNotes(notesOf());
+    drawDrumLane();
 }
 
 // Let go of a key, or of all of them
@@ -6829,8 +6919,8 @@ function recordNote({row, start}) {
 
 // What a recording may change
 function recorded() {
-    const {notes, chords, tracks} = melody;
-    return {notes, chords, tracks};
+    const {notes, chords, tracks, drums} = melody;
+    return {notes, chords, tracks, drums};
 }
 
 /* ------------------------------------------------------------ playing chords on the pads */
@@ -7487,9 +7577,11 @@ const DRUMS = {
 // x is a hit, o a soft one and . none. Every bar takes this many letters, also
 // where the beat has fewer sixteenths, so that a change of beat loses nothing
 const DRUM_BAR = 16;
-const DRUM_LENGTHS = [1, 2, 4, 8];
+const DRUM_LENGTHS = [1, 2, 4, 8, 16];
 const NEXT_HIT = {".": "x", x: "o", o: "."};
-const HIT_NAMES = {".": "off", x: "on", o: "soft"};
+
+// The rows of the grid from the bottom one up, when the drums are on it
+const DRUM_ROWS = Object.keys(DRUMS).reverse();
 
 // Patterns to start from, for each beat. A text for each bar, and the tempo that
 // is usual for it
@@ -7771,6 +7863,38 @@ function drumsAt(tick, m = melody) {
     return [...rise, ...all];
 }
 
+// The hits as notes on the grid, in the whole section. "again" is for those that are
+// there because the pattern is played again
+function hitNotes(m = melody, hits = m.drums.hits) {
+    const long = m.drums.bars * METERS[m.meter].bar;
+
+    return Array.from({length: totalTicks(m)}, (_, s) => DRUM_ROWS.flatMap((name, d) => {
+        const hit = hits[name]?.[drumPlace(s, m)] ?? ".";
+        return hit === "." ? [] : [{d, s, l: 1, soft: hit === "o", again: s >= long}];
+    })).flat();
+}
+
+// The pattern with other hits in some places, each with its row, its tick and its
+// letter. In a pattern that is repeated it is the same in every repeat
+function withHits(hits, places, m = melody) {
+    const {bars} = m.drums;
+    const texts = Object.fromEntries(DRUM_ROWS.map(name => [name, [...hits[name] ?? ".".repeat(bars * DRUM_BAR)]]));
+
+    for (const [d, s, hit] of places) {
+        texts[DRUM_ROWS[d]][drumPlace(s, m)] = hit;
+    }
+
+    return readHits(Object.fromEntries(Object.entries(texts).map(([name, text]) => [name, text.join("")])), bars);
+}
+
+// The way back from notes on the grid. What the pattern has after the end of the
+// section stays as it is
+function hitsOf(notes, m = melody) {
+    const first = Math.min(totalTicks(m), m.drums.bars * METERS[m.meter].bar);
+    const none = DRUM_ROWS.flatMap((_, d) => Array.from({length: first}, (_, s) => [d, s, "."]));
+    return withHits(m.drums.hits, [...none, ...notes.filter(n => n.s < first).map(n => [n.d, n.s, n.soft ? "o" : "x"])], m);
+}
+
 // Everything the drums play in the first bars of the melody
 function drumParts(bars, m = melody) {
     return Array.from({length: bars * METERS[m.meter].bar}, (_, tick) => drumsAt(tick, m)).flat();
@@ -8029,11 +8153,14 @@ function drawDrums() {
         ...Object.keys(DRUM_TEMPLATES[melody.meter]).map(name => new Option(name, name)));
     $("drumTemplate").value = template ?? "";
     $("kit").value = drums.kit;
+
+    // Longer than the section, the end of it would not be heard
+    $("drumBars").replaceChildren(...DRUM_LENGTHS.filter(bars => bars <= Math.max(melody.bars, drums.bars))
+        .map(bars => new Option(bars === 1 ? "1 bar" : bars + " bars", bars)));
     $("drumBars").value = drums.bars;
     $("clearDrums").disabled = !any;
-    $("drumTempo").textContent = tempo ? `${template} is usually ${tempo[0]} to ${tempo[1]} beats per minute` : "";
+    $("drumTemplate").title = tempo ? `${template} is usually ${tempo[0]} to ${tempo[1]} beats per minute` : "A ready-made pattern to use or to change";
     drawDrumLane();
-    drawDrumGrid();
 }
 
 // The lane under the grid, with the pattern as many times as it is played
@@ -8051,128 +8178,7 @@ function drawDrumLane() {
     $("drumLane").innerHTML = `<svg aria-hidden="true">${rise}${bits.join("")}</svg>`;
 }
 
-// The squares are made again only when there are to be others, so that the one
-// in focus stays there
-function drawDrumGrid() {
-
-    if ($("drumPanel").hidden) {
-        return;
-    }
-
-    const {bar, click} = METERS[melody.meter];
-    const {bars, hits} = melody.drums;
-    const shape = melody.meter + bars;
-
-    if ($("drumGrid").dataset.shape !== shape) {
-        const cells = [];
-
-        for (let i = 0; i < bars * bar; i++) {
-            const e = document.createElement("span");
-            const inBar = i % bar;
-            e.textContent = inBar % click ? "" : inBar / click + 1;
-            e.className = inBar ? "" : "bar";
-            cells.push(e);
-        }
-
-        for (const name of Object.keys(DRUMS)) {
-
-            for (let i = 0; i < bars * bar; i++) {
-                const e = document.createElement("button");
-                e.dataset.drum = name;
-                e.dataset.at = Math.floor(i / bar) * DRUM_BAR + i % bar;
-                e.dataset.name = `${DRUMS[name].label}, bar ${Math.floor(i / bar) + 1}, sixteenth ${i % bar + 1}`;
-                e.className = i % bar === 0 ? "bar" : i % click === 0 ? "beat" : "";
-                e.tabIndex = cells.length === bars * bar ? 0 : -1;
-                cells.push(e);
-            }
-        }
-
-        const head = document.createElement("div");
-        head.id = "drumHead";
-        head.hidden = true;
-        head.style.width = 100 / bars / bar + "%";
-        $("drumGrid").dataset.shape = shape;
-        $("drumGrid").style.setProperty("--columns", bars * bar);
-        $("drumGrid").replaceChildren(...cells, head);
-    }
-
-    for (const e of $("drumGrid").querySelectorAll("button")) {
-        const hit = hits[e.dataset.drum]?.[e.dataset.at] ?? ".";
-
-        if (e.dataset.hit !== hit) {
-            e.dataset.hit = hit;
-            e.setAttribute("aria-label", e.dataset.name + ", " + HIT_NAMES[hit]);
-        }
-    }
-}
-
-// Show in the panel which square is heard, or none below zero
-function markDrums(tick) {
-    const head = $("drumHead");
-
-    if (!head || $("drumPanel").hidden) {
-        return;
-    }
-
-    const {bar} = METERS[melody.meter];
-    head.hidden = tick < 0;
-    head.style.transform = `translateX(${Math.floor(tick) % (melody.drums.bars * bar) * 100}%)`;
-}
-
-function showDrums(open) {
-    $("drumPanel").hidden = !open;
-    $("editDrums").setAttribute("aria-expanded", open);
-    drawDrumGrid();
-
-    if (open) {
-        $("drumPanel").scrollIntoView({block: "nearest"});
-    }
-}
-
 $("kit").append(...Object.keys(KITS).map(name => new Option(name, name)));
-
-$("drumNames").append(...Object.entries(DRUMS).map(([name, {label}]) => {
-    const b = document.createElement("button");
-    b.textContent = label;
-    b.title = "Hear it";
-    b.onclick = () => hearDrum(name);
-    return b;
-}));
-
-$("drumGrid").addEventListener("click", e => {
-    const {drum, at} = e.target.dataset;
-
-    if (!drum) {
-        return;
-    }
-
-    const {hits, bars} = melody.drums;
-    const row = [...hits[drum] ?? ".".repeat(bars * DRUM_BAR)];
-    row[at] = NEXT_HIT[row[at]];
-    changeDrums({hits: readHits({...hits, [drum]: row.join("")}, bars)});
-
-    if (!playing && row[at] !== ".") {
-        hearDrum(drum, row[at] === "o");
-    }
-});
-
-// One square can be reached with Tab, and the others from there with the arrows
-$("drumGrid").addEventListener("keydown", e => {
-    const columns = melody.drums.bars * METERS[melody.meter].bar;
-    const by = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns}[e.key];
-    const all = [...$("drumGrid").querySelectorAll("button")];
-    const next = all[all.indexOf(e.target) + by];
-
-    if (by && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-    }
-
-    if (next) {
-        e.target.tabIndex = -1;
-        next.tabIndex = 0;
-        next.focus();
-    }
-});
 
 wireMarks("drums");
 $("drumsOn").onclick = () => changeDrums({on: !melody.drums.on});
@@ -8222,13 +8228,12 @@ $("inspireDrums").onclick = () => {
     play();
 };
 
-$("editDrums").onclick = () => showDrums($("drumPanel").hidden);
-$("drumLane").onclick = () => showDrums(true);
-
-$("closeDrums").onclick = () => {
-    showDrums(false);
-    $("editDrums").focus();
+$("editDrums").onclick = () => {
+    showOnGrid("drums");
+    $("own").scrollIntoView({block: "nearest"});
 };
+
+$("drumLane").onclick = () => showOnGrid("drums");
 
 $("kit").onchange = () => {
     changeDrums({kit: $("kit").value});
@@ -8242,7 +8247,7 @@ $("kit").onchange = () => {
 $("drumBars").onchange = () => {
     const bars = Number($("drumBars").value);
     const {hits} = melody.drums;
-    changeDrums({bars, hits: readHits(Object.fromEntries(Object.entries(hits).map(([name, row]) => [name, row.repeat(8)])), bars)});
+    changeDrums({bars, hits: readHits(Object.fromEntries(Object.entries(hits).map(([name, row]) => [name, row.repeat(16)])), bars)});
 };
 
 $("clearDrums").onclick = () => changeDrums({hits: {}});
@@ -9133,7 +9138,7 @@ $("scale").onchange = () => change({scale: $("scale").value});
 $("step").onchange = () => change({step: Number($("step").value)});
 $("lower").onclick = () => change(trackParts({octave: octaveOf() - 1}));
 $("higher").onclick = () => change(trackParts({octave: octaveOf() + 1}));
-$("clear").onclick = () => changeNotes([]);
+$("clear").onclick = () => gridTrack() === "drums" ? $("clearDrums").click() : changeNotes([]);
 $("tempo").onchange = () => change({tempo: clamp(Math.round(Number($("tempo").value)) || melody.tempo, 40, 220)});
 $("tempoSlide").oninput = () => $("tempo").value = $("tempoSlide").value;
 $("tempoSlide").onchange = () => change({tempo: Number($("tempoSlide").value)});
@@ -9320,7 +9325,7 @@ $("quantizeNow").onclick = () => {
 
         // Past the last beat there is only the start of the next bar
         if (s < totalTicks() || n.s >= totalTicks()) {
-            notes = withTrackNote(notes, {d: n.d, s, l});
+            notes = withTrackNote(notes, {...n, s, l});
         }
     }
 
@@ -9621,7 +9626,7 @@ $("editSong").onclick = () => {
 let barHeard = false;
 
 function playPressedBar(e) {
-    playBar(Math.floor(placeOf(e).square * melody.step / METERS[melody.meter].bar));
+    playBar(Math.floor(placeOf(e).square * gridStep() / METERS[melody.meter].bar));
 }
 
 whenHeld($("ruler"), e => {
@@ -9640,7 +9645,7 @@ $("ruler").onclick = e => {
     }
 
     const {square} = placeOf(e);
-    startTick = square * melody.step;
+    startTick = square * gridStep();
     play();
 };
 

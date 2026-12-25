@@ -59,7 +59,7 @@ network you trust, and never open the port to the internet.
 
 ## Notes of your own on every track
 
-Chords, arpeggios and basses can be drawn and changed on the grid, the same way as the melody.
+Chords, arpeggios, basses and drums can be drawn and changed on the grid, the same way as the melody.
 
 - The buttons above the grid choose which track is on it. The name of a track under the grid does the same, and so does a
   press on the lane of an arpeggio or a bass. The melodies are then seen behind it in blue.
@@ -216,8 +216,12 @@ melody plays, when they are heard instead of the chords that are there.
   have templates of their own. When your tempo is unusual for the template, a message offers the usual one.
 - **Inspire drums** makes random drums for four bars, with a fill at the end, and plays them. Where the melody
   has notes, the kick is more likely. Press it again for others.
-- **Edit drums** opens the pattern. Press a square for a hit, again for a soft one, and once more to remove it.
-  The pattern is 1, 2, 4 or 8 bars long and is repeated through the melody.
+- **Edit drums** puts them on the grid, and so do the **Drums** button above it and a press on their lane. Press a square for
+  a hit, again for a soft one, and once more to remove it. With a mouse, drag a hit to move it, or drag over empty squares
+  to fill them.
+- The pattern is 1, 2, 4, 8 or 16 bars long and is repeated through the section. The repeats are seen a little weaker, and a change in
+  one of them is made in all. For drums that differ from bar to bar, choose a longer pattern above the grid.
+- **Record** with the drums on the grid lets you play them with the letters beside their names, or by pressing the names.
 - **Kit** is the sound of the drums: Studio, Deep 808, Club or Lo-fi. A template brings the kit that suits it.
 - In another beat a template is changed for one made for that beat. Drums you have changed keep their squares.
 - The drums are in the MP3, and on the drum channel in the MIDI file. **Melody alone** leaves them out.
