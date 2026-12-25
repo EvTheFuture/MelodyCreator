@@ -1375,10 +1375,6 @@ input[type="range"] {
                 <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
                 <div id="beats" aria-hidden="true"></div>
             </div>
-            <div class="group" title="The kind of melody that Inspire me makes">
-                <label for="style">Melody style</label>
-                <select class="field" id="style"></select>
-            </div>
             <div class="group" title="Moves what you record to the nearest beat">
                 <label for="quantize">Quantize</label>
                 <select class="field" id="quantize">
@@ -1398,6 +1394,8 @@ input[type="range"] {
                 <button class="btn" id="melodyOn">Melody</button>
                 <input id="melodyVolume" type="range" min="5" max="100" aria-label="Melody volume">
                 <button class="btn" id="melodySound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
+                <select class="field" id="style" data-only aria-label="Melody style" title="The kind of melody that Inspire melody and Inspire me make"></select>
+                <button class="btn" id="melodyInspire" title="A random melody in this style that follows the chords, or goes on from the notes you have. The same as Inspire me beside Play">Inspire melody</button>
                 <button class="btn" id="melodyRemove" hidden>Remove</button>
             </div>
             <div class="group track" id="chordsCard">
@@ -7006,7 +7004,10 @@ function inspire(started, bars = melody.bars) {
     // Not worth a message when it was random from the first note
     const replaced = !started.length && notesOf().length > 0 && inspired.get(inspiredKey())?.length !== 0;
 
-    change({bars, step, chords, ...melodyParts({notes: inspiredNotes(chords, m)})});
+    // Turned on, or nothing new would be heard
+    const parts = melodyParts({notes: inspiredNotes(chords, m)});
+    const tracks = parts.tracks ?? melody.tracks;
+    change({bars, step, chords, ...parts, tracks: {...tracks, [track]: {...tracks[track], on: true}}});
     inspired.set(inspiredKey(), started);
     startTick = 0;
     play();
@@ -7079,7 +7080,7 @@ $("inspireChords").onclick = () => {
 };
 
 $("noChords").onclick = () => change({chords: Array(16).fill(null)});
-$("style").append(new Option("Any style", ""), ...Object.keys(MELODY_STYLES).map(name => new Option(name, name)));
+$("style").append(new Option("Any melody style", ""), ...Object.keys(MELODY_STYLES).map(name => new Option(name, name)));
 $("style").onchange = () => changeSettings({style: $("style").value});
 $("chordStyle").append(new Option("Any chord style", ""), ...Object.keys(CHORD_STYLES).map(name => new Option(name, name)));
 $("chordStyle").onchange = () => changeSettings({chordStyle: $("chordStyle").value});
@@ -7134,6 +7135,15 @@ function wireTrack(name) {
     part("Remove").onclick = () => removeTrack(name);
 
     if (kind === "melody") {
+        part("Inspire").onclick = () => {
+
+            // Inspire me is for the melody on the grid
+            if (gridTrack() !== name) {
+                showOnGrid(name);
+            }
+
+            $("inspire").click();
+        };
         return;
     }
 

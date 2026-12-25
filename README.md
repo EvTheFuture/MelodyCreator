@@ -63,6 +63,7 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 ## Inspire me
 
 **Inspire me** makes a random melody in the key you have picked and plays it. Press it again for another.
+**Inspire melody** on the Melody track does the same. With several melodies each has its own.
 
 - It follows the chords under the grid and keeps them. A progression shorter than the melody is repeated.
 - Without chords it makes a progression too, in the chord style. **Inspire chords** gives another one.
@@ -70,9 +71,9 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 - It keeps the notes that are there and goes on after them, with their rhythm and shape. Press again for
   another way to go on, or choose **All new instead** in the message.
 - When the melody already goes on to the end, it asks whether to make it longer or replace it.
-- **Melody style** is the kind of melody it makes, such as Pop, Blues, Jazz, Trap or Ambient. Each has its own
+- The list beside **Inspire melody** is the **melody style**, the kind of melody it makes, such as Pop, Blues, Jazz, Trap or Ambient. Each has its own
   rhythms, for every beat, and its own way of moving. Choose one and press **Inspire me**: choosing does not
-  change the notes. **Any style** can become anything.
+  change the notes. **Any melody style** can become anything.
 - Soul, Funk, Hip hop, Trap, House and Latin have short notes, and change the squares to sixteenths.
 
 ## Project folders
