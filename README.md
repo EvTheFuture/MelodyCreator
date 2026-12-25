@@ -34,7 +34,8 @@ network you trust, and never open the port to the internet.
 
 - Tap a square to add a note, and tap the note to remove it. Drag a note to move it, or drag its right end to
   make it longer. Swipe on empty squares to scroll.
-- **Record** is played on the names of the notes, to the left of the grid.
+- **Record** is played on the names of the notes, to the left of the grid, and on the chord pads.
+- Tap a chord to hear it, press it long to change it, and drag its right end to change its length.
 - **Melodies** at the top opens the list of melodies.
 - The melodies are the same as on the computer. Do not change one in both places at once, as the last change
   replaces the other. Reload the page to see what was changed elsewhere.
@@ -44,7 +45,8 @@ network you trust, and never open the port to the internet.
 - Click a square to add a note, and click the note to remove it. Drag a note to move it, or drag its end
   to make it longer. One note sounds at a time.
 - Changing the key moves the melody along and keeps its shape.
-- Click the bar numbers to play from there.
+- Click the line with the bar numbers to play from there. The arrow beside a number plays only that bar, and so does a
+  long press on the line.
 - **More** has the length, sixteenths, the octave and Clear all notes.
 - Every change is saved by itself.
 
@@ -95,6 +97,7 @@ Melodies from version 0.3.0 or older are moved from `melodies` into project fold
 **Record** gives one bar of clicks and then records what you play on the computer keyboard. The letters
 beside the notes show which key plays which note: the A row for the low octave, the Q row for the high.
 With Loop on you can add more each time round. One Undo removes the whole recording.
+Chords are recorded at the same time, from the chord pads below.
 
 **Quantize** moves what you record to the nearest quarter, eighth or sixteenth. Off keeps your own timing.
 **Apply to all notes** quantizes the notes already there.
@@ -109,9 +112,13 @@ With Loop on you can add more each time round. One Undo removes the whole record
   others some bars have several chords: now and then in Pop, Rock and Folk, and in most bars in Jazz. Choosing a style
   does not change the chords until you press one of the buttons. **Any chord style** takes a style by chance for
   Inspire chords, and lets Suggest chords change plain chords where the melody asks for it.
+- Click a chord to hear it. A line under the grid then has its list, to choose another, and **Play bar** for the bar it is
+  in. A long press or the right mouse button goes straight to the list.
+- Drag the right end of a chord to make it longer or shorter, one beat at a time. It can go on over several bars and is
+  then held as one chord. A longer chord takes from the next one, and a shorter one leaves a **+** where you can choose
+  another chord, let the one before go on, or start the next one earlier.
 - To change chord before the next bar, open the list of a chord and choose **Change chord on beat 2**, **3** or **4**.
-  The bar then has two chords, and each can be changed or divided again. In 6/8 the change is on beat 4.
-  **Remove this change** or **One chord for the whole bar** in the same list takes it back.
+  In 6/8 the change is on beat 4. **Remove this change** or **One chord for the whole bar** in the same list takes it back.
 - To move one chord, open its list and choose **Octave up** or **Octave down**. An arrow beside its name shows it, and
   **Normal octave** takes it back. Arpeggios move with the chord, and a bass stays where it is.
   The octave list on the **Chords** track moves all its chords.
@@ -119,6 +126,18 @@ With Loop on you can add more each time round. One Undo removes the whole record
   Its length is how many notes the pattern has before it repeats, from 2 to 8. A longer one reaches into the
   octaves above. The pattern starts again at each bar and each new chord.
 - Each track has an on/off button and a volume.
+
+## Chord pads
+
+**Chord pads** on the Chords track opens a pad for each chord of the key. Press them to play live, alone or while the
+melody plays, when they are heard instead of the chords that are there.
+
+- Press **Record** to keep what you play. The chords begin and end on the nearest beat, take the place of those that
+  were there, and are left alone where you play nothing.
+- A chord sounds as long as its pad is held. With **Hold** it goes on until the next one, or until the same pad is
+  pressed again. A chord that is recorded ends where the melody starts over.
+- **Plain**, **7**, **sus2**, **sus4** and **add9** choose the kind of chord. Where the key does not have it, the pad stays plain.
+- The keys 1 to 7 play the pads while they are open.
 
 ## Bass
 
@@ -175,11 +194,13 @@ The sounds are saved in the project and are in the MP3. A MIDI file has only the
 | --- | --- |
 | Space | Play or stop |
 | A to J, Q to I | Play the notes of the key |
+| 1 to 7 | Play the chord pads, when they are open |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 | M | Metronome on or off |
 | L | Loop on or off |
 | Arrow keys, on a note | Move it |
 | Shift + left or right, on a note | Change its length |
+| Shift + left or right, on a chord | Change its length |
 | Delete, on a note | Remove it |
 
 ## Exporting

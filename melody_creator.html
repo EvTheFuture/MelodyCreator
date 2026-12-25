@@ -370,7 +370,7 @@ input[type="range"] {
     height: 45px;
 }
 
-.chordLane select {
+.chordLane select, .chordLane button {
     position: absolute;
     top: 3px;
     height: calc(var(--chords) - 8px);
@@ -386,12 +386,12 @@ input[type="range"] {
 }
 
 /* One of several chords in a bar, where there is less room for the name */
-.chordLane select.part {
+.chordLane .part {
     padding: 0 1px;
     font-size: 12px;
 }
 
-.chordLane select:hover {
+.chordLane select:hover, .chordLane button:hover {
     border-color: var(--dim);
 }
 
@@ -401,14 +401,157 @@ input[type="range"] {
     font-weight: 400;
 }
 
-.chordLane select.on {
+.chordLane .on {
     border-color: var(--steel);
     color: var(--steel);
+}
+
+.chordLane button, #ruler {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.chordLane button {
+    overflow: hidden;
+    overflow: clip;
+    white-space: nowrap;
+}
+
+/* The name stays in sight when a long chord is wider than the screen */
+.chordLane button span {
+    position: sticky;
+    left: 6px;
+    right: 6px;
+    display: inline-block;
+}
+
+/* The chord whose list is under the grid */
+.chordLane button[aria-pressed="true"] {
+    border-color: var(--copper);
 }
 
 .chordLane option, .chordLane optgroup {
     background: var(--raised);
     color: var(--text);
+}
+
+#picked select {
+    min-width: 110px;
+    font-weight: 600;
+}
+
+/* Plays only the bar it stands in */
+#ruler button {
+    position: absolute;
+    top: 3px;
+    height: calc(var(--ruler) - 6px);
+    padding: 0 7px;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--dim);
+    font-size: 9px;
+    line-height: 1;
+}
+
+#ruler button:hover {
+    border-color: var(--dim);
+    color: var(--text);
+}
+
+/* The right end of a chord, to drag. It lies on top of the list of the chord */
+.chordLane i {
+    position: absolute;
+    top: 3px;
+    width: min(14px, 40%);
+    height: calc(var(--chords) - 8px);
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+.chordLane i::after {
+    content: "";
+    position: absolute;
+    top: 25%;
+    right: 4px;
+    width: 3px;
+    height: 50%;
+    border-radius: 2px;
+    background: var(--dim);
+}
+
+.chordLane i:hover::after, .chordLane.sizing i::after {
+    background: var(--copper);
+}
+
+/* How long the chord is, while it is dragged */
+#names .lane.sizing {
+    color: var(--copper);
+    font-weight: 600;
+}
+
+/* ------------------------------------------------------------ the chord pads */
+
+#padPanel {
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+#padPanel .line {
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+#pads {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 6px;
+}
+
+#pads button {
+    min-height: 56px;
+    padding: 4px;
+    background: var(--raised);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    font-size: 16px;
+    font-weight: 600;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+#pads button:hover {
+    border-color: var(--dim);
+}
+
+#pads #padHold {
+    background: none;
+    border-style: dashed;
+    font-weight: 400;
+}
+
+#pads #padHold[aria-pressed="true"] {
+    border-color: var(--copper);
+    color: var(--copper);
+}
+
+#pads button.on {
+    background: var(--copper);
+    border-color: var(--copper);
+    color: var(--copper-ink);
+}
+
+/* The key on the computer keyboard that plays the pad */
+#pads small {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    opacity: 0.7;
 }
 
 #drumLane {
@@ -825,7 +968,7 @@ input[type="range"] {
     }
 
     /* Safari on iPhone zooms in on smaller text when it is edited */
-    input, select, .chordLane select.part {
+    input, select, .chordLane select.part, #picked select {
         font-size: 16px;
     }
 
@@ -845,8 +988,17 @@ input[type="range"] {
         top: 7px;
     }
 
+    #ruler button {
+        padding: 0 14px;
+        font-size: 11px;
+    }
+
     .note i {
         width: min(20px, 50%);
+    }
+
+    .chordLane i::after {
+        right: 6px;
     }
 
     #list .open {
@@ -891,7 +1043,7 @@ input[type="range"] {
         display: block;
     }
 
-    #names small {
+    #names small, #pads small {
         display: none;
     }
 
@@ -1009,12 +1161,20 @@ input[type="range"] {
         flex: 1;
     }
 
-    #synth, #drumPanel {
+    #synth, #drumPanel, #padPanel {
         scroll-margin-bottom: calc(80px + env(safe-area-inset-bottom));
     }
 
     #synthParts {
         grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+    }
+
+    #pads {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    #padPanel .btn {
+        padding: 5px 8px;
     }
 
     /* Play is always within reach of the thumb */
@@ -1178,7 +1338,7 @@ input[type="range"] {
         <div id="board">
             <div id="names"></div>
             <div id="scroll">
-                <div id="ruler" title="Click to play from here"></div>
+                <div id="ruler" title="Click to play from here, or press long to play only that bar"></div>
                 <div id="grid"></div>
                 <div id="chords" class="chordLane"></div>
                 <div id="arp" class="arpLane"></div>
@@ -1188,11 +1348,30 @@ input[type="range"] {
             </div>
         </div>
 
+        <div class="line" id="picked" hidden>
+            <span id="pickedWhere"></span>
+            <select class="field" id="pickedChord" title="Choose another chord, change it within the bar, or move it an octave"></select>
+            <button class="btn" id="hearPicked">Hear it</button>
+            <button class="btn" id="playBar"></button>
+            <button class="btn" id="closePicked">Close</button>
+        </div>
+
+        <div id="padPanel" role="group" aria-label="Chord pads" hidden>
+            <div class="line">
+                <div class="group" id="padKinds" role="group" aria-label="Kind of chord"></div>
+                <select class="field" id="padTrack" aria-label="The chords the pads play and record" title="The chords the pads play and record" hidden></select>
+                <button class="btn push" id="closePads">Close</button>
+            </div>
+            <div id="pads">
+                <button id="padHold" title="A chord goes on until you press the next one, or the same one again">Hold</button>
+            </div>
+        </div>
+
         <div class="line">
             <div id="transport">
                 <button class="btn main" id="play" title="Play or stop (Space)">Play</button>
                 <button class="btn" id="inspire" title="A random melody in this key that follows the chords. Goes on from the notes you have. Without chords it picks those too">Inspire me</button>
-                <button class="btn" id="record" title="One bar of clicks, then play with the letters shown beside the notes, or press the names of the notes">Record</button>
+                <button class="btn" id="record" title="One bar of clicks, then play with the letters shown beside the notes, press the names of the notes, or play on the chord pads">Record</button>
                 <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
                 <div id="beats" aria-hidden="true"></div>
             </div>
@@ -1234,6 +1413,7 @@ input[type="range"] {
                 <select class="field" id="chordStyle" data-only aria-label="Chord style" title="The kind of chords that Inspire chords and Suggest chords make, and how often they change"></select>
                 <button class="btn" id="suggest" data-only title="The chords of this style that fit the melody best">Suggest chords</button>
                 <button class="btn" id="inspireChords" data-only title="A random progression in this style, one that suits the melody if there is one. Press again for another">Inspire chords</button>
+                <button class="btn" id="openPads" data-only aria-expanded="false" aria-controls="padPanel" title="Play the chords of the key live, and record them">Chord pads</button>
                 <button class="btn" id="noChords" data-only>Clear</button>
                 <button class="btn" id="chordsRemove" hidden>Remove</button>
             </div>
@@ -1977,6 +2157,7 @@ function melodyParts(parts, name = gridTrack()) {
 // The chords that a track plays, with one entry for each bar. An entry is a chord,
 // null for no chord, or a list when the chord changes within the bar: {at, chord}
 // for each, where at is the tick of the bar it begins on and the first begins on 0.
+// The first is tied when it is the last chord of the bar before that is still held.
 // When the chords it followed are gone, it plays the first ones
 function chordsOf(name, m = melody) {
     const track = m.tracks[name];
@@ -1989,21 +2170,23 @@ function chordsInBar(entry, m = melody) {
     const {bar, beat} = METERS[m.meter];
     const starts = new Map();
 
-    for (const {at, chord} of Array.isArray(entry) ? entry : [{at: 0, chord: entry}]) {
+    for (const {at, chord, tied} of Array.isArray(entry) ? entry : [{at: 0, chord: entry}]) {
         const s = at && Math.max(beat, quantized(at, beat));
 
         if (s < bar) {
-            starts.set(s, chord);
+            starts.set(s, {chord, tied: Boolean(tied)});
         }
     }
 
     const parts = [...starts];
-    return parts.map(([at, chord], i) => ({at, l: (parts[i + 1]?.[0] ?? bar) - at, chord}));
+    return parts.map(([at, part], i) => ({at, l: (parts[i + 1]?.[0] ?? bar) - at, ...part}));
 }
 
 // An entry for a bar from its chords, which is only a list when there are several
+// or when the first is tied
 function barEntry(parts) {
-    return parts.length > 1 ? parts.map(({at, chord}) => ({at, chord})) : parts[0].chord;
+    return parts.length > 1 || parts[0].tied
+        ? parts.map(({at, chord, tied}) => tied ? {at, chord, tied} : {at, chord}) : parts[0].chord;
 }
 
 // All chords as long as the melody, each with its bar and where it begins and
@@ -2012,7 +2195,68 @@ function chordParts(chords, m = melody) {
     const {bar} = METERS[m.meter];
 
     return chords.slice(0, m.bars).flatMap((entry, i) =>
-        chordsInBar(entry, m).map(({at, l, chord}) => ({bar: i, at, s: i * bar + at, l, chord})));
+        chordsInBar(entry, m).map(({at, l, chord, tied}) => ({bar: i, at, s: i * bar + at, l, chord, tied})));
+}
+
+// The same, but with a chord that is held over the end of a bar as one
+function chordBlocks(chords, m = melody) {
+    const blocks = [];
+
+    for (const {s, l, chord, tied} of chordParts(chords, m)) {
+        const before = blocks.at(-1);
+
+        // The chord before may have been changed for another since they were tied
+        if (tied && chord !== null && before?.chord === chord) {
+            before.l += l;
+        } else {
+            blocks.push({s, l, chord});
+        }
+    }
+
+    return blocks;
+}
+
+// The way back, from blocks to an entry for each bar. The bars after the end of
+// the melody stay as they are in the chords given
+function entriesOf(blocks, chords, m = melody) {
+    const {bar} = METERS[m.meter];
+
+    return chords.map((entry, i) => {
+        const start = i * bar;
+
+        if (i >= m.bars) {
+            return entry;
+        }
+
+        // Silence after silence is one, and is never held over from the bar before
+        return barEntry(blocks.filter(b => b.s < start + bar && b.s + b.l > start)
+            .map(({s, chord}) => ({at: Math.max(0, s - start), chord, tied: s < start && chord !== null}))
+            .filter(({chord}, k, all) => !k || chord !== null || all[k - 1].chord !== null));
+    });
+}
+
+// Put a block among others. What it covers of them is cut away
+function withBlock(blocks, block) {
+    const end = block.s + block.l;
+    const others = blocks.flatMap(b => {
+        const last = b.s + b.l;
+        const before = {...b, l: Math.min(last, block.s) - b.s};
+        const s = Math.max(b.s, end);
+        return [before, {...b, s, l: last - s}].filter(({l}) => l > 0);
+    });
+
+    return [...others, block].sort((a, b) => a.s - b.s);
+}
+
+// Another length for a block. A shorter one leaves silence after it, and a
+// longer one takes from what comes after
+function withLength(blocks, block, l) {
+    return withBlock(withBlock(blocks, {...block, l: Math.max(l, block.l), chord: null}), {...block, l});
+}
+
+// Other chords for a track, as a change
+function chordChange(name, chords) {
+    return name === "chords" ? {chords} : {tracks: {...melody.tracks, [name]: {...melody.tracks[name], chords}}};
 }
 
 // Those that are heard, of the chords a track plays
@@ -2035,6 +2279,9 @@ function freshSettings() {
         grid: "melody",
         style: "",
         chordStyle: "",
+        padKind: 0,
+        padHold: false,
+        padTrack: "chords",
     };
 }
 
@@ -2049,7 +2296,7 @@ function freshMelody() {
     return {id, title: "Melody " + number, root: 9, scale: "minor", tempo: 90, meter: "4/4", bars: 8, step: 2,
         octave: 0, notes: [], chords: Array(16).fill(null), tracks: freshTracks(),
         drums: freshDrums(),
-        settings: {...freshSettings(), grid: "melody"}, updated: 0};
+        settings: {...freshSettings(), grid: "melody", padTrack: "chords"}, updated: 0};
 }
 
 // What is saved of a synthesizer or a modulator, with the rest as in another
@@ -2087,13 +2334,14 @@ function readMelody(raw) {
             return validChord(entry);
         }
 
-        const starts = new Map([[0, null]]);
+        const starts = new Map([[0, {at: 0, chord: null}]]);
 
         for (const part of entry.filter(part => Number.isInteger(part?.at) && part.at >= 0 && part.at < 16)) {
-            starts.set(part.at, validChord(part.chord));
+            const chord = validChord(part.chord);
+            starts.set(part.at, {at: part.at, chord, tied: part.at === 0 && part.tied === true && chord !== null});
         }
 
-        return barEntry([...starts].sort((a, b) => a[0] - b[0]).map(([at, chord]) => ({at, chord})));
+        return barEntry([...starts.values()].sort((a, b) => a.at - b.at));
     };
     const readChords = chords => base.chords.map((_, i) => readBar(chords[i]));
     const added = Object.keys(raw.tracks ?? {}).filter(name => ADDED.test(name) && raw.tracks[name]);
@@ -2148,6 +2396,9 @@ function readMelody(raw) {
     settings.style = saved.style === "" || Object.hasOwn(MELODY_STYLES, saved.style) ? saved.style : "";
     settings.chordStyle = Object.hasOwn(CHORD_STYLES, saved.chordStyle) ? saved.chordStyle : "";
     settings.grid = Object.hasOwn(tracks, saved.grid) ? saved.grid : "melody";
+    settings.padKind = Object.hasOwn(KINDS, saved.padKind) ? Number(saved.padKind) : 0;
+    settings.padHold = saved.padHold === true;
+    settings.padTrack = Object.hasOwn(tracks, saved.padTrack) ? saved.padTrack : "chords";
 
     return {
         id: raw.id,
@@ -2244,6 +2495,11 @@ function chordVoices(name, chord, m = melody) {
     return chordPitches(chord, 52, m).map(pitch => pitch + 12 * m.tracks[name].octave);
 }
 
+// The low note under a chord on a track
+function chordBass(name, chord, m = melody) {
+    return chordPitches(chord, 36, m).filter(p => (p - midiOf(chord % 7, m)) % 12 === 0).map(p => p + 12 * m.tracks[name].octave);
+}
+
 // The first notes of a chord on an arpeggio track, as many as asked for
 function arpPitches(name, chord, count, m = melody) {
     const track = m.tracks[name];
@@ -2327,18 +2583,15 @@ function allParts(m = melody) {
             return Array.from({length: m.bars}, (_, i) => bassLine(name, i, m)).flat();
         }
 
-        const {octave, rate} = m.tracks[name];
+        // The last note is shorter where the next chord comes before its end
+        if (kind === "arp") {
+            const {rate} = m.tracks[name];
+            return heardChords(name, m).flatMap(({s, l, chord}) => arpPitches(name, chord, Math.ceil(l / rate), m)
+                .map((pitch, n) => ({track: name, pitch, s: s + n * rate, l: Math.min(rate, l - n * rate)})));
+        }
 
-        return heardChords(name, m).flatMap(({s, l, chord}) => {
-
-            // The last note is shorter where the next chord comes before its end
-            if (kind === "arp") {
-                return arpPitches(name, chord, Math.ceil(l / rate), m)
-                    .map((pitch, n) => ({track: name, pitch, s: s + n * rate, l: Math.min(rate, l - n * rate)}));
-            }
-
-            const low = basses.some(b => b.s < s + l && s < b.s + b.l) ? []
-                : chordPitches(chord, 36, m).filter(p => (p - midiOf(chord % 7, m)) % 12 === 0).map(p => p + 12 * octave);
+        return chordBlocks(chordsOf(name, m), m).filter(({chord}) => chord !== null).flatMap(({s, l, chord}) => {
+            const low = basses.some(b => b.s < s + l && s < b.s + b.l) ? [] : chordBass(name, chord, m);
             return [...low, ...chordVoices(name, chord, m)].map(pitch => ({track: name, pitch, s, l}));
         });
     });
@@ -2865,6 +3118,12 @@ function withNote(others, note) {
 /* ------------------------------------------------------------ changes, undo, saving */
 
 function change(parts) {
+
+    // A chord that is being recorded ends here
+    if (take) {
+        letGoChord();
+    }
+
     keepTake();
     const before = clone(melody);
     const after = {...melody, ...parts};
@@ -2886,6 +3145,12 @@ function changeNotes(notes) {
 
 function settle(next) {
     melody = {...clone(next), updated: Date.now()};
+
+    // A recording goes on from the melody as it is now
+    if (take) {
+        take.before = recorded();
+    }
+
     keepMelody();
     draw();
     drawList();
@@ -3202,7 +3467,9 @@ window.addEventListener("pagehide", () => {
 
 function openMelody(next) {
     stop();
+    letGoChord();
     endTrial();
+    picked = null;
     melody = next;
     loadHistory(melody);
     undoStack = histories.get(melody.id).undo;
@@ -3313,6 +3580,8 @@ function draw() {
     document.title = m.title + " - Melody creator";
 
     drawBoard();
+    drawPicked();
+    drawPads();
     drawNotes(notesOf());
     drawDrums();
     drawExport();
@@ -3497,6 +3766,7 @@ function drawBoard() {
         const words = document.createElement("span");
         lane.className = "lane " + kindOf(name);
         lane.title = trackName(name);
+        lane.id = name + "LaneName";
 
         // There is not much room
         words.textContent = trackName(name).replace(/^Arpeggio (?=\d$)/, "Arp ");
@@ -3555,10 +3825,18 @@ function drawBoard() {
 
     $("ruler").replaceChildren(...Array.from({length: melody.bars}, (_, i) => {
         const s = document.createElement("span");
+        const only = document.createElement("button");
+        const left = i * meter.bar * tickWidth();
         s.textContent = i + 1;
-        s.style.left = i * meter.bar * tickWidth() + "px";
-        return s;
-    }));
+        s.style.left = left + "px";
+        only.textContent = "▶\ufe0e";
+        only.title = "Play only bar " + (i + 1);
+        only.setAttribute("aria-label", only.title);
+        only.tabIndex = -1;
+        only.style.left = left + 24 + "px";
+        only.onclick = () => playBar(i);
+        return [s, only];
+    }).flat());
 
     drawLanes();
     $("beats").replaceChildren(...Array.from({length: meter.bar / meter.click}, () => document.createElement("i")));
@@ -3584,100 +3862,403 @@ function drawLanes() {
     }
 }
 
-function drawChords(name) {
+function drawChords(name, chords = chordsOf(name)) {
     const wide = tickWidth();
     const {bar, beat, click} = METERS[melody.meter];
+    const blocks = chordBlocks(chords);
 
-    $(name).replaceChildren(...chordParts(chordsOf(name)).map(({bar: i, at, s, l, chord}) => {
-        const e = document.createElement("select");
-        const parts = chordsInBar(chordsOf(name)[i]);
-        const count = tick => tick / click + 1;
+    $(name).replaceChildren(...blocks.flatMap((block, k) => {
+        const {s, l, chord} = block;
+        const at = s % bar;
 
-        // Where in the bar the chord can change
-        const changes = document.createElement("optgroup");
-        changes.label = "Within the bar";
-
-        for (let tick = at + beat; tick < at + l; tick += beat) {
-            changes.append(new Option("Change chord on beat " + count(tick), "change" + tick));
-        }
-
-        if (at) {
-            changes.append(new Option("Remove this change", "remove"));
-        } else if (parts.length > 1) {
-            changes.append(new Option("One chord for the whole bar", "whole"));
-        }
-
-        // The octaves it can be moved to from the one it has
+        // Silence has the list of chords in its place. A chord is heard when it is
+        // pressed, and its list comes under the grid
+        const e = document.createElement(chord === null ? "select" : "button");
         const moved = chord === null ? 0 : Math.floor(chord / MOVED);
-        const octaves = document.createElement("optgroup");
-        octaves.label = "Octave";
-        octaves.append(...CHORD_OCTAVES.map(({label}, k) => new Option(label, "octave" + k)).filter((_, k) => k !== moved));
-
-        e.append(new Option(chord === null ? "+" : "No chord", ""), ...changes.children.length ? [changes] : [],
-            ...chord === null ? [] : [octaves],
-            ...KINDS.map(({label}, kind) => {
-                const group = document.createElement("optgroup");
-                const all = SCALES.major.map((_, step) => step + 7 * kind).filter(c => readChord(c).kind === kind);
-                group.label = label;
-                group.append(...all.map(c => new Option(chordName(c), c)));
-                return group;
-            }));
-
-        // The chord as it is heard, which may be plainer than the one chosen
-        const {step, kind} = chord === null ? {} : readChord(chord);
-        e.value = chord === null ? "" : step + 7 * kind;
-        e.selectedOptions[0].text += CHORD_OCTAVES[moved].mark;
         e.classList.toggle("none", chord === null);
-        e.classList.toggle("part", parts.length > 1);
+        e.classList.toggle("part", l < bar);
         e.dataset.s = s;
         e.dataset.end = s + l;
-        e.title = (name === "chords" ? "Chord" : trackName(name) + ", chord") + " of bar " + (i + 1)
-            + (parts.length > 1 ? ", from beat " + count(at) : "") + (moved ? ", " + CHORD_OCTAVES[moved].label.toLowerCase() : "");
-        e.setAttribute("aria-label", e.title);
+        e.title = (name === "chords" ? "Chord" : trackName(name) + ", chord") + " of bar " + (Math.floor(s / bar) + 1)
+            + (at ? ", from beat " + (at / click + 1) : "") + (chord === null ? "" : ", " + inBeats(l))
+            + (moved ? ", " + CHORD_OCTAVES[moved].label.toLowerCase() : "");
 
         // Those in the same bar are closer together
-        const left = at ? 1 : 3;
-        e.style.left = s * wide + left + "px";
-        e.style.width = l * wide - left - (at + l < bar ? 1 : 2) + "px";
-        e.onchange = () => changeChord(name, i, at, e.value);
-        return e;
+        const left = s * wide + (at ? 1 : 3);
+        const right = (s + l) * wide - ((s + l) % bar ? 1 : 2);
+        e.style.left = left + "px";
+        e.style.width = right - left + "px";
+
+        if (chord === null) {
+            fillChordList(e, blocks, k);
+            e.setAttribute("aria-label", e.title);
+            e.onchange = () => changeChord(name, s, e.value);
+            return [e];
+        }
+
+        const words = document.createElement("span");
+        words.textContent = chordName(chord) + CHORD_OCTAVES[moved].mark;
+        e.append(words);
+        e.setAttribute("aria-label", chordName(chord) + ", " + e.title + ". Shift and arrow keys change its length");
+        e.setAttribute("aria-pressed", isPicked(name, s));
+        e.onclick = () => pressLaneChord(name, s, chord);
+        whenHeld(e, () => pickChord(name, s), openChordList);
+
+        // The right button of a mouse is the same as a long press
+        e.oncontextmenu = event => {
+            event.preventDefault();
+
+            if (!fingers.matches) {
+                pickChord(name, s);
+                openChordList();
+            }
+        };
+        e.onkeydown = event => {
+            const by = {ArrowLeft: -beat, ArrowRight: beat}[event.key];
+
+            if (by && event.shiftKey) {
+                event.preventDefault();
+                changeBlocks(name, withLength(blocks, block, clamp(l + by, beat, totalTicks() - s)));
+                focusChord(name, s);
+            }
+        };
+
+        // Room is left for the finger that presses the chord
+        const grip = document.createElement("i");
+        const size = Math.min(fingers.matches ? 26 : 12, (right - left) * 0.4);
+        grip.title = "Drag to make the chord longer or shorter";
+        grip.style.left = right - size + "px";
+        grip.style.width = size + "px";
+        grip.onpointerdown = event => dragChord(event, name, blocks, block);
+        e.style.paddingRight = size + "px";
+        e.style.paddingLeft = Math.min(size, 4) + "px";
+        return [e, grip];
     }));
 }
 
+// All that can be chosen for a block: another chord, another octave, or a change of
+// chord to add or remove
+function fillChordList(e, blocks, k) {
+    const {s, l, chord} = blocks[k];
+    const {bar, beat, click} = METERS[melody.meter];
+    const at = s % bar;
+    const barEnd = s - at + bar;
+    const changes = document.createElement("optgroup");
+
+    // Where the chord can change: on the beats of its first bar, and at the bars after it
+    changes.label = "Changes";
+
+    for (let tick = s + beat; tick < s + l; tick += tick < barEnd ? beat : bar) {
+        changes.append(new Option(tick < barEnd ? "Change chord on beat " + (tick % bar / click + 1)
+            : "Change chord in bar " + (tick / bar + 1), "change" + tick));
+    }
+
+    // Silence can be filled by the chord on either side
+    const before = blocks[k - 1]?.chord ?? null;
+    const after = blocks[k + 1]?.chord ?? null;
+
+    if (chord === null && before !== null) {
+        changes.append(new Option(`Let ${chordName(before)} go on`, "remove"));
+    } else if (at) {
+        changes.append(new Option("Remove this change", "remove"));
+    }
+
+    if (chord === null && after !== null) {
+        changes.append(new Option(`Start ${chordName(after)} earlier`, "earlier"));
+    }
+
+    if (chord !== null && !at && l < bar) {
+        changes.append(new Option("One chord for the whole bar", "whole"));
+    }
+
+    // The octaves it can be moved to from the one it has
+    const moved = chord === null ? 0 : Math.floor(chord / MOVED);
+    const octaves = document.createElement("optgroup");
+    octaves.label = "Octave";
+    octaves.append(...CHORD_OCTAVES.map(({label}, i) => new Option(label, "octave" + i)).filter((_, i) => i !== moved));
+
+    e.replaceChildren(new Option(chord === null ? "+" : "No chord", ""), ...changes.children.length ? [changes] : [],
+        ...chord === null ? [] : [octaves],
+        ...KINDS.map(({label}, kind) => {
+            const group = document.createElement("optgroup");
+            const all = SCALES.major.map((_, step) => step + 7 * kind).filter(c => readChord(c).kind === kind);
+            group.label = label;
+            group.append(...all.map(c => new Option(chordName(c), c)));
+            return group;
+        }));
+
+    // The chord as it is heard, which may be plainer than the one chosen
+    const {step, kind} = chord === null ? {} : readChord(chord);
+    e.value = chord === null ? "" : step + 7 * kind;
+    e.selectedOptions[0].text += CHORD_OCTAVES[moved].mark;
+}
+
+// The chord whose list is under the grid: its track and where it begins
+let picked = null;
+
+function isPicked(name, s) {
+    return picked?.name === name && picked.s === s;
+}
+
+function pickChord(name, s) {
+    picked = {name, s};
+    drawPicked();
+}
+
+function drawPicked() {
+    const blocks = picked && melody.tracks[picked.name] ? chordBlocks(chordsOf(picked.name)) : [];
+    const k = blocks.findIndex(b => b.s === picked?.s && b.chord !== null);
+    const lanes = $("scroll").querySelectorAll(".chordLane button");
+    $("picked").hidden = k < 0;
+
+    // It may be gone, or silent now
+    if (k < 0) {
+        picked = null;
+    }
+
+    for (const e of lanes) {
+        e.setAttribute("aria-pressed", isPicked(e.parentElement.id, Number(e.dataset.s)));
+    }
+
+    if (!picked) {
+        return;
+    }
+
+    const {bar, click} = METERS[melody.meter];
+    const {s} = picked;
+    const number = Math.floor(s / bar) + 1;
+    fillChordList($("pickedChord"), blocks, k);
+    $("pickedWhere").textContent = (picked.name === "chords" ? "Chord in bar " : trackName(picked.name) + ", bar ") + number
+        + (s % bar ? ", beat " + (s % bar / click + 1) : "");
+    $("pickedChord").setAttribute("aria-label", $("pickedWhere").textContent);
+    $("playBar").textContent = "Play bar " + number;
+}
+
+// Open the list of the chord that is picked. Where the browser can't, it is ready to be pressed
+function openChordList() {
+    const list = $("pickedChord");
+    list.focus({preventScroll: true});
+
+    try {
+        list.showPicker();
+    } catch {
+        // Not in every browser, and only just after a press
+    }
+}
+
+// Do something when an element is pressed for long, and more when it is let go.
+// The press is then not a click too
+function whenHeld(e, run, lifted) {
+    let timer = 0;
+    let at = null;
+    let long = false;
+
+    const forget = () => {
+        clearTimeout(timer);
+        at = null;
+    };
+
+    e.addEventListener("pointerdown", event => {
+        forget();
+        long = false;
+
+        if (event.button !== 0 || !event.isPrimary) {
+            return;
+        }
+
+        at = event;
+        timer = setTimeout(() => {
+            long = true;
+            run(at);
+        }, 450);
+    });
+
+    // A finger that moves is about to scroll
+    e.addEventListener("pointermove", event => {
+
+        if (at && !long && Math.hypot(event.clientX - at.clientX, event.clientY - at.clientY) > 9) {
+            forget();
+        }
+    });
+    e.addEventListener("pointercancel", forget);
+    e.addEventListener("pointerup", () => {
+
+        if (at && long) {
+            lifted(at);
+        }
+
+        forget();
+    });
+
+    // Without the mouse events that follow a touch, which would close a list just opened
+    e.addEventListener("touchend", event => long && event.cancelable && event.preventDefault());
+    e.addEventListener("click", event => {
+
+        // One made by the keyboard has no press before it
+        if (long && event.detail) {
+            event.stopImmediatePropagation();
+        }
+
+        long = false;
+    }, true);
+}
+
+// A chord in its lane is pressed. While the melody plays it is only picked
+function pressLaneChord(name, s, chord) {
+    pickChord(name, s);
+
+    if (!playing) {
+        hearChord(name, chord);
+    }
+}
+
+// A length in words, counted as the metronome does
+function inBeats(ticks) {
+    const beats = ticks / METERS[melody.meter].click;
+    return beats + (beats === 1 ? " beat" : " beats");
+}
+
+function focusChord(name, tick) {
+    $(name).querySelector(`[data-s="${tick}"]`)?.focus({preventScroll: true});
+}
+
+function changeBlocks(name, blocks) {
+    change(chordChange(name, entriesOf(blocks, chordsOf(name))));
+}
+
 // What is chosen in the list of a chord: another chord, another octave, or a
-// change of chord within the bar to add or remove
-function changeChord(name, i, at, value) {
-    const chords = [...chordsOf(name)];
-    const parts = chordsInBar(chords[i]);
-    const here = parts.find(part => part.at === at);
+// change of chord to add or remove
+function changeChord(name, s, value) {
+    const {bar} = METERS[melody.meter];
+    const blocks = chordBlocks(chordsOf(name));
+    const k = blocks.findIndex(b => b.s === s);
+    const here = blocks[k];
+    const before = blocks[k - 1];
+    const after = blocks[k + 1];
     const added = value.startsWith("change") ? Number(value.slice(6)) : null;
+    const put = parts => withBlock(blocks, {...here, ...parts});
 
     if (added !== null) {
         // The same chord to begin with, until another is chosen
-        chords[i] = barEntry([...parts, {at: added, chord: here.chord}].sort((a, b) => a.at - b.at));
+        changeBlocks(name, put({s: added, l: s + here.l - added}));
+
+        // Ready for the new chord to be chosen
+        pickChord(name, added);
     } else if (value === "remove") {
-        chords[i] = barEntry(parts.filter(part => part !== here));
+        changeBlocks(name, withBlock(blocks, {...before, l: before.l + here.l}));
+        pickChord(name, before.s);
+    } else if (value === "earlier") {
+        changeBlocks(name, withBlock(blocks, {...after, s, l: after.l + here.l}));
+        pickChord(name, s);
     } else if (value === "whole") {
-        chords[i] = here.chord;
+        changeBlocks(name, put({l: bar}));
     } else if (value.startsWith("octave")) {
-        here.chord = here.chord % MOVED + MOVED * Number(value.slice(6));
-        chords[i] = barEntry(parts);
+        changeBlocks(name, put({chord: here.chord % MOVED + MOVED * Number(value.slice(6))}));
     } else {
         // Another chord stays in the octave that was chosen here
-        here.chord = value === "" ? null : Number(value) + MOVED * Math.floor((here.chord ?? 0) / MOVED);
-        chords[i] = barEntry(parts);
+        const chord = value === "" ? null : Number(value) + MOVED * Math.floor((here.chord ?? 0) / MOVED);
+        changeBlocks(name, put({chord}));
+        pickChord(name, s);
+
+        if (chord !== null && !playing) {
+            hearChord(name, chord);
+        }
+    }
+}
+
+// The right end of a chord is dragged, by a mouse or a finger
+function dragChord(e, name, blocks, block) {
+
+    if (e.button !== 0 || drag) {
+        return;
     }
 
-    if (name === "chords") {
-        change({chords});
-    } else {
-        changeTrack(name, {chords});
+    e.preventDefault();
+
+    // Editing the chords ends a recording
+    if (take) {
+        stop();
     }
 
-    // Ready for the new chord to be chosen
-    if (added !== null) {
-        $(name).querySelector(`[data-s="${i * METERS[melody.meter].bar + added}"]`)?.focus();
-    }
+    const {s, chord} = block;
+    const lane = $(name);
+    const label = $(name + "LaneName");
+    const view = $("scroll");
+    const {beat} = METERS[melody.meter];
+    const from = e.clientX + view.scrollLeft;
+    let x = e.clientX;
+    let l = block.l;
+    let turning = 0;
+    drag = {kind: "chord", pointer: e.pointerId, moved: false};
+
+    // The lane keeps the pointer, as the chords in it are drawn again on the way
+    lane.setPointerCapture(e.pointerId);
+    lane.classList.add("sizing");
+    label.classList.add("sizing");
+    label.textContent = inBeats(l);
+
+    const follow = () => {
+        const wanted = quantized(block.s + block.l + (x + view.scrollLeft - from) / tickWidth(), beat) - block.s;
+        const next = clamp(wanted, beat, totalTicks() - block.s);
+
+        if (next !== l) {
+            l = next;
+            label.textContent = inBeats(l);
+            drawChords(name, entriesOf(withLength(blocks, block, l), chordsOf(name)));
+        }
+    };
+
+    // At the edge of what is seen, the grid moves along
+    const turn = () => {
+        const box = view.getBoundingClientRect();
+        const by = x > box.right - 28 ? 5 : x < box.left + 28 ? -5 : 0;
+
+        if (by && drag.moved) {
+            view.scrollLeft += by;
+            follow();
+        }
+
+        turning = requestAnimationFrame(turn);
+    };
+
+    const move = event => {
+
+        if (event.pointerId !== e.pointerId || !drag.moved && Math.abs(event.clientX - e.clientX) < 4) {
+            return;
+        }
+
+        drag.moved = true;
+        x = event.clientX;
+        follow();
+    };
+
+    const end = event => {
+
+        if (event.pointerId !== e.pointerId) {
+            return;
+        }
+
+        lane.removeEventListener("pointermove", move);
+        lane.removeEventListener("pointerup", end);
+        lane.removeEventListener("pointercancel", end);
+        cancelAnimationFrame(turning);
+        lane.classList.remove("sizing");
+        const {moved} = drag;
+        drag = null;
+
+        // Nothing changes when the browser took the gesture. The page is drawn again either way
+        changeBlocks(name, event.type === "pointerup" ? withLength(blocks, block, l) : blocks);
+
+        // Only pressed, like the rest of the chord
+        if (!moved && event.type === "pointerup") {
+            pressLaneChord(name, s, chord);
+        }
+    };
+
+    lane.addEventListener("pointermove", move);
+    lane.addEventListener("pointerup", end);
+    lane.addEventListener("pointercancel", end);
+    turning = requestAnimationFrame(turn);
 }
 
 // The notes of an arpeggio or a bass
@@ -4062,7 +4643,7 @@ function wakeAudio(fresh = false) {
     const pressed = navigator.userActivation?.isActive ?? true;
     const old = fresh && performance.now() - audioMade > 5000;
 
-    if (!audio || pressed && !playing && !held && (old || audioIsDoubtful())) {
+    if (!audio || pressed && !playing && !held && !heldChord && (old || audioIsDoubtful())) {
         makeAudio();
     }
 
@@ -4115,9 +4696,14 @@ function watchAudio() {
         audio.resume().catch(() => {});
     } else if (cures === 2 && !take) {
         const tick = Math.floor(shownTick);
+        const {until} = playing;
         stop();
         makeAudio();
-        play(tick);
+
+        // A single bar may have come to its end
+        if (until === null || tick < until) {
+            play(tick, false, until);
+        }
     } else {
         cures = 0;
         stop();
@@ -4133,6 +4719,7 @@ document.addEventListener("visibilitychange", () => {
     // Its key or finger may be lifted where the page can't notice it
     if (document.hidden) {
         letGo();
+        letGoChord();
     }
 });
 
@@ -4526,6 +5113,24 @@ function hearIfQuiet(row) {
     }
 }
 
+// A chord on a track, a little while or until the function it gives is called
+function playChord(name, chord, seconds = null) {
+    const out = audio.createGain();
+    const at = audio.currentTime + (seconds ? 0.01 : 0);
+    const basses = tracksOf("bass").some(bass => melody.tracks[bass].on && heardChords(bass).length);
+    const pitches = [...basses ? [] : chordBass(name, chord), ...chordVoices(name, chord)];
+    out.gain.value = melody.tracks[name].volume / 100 * (playing ? headroom() : 1);
+    out.connect(speaker);
+    const releases = pitches.map(pitch => playNote(audio, out, name, pitch, at, seconds, tickSeconds(), pitch));
+
+    return () => releases.forEach(release => release(audio.currentTime));
+}
+
+function hearChord(name, chord, fresh = false) {
+    wakeAudio(fresh);
+    playChord(name, chord, 0.8);
+}
+
 /* ------------------------------------------------------------ the synthesizer panel */
 
 // The track whose sound is shown, or null when the panel is closed
@@ -4772,10 +5377,11 @@ let startTick = 0;
 let shownTick = 0;
 
 // Play from a tick. A recording begins with one bar of clicks before it, whose
-// ticks are below the first
-function play(from = startTick, recording = false) {
+// ticks are below the first. It ends at a tick when one is given, whatever Loop says
+function play(from = startTick, recording = false, until = null) {
     endTrial();
     stop();
+    letGoChord();
     wakeAudio(true);
     from = from < totalTicks() ? from : 0;
 
@@ -4788,14 +5394,15 @@ function play(from = startTick, recording = false) {
     const {bar} = METERS[melody.meter];
     const lead = recording ? bar : 0;
     from = recording ? from - from % bar : from;
-    playing = {out, mixer: makeMixer(audio, out), from, lead, tick: from, at: audio.currentTime + 0.08, marks: []};
+    playing = {out, mixer: makeMixer(audio, out), from, lead, until, tick: from, first: true, at: audio.currentTime + 0.08,
+        marks: []};
 
     for (const [name, gain] of Object.entries(playing.mixer)) {
         gain.gain.value = trackLevel(name);
     }
 
     if (recording) {
-        take = {track: gridTrack(), before: notesOf(), fresh: new Set()};
+        take = {track: gridTrack(), before: recorded(), fresh: new Set(), freshChords: new Set()};
         $("record").setAttribute("aria-pressed", "true");
         $("names").classList.add("recording");
     }
@@ -4815,6 +5422,7 @@ function stop() {
     const {out, timer, frame} = playing;
 
     letGo();
+    letGoChord();
     playing = null;
     keepTake();
     take = null;
@@ -4832,6 +5440,12 @@ function stop() {
     drawHead(startTick);
 }
 
+// One bar and no more. Play goes on from where it would have
+function playBar(i) {
+    const {bar} = METERS[melody.meter];
+    play(i * bar, false, (i + 1) * bar);
+}
+
 // Hand the next moment's notes and clicks to the sound card ahead of time.
 // The melody is read anew for each tick, so changes are heard while it plays
 function schedule() {
@@ -4839,9 +5453,9 @@ function schedule() {
 
     while (playing.at < audio.currentTime + ahead) {
 
-        if (!playing.lead && playing.tick >= totalTicks()) {
+        if (!playing.lead && playing.tick >= (playing.until ?? totalTicks())) {
 
-            if (!melody.settings.loop) {
+            if (playing.until !== null || !melody.settings.loop) {
                 // The last notes may ring out
                 playing.end ??= playing.at + longestTail(Object.keys(playing.mixer).filter(name => trackLevel(name)));
                 return;
@@ -4851,6 +5465,7 @@ function schedule() {
             playing.end = null;
             playing.tick = 0;
             take?.fresh.clear();
+            take?.freshChords.clear();
         }
 
         // After a hold-up, such as a laptop asleep, go on from now
@@ -4860,12 +5475,27 @@ function schedule() {
         const long = tickSeconds();
         const tick = playing.tick - lead;
 
+        // Nothing is held longer than what is to be played
+        const endOf = p => Math.min(p.s + p.l, playing.until ?? Infinity);
+
         for (const p of lead ? [] : allParts()) {
+            const chords = kindOf(p.track) === "chords";
+
+            // Chords that are played live are heard instead of those that are there
+            if (chords && (heldChord?.sharing.includes(p.track) || take?.freshChords.has(p.s) && sharing(padTrack()).includes(p.track))) {
+                continue;
+            }
+
+            // The rest of a chord that began before the place to play from
+            if (chords && playing.first && p.s < tick && p.s + p.l > tick) {
+                playNote(audio, mixer[p.track], p.track, p.pitch, at, (endOf(p) - tick) * long, long, seedOf(p));
+                continue;
+            }
 
             // What was just recorded has been heard already this time round.
             // A note that is not quantized starts between two ticks
             if (Math.floor(p.s) === tick && !(p.track === take?.track && take.fresh.has(p.s))) {
-                playNote(audio, mixer[p.track], p.track, p.pitch, at + (p.s - tick) * long, p.l * long, long, seedOf(p));
+                playNote(audio, mixer[p.track], p.track, p.pitch, at + (p.s - tick) * long, (endOf(p) - p.s) * long, long, seedOf(p));
             }
         }
 
@@ -4891,6 +5521,7 @@ function schedule() {
             playing.lead--;
         } else {
             playing.tick++;
+            playing.first = false;
         }
     }
 }
@@ -4921,6 +5552,7 @@ function follow() {
         drawHead(shownTick, true);
         lightBeat(Math.floor(inBar / METERS[melody.meter].click));
         markSounding(counting ? -1 : exact);
+        growChord();
     }
 
     playing.frame = requestAnimationFrame(follow);
@@ -4949,7 +5581,7 @@ function markSounding(tick) {
         e.classList.toggle("on", e.dataset.s <= tick && tick < e.dataset.end);
     }
 
-    for (const e of document.querySelectorAll(".chordLane select")) {
+    for (const e of document.querySelectorAll(".chordLane [data-s]")) {
         e.classList.toggle("on", e.dataset.s <= tick && tick < e.dataset.end);
     }
 }
@@ -4965,8 +5597,8 @@ function togglePlay() {
 
 /* ------------------------------------------------------------ playing by the computer keyboard or the names of the notes */
 
-// The recording under way: the notes from before it, and the starts of those
-// recorded since the melody last started over
+// The recording under way: the melody from before it, and the starts of the notes
+// and chords recorded since the melody last started over
 let take = null;
 
 // The key held down now
@@ -5034,6 +5666,298 @@ function letGo() {
     drawNotes(notesOf(take.track));
 }
 
+// What a recording may change
+function recorded() {
+    const {notes, chords, tracks} = melody;
+    return {notes, chords, tracks};
+}
+
+/* ------------------------------------------------------------ playing chords on the pads */
+
+// The chord held down now, or that goes on until the next with Hold
+let heldChord = null;
+
+// The track whose chords the pads play and record. Only one with chords of its own
+function padTrack() {
+    const {padTrack: name} = melody.settings;
+    return kindOf(name) === "chords" && melody.tracks[name]?.chords ? name : "chords";
+}
+
+// The tracks that play the same chords as another, and are heard along with it
+function sharing(name) {
+    return tracksOf("chords").filter(other => other === name || melody.tracks[other].on && chordsOf(other) === chordsOf(name));
+}
+
+// The chord on a pad. Where the kind can't be made with the notes of the key it is a plain one
+function padChord(step) {
+    return step + 7 * readChord(step + 7 * melody.settings.padKind).kind;
+}
+
+// End what a track plays, but let it go on with what comes next
+function cutTrack(name) {
+    const old = playing.mixer[name];
+    old.gain.setTargetAtTime(0, audio.currentTime, 0.015);
+    setTimeout(() => old.disconnect(), 150);
+    Object.assign(playing.mixer, makeMixer(audio, playing.out, [name]));
+    playing.mixer[name].gain.value = trackLevel(name);
+}
+
+function pressChord(code, step) {
+    letGoChord();
+    endTrial();
+    wakeAudio();
+    const name = padTrack();
+    const chord = padChord(step);
+    const all = sharing(name);
+    const releases = all.map(track => playChord(track, chord));
+    heldChord = {code, step, sharing: all, release: () => releases.forEach(release => release()), rec: null};
+    markPads();
+
+    if (playing) {
+        all.forEach(cutTrack);
+    }
+
+    if (take) {
+        recordChord(name, chord);
+    }
+}
+
+// Begin to record the chord that is pressed. Chords begin and end on the beats
+function recordChord(name, chord) {
+    const {beat} = METERS[melody.meter];
+    const {tick, counting} = heardTick();
+    const base = chordsOf(name);
+    let s = counting ? playing.from : quantized(tick, beat);
+
+    // Just before the melody starts over, it is meant for the first beat
+    const over = s >= totalTicks();
+
+    if (over && !melody.settings.loop) {
+        return;
+    }
+
+    s = over ? 0 : s;
+
+    // One that is pressed during the clicks counts if it is still held when they
+    // are done, or if it is pressed just before that
+    const early = counting || over;
+    const rec = {name, chord, base, s, to: null, last: tick, early, counting};
+    heldChord.rec = rec;
+
+    if (!counting || tick >= playing.from - beat / 2) {
+        writeChord(rec, s + beat);
+
+        // The arpeggios and basses do not go on with the chord that was there
+        for (const track of [...tracksOf("arp"), ...tracksOf("bass")].filter(track => chordsOf(track) === chordsOf(name))) {
+            cutTrack(track);
+        }
+    }
+}
+
+// Put the recorded chord in the melody, up to a tick, over what was there before it
+function writeChord(rec, to) {
+    to = Math.min(to, totalTicks());
+
+    if (to === rec.to) {
+        return;
+    }
+
+    const {name, chord, base, s} = rec;
+    const track = {...melody.tracks[name], on: true};
+    const chords = entriesOf(withBlock(chordBlocks(base), {s, l: to - s, chord}), base);
+    rec.to = to;
+    take.freshChords.add(s);
+
+    // Turned on, or it would not be heard the next time round
+    melody = {...melody, ...name === "chords" ? {chords} : {},
+        tracks: {...melody.tracks, [name]: name === "chords" ? track : {...track, chords}}};
+    drawLanes();
+}
+
+// How far the recorded chord has come, as the tick it has reached. Null before it has begun
+function reachedBy(rec) {
+    const {tick, counting} = heardTick();
+    const wrapped = tick < rec.last - 1;
+
+    if (rec.early && (rec.counting ? counting : !wrapped)) {
+        return null;
+    }
+
+    return wrapped && !rec.early ? totalTicks() : tick;
+}
+
+// The chord grows in its lane while it is held, a little ahead of what is
+// heard, so that the arpeggios and basses follow it at once
+function growChord() {
+    const rec = take && heldChord?.rec;
+    const reached = rec ? reachedBy(rec) : null;
+
+    if (reached === null) {
+        return;
+    }
+
+    // It ends where the melody does, and does not go on over what was recorded first
+    if (reached >= totalTicks()) {
+        letGoChord();
+        return;
+    }
+
+    const {beat} = METERS[melody.meter];
+    rec.early = false;
+    rec.last = reached;
+    writeChord(rec, Math.max(rec.s + beat, Math.ceil((reached + 0.15 / tickSeconds()) / beat) * beat));
+}
+
+function letGoChord() {
+
+    if (!heldChord) {
+        return;
+    }
+
+    const {release, rec} = heldChord;
+    const {beat} = METERS[melody.meter];
+    const reached = take && rec ? reachedBy(rec) : null;
+    heldChord = null;
+    release();
+    markPads();
+
+    if (reached !== null) {
+        writeChord(rec, Math.max(rec.s + beat, quantized(reached, beat)));
+    }
+}
+
+// A pad or its key is pressed. With Hold, the same one again ends the chord
+function padDown(code, step) {
+
+    if (melody.settings.padHold && heldChord?.step === step) {
+        letGoChord();
+    } else {
+        pressChord(code, step);
+    }
+}
+
+function padUp(code) {
+
+    if (heldChord?.code === code && !melody.settings.padHold) {
+        letGoChord();
+    }
+}
+
+function markPads() {
+    [...$("pads").querySelectorAll(".pad")].forEach((e, step) => e.classList.toggle("on", heldChord?.step === step));
+}
+
+// The pads are made once and only named again, as one may be under a finger
+function drawPads() {
+
+    if ($("padPanel").hidden) {
+        return;
+    }
+
+    const {padKind, padHold} = melody.settings;
+    const names = tracksOf("chords").filter(name => name === "chords" || melody.tracks[name].chords);
+
+    [...$("pads").querySelectorAll(".pad")].forEach((e, step) => {
+        e.firstChild.textContent = chordName(padChord(step));
+        e.title = `Play this chord (${step + 1})`;
+    });
+    [...$("padKinds").children].forEach((e, kind) => e.setAttribute("aria-pressed", kind === padKind));
+    $("padHold").setAttribute("aria-pressed", padHold);
+    $("padTrack").hidden = names.length < 2;
+    $("padTrack").replaceChildren(...names.map(name => new Option("Plays " + trackName(name), name)));
+    $("padTrack").value = padTrack();
+    markPads();
+}
+
+function showPads(open) {
+    $("padPanel").hidden = !open;
+    $("openPads").setAttribute("aria-expanded", open);
+    drawPads();
+
+    if (open) {
+        // A finger that is put on a pad may not start the sound on an iPhone, but this press may
+        wakeAudio(true);
+
+        // With the lane of the chords in sight above the pads
+        $("padPanel").scrollIntoView({block: "end"});
+    } else {
+        letGoChord();
+    }
+}
+
+$("pads").prepend(...SCALES.major.map((_, step) => {
+    const b = document.createElement("button");
+    const key = document.createElement("small");
+    b.className = "pad";
+    key.textContent = step + 1;
+    b.append(document.createElement("span"), key);
+
+    b.onpointerdown = e => {
+
+        if (e.button === 0) {
+            b.setPointerCapture(e.pointerId);
+            padDown("pad" + e.pointerId, step);
+        }
+    };
+
+    b.onpointerup = b.onpointercancel = e => padUp("pad" + e.pointerId);
+
+    // Pressed with Enter or by a screen reader, which has no end
+    b.onclick = e => {
+
+        if (e.detail === 0) {
+            padDown("click", step);
+            setTimeout(padUp, 600, "click");
+        }
+    };
+    return b;
+}));
+
+$("padKinds").append(...KINDS.map(({label}, kind) => {
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = ["Plain", "7", "sus2", "sus4", "add9"][kind];
+    b.title = b.ariaLabel = label;
+    b.onclick = () => {
+        changeSettings({padKind: kind});
+        drawPads();
+    };
+    return b;
+}));
+
+$("padHold").onclick = () => {
+    const padHold = !melody.settings.padHold;
+    changeSettings({padHold});
+    drawPads();
+
+    if (!padHold) {
+        letGoChord();
+    }
+};
+
+$("padTrack").onchange = () => {
+    letGoChord();
+    changeSettings({padTrack: $("padTrack").value});
+    drawPads();
+};
+
+$("pickedChord").onchange = () => changeChord(picked.name, picked.s, $("pickedChord").value);
+$("hearPicked").onclick = () => hearChord(picked.name, chordBlocks(chordsOf(picked.name)).find(b => b.s === picked.s).chord, true);
+$("playBar").onclick = () => playBar(Math.floor(picked.s / METERS[melody.meter].bar));
+$("closePicked").onclick = () => {
+    const {name, s} = picked;
+    picked = null;
+    drawPicked();
+    focusChord(name, s);
+};
+
+$("openPads").onclick = () => showPads($("padPanel").hidden);
+
+$("closePads").onclick = () => {
+    showPads(false);
+    $("openPads").focus();
+};
+
 // The name of a note lets it be heard. In a recording it is a key to play on,
 // as a phone has no other
 function playByName(button, row) {
@@ -5062,18 +5986,17 @@ function playByName(button, row) {
 
 // Make what has been recorded so far one change, that one Undo takes back
 function keepTake() {
+    const parts = recorded();
 
-    if (!take || take.before === notesOf(take.track)) {
+    if (!take || Object.keys(parts).every(key => parts[key] === take.before[key])) {
         return;
     }
 
     const recording = take;
-    const {track} = recording;
-    const notes = notesOf(track);
-    melody = {...melody, ...melodyParts({notes: recording.before}, track)};
+    melody = {...melody, ...recording.before};
     take = null;
-    change(melodyParts({notes}, track));
-    take = {track, before: notesOf(track), fresh: recording.fresh};
+    change(parts);
+    take = {...recording, before: recorded()};
 }
 
 /* ------------------------------------------------------------ export */
@@ -6056,7 +6979,8 @@ $("record").onclick = () => {
     play(startTick, true);
 
     if (fingers.matches) {
-        toast("After the clicks, play on the names of the notes, to the left of the grid.");
+        toast("After the clicks, play on the names of the notes, to the left of the grid"
+            + ($("padPanel").hidden ? ". Open Chord pads to play chords." : ", or on the chord pads."));
     }
 };
 
@@ -6352,7 +7276,29 @@ $("moreButton").onclick = () => {
     $("moreButton").setAttribute("aria-expanded", !$("more").hidden);
 };
 
+// A long press plays only the bar that is pressed. On an iPhone the first sound can
+// only begin when the finger is lifted
+let barHeard = false;
+
+function playPressedBar(e) {
+    playBar(Math.floor(placeOf(e).square * melody.step / METERS[melody.meter].bar));
+}
+
+whenHeld($("ruler"), e => {
+    barHeard = audio?.state === "running";
+
+    if (barHeard) {
+        playPressedBar(e);
+    }
+}, e => barHeard || playPressedBar(e));
+
 $("ruler").onclick = e => {
+
+    // The buttons there play a single bar
+    if (e.target.closest("button")) {
+        return;
+    }
+
     const {square} = placeOf(e);
     startTick = square * melody.step;
     play();
@@ -6467,6 +7413,8 @@ window.addEventListener("keydown", e => {
         return;
     } else if (KEYS.includes(e.code)) {
         press(e.code, KEYS.indexOf(e.code));
+    } else if (!$("padPanel").hidden && /^Digit[1-7]$/.test(e.code)) {
+        padDown(e.code, Number(e.code.slice(5)) - 1);
     } else if (key === "l") {
         $("loop").click();
     } else if (key === "m") {
@@ -6475,7 +7423,11 @@ window.addEventListener("keydown", e => {
 });
 
 window.addEventListener("keyup", e => held?.code === e.code && letGo());
-window.addEventListener("blur", letGo);
+window.addEventListener("keyup", e => padUp(e.code));
+window.addEventListener("blur", () => {
+    letGo();
+    letGoChord();
+});
 
 // Some browsers press a focused button when Space is let go
 window.addEventListener("keyup", e => {
