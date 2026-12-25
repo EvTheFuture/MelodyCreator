@@ -65,6 +65,23 @@ A melody begins with one section, the verse. Above the grid you can add more, to
   play from there, move it earlier or later, or take it out. The **+** button beside the order adds the open section once more.
 - A section can be 4, 8 or 16 bars. There can be 12 sections, and 40 places in the song.
 
+### Auto arrange
+
+**Auto arrange** builds the rest of the song from a section with everything in it: intro, build-ups, breaks, outro and
+what else the style has. Make that section first, with the drums, bass and chords you want, and press the button.
+
+- The list beside it tells how the song is built. **By style** goes by the drum template, the melody and chord styles, the
+  bass and the tempo. You can also choose House, Progressive house, Minimal techno, Drum and bass, Trap and hip hop, Pop and
+  rock, Ballad and folk, Jazz and blues, or Cinematic and ambient.
+- The new sections use your own tracks and sounds. A build-up in dance music has a drum roll that gets faster, your melody
+  in shorter and shorter pieces, no bass, and a riser. Pop has a pre-chorus instead, and gets a new chorus if
+  you only have a verse.
+- Press it again for another way to build it. Sections you made, renamed or changed are kept and play the part their name tells, such as Verse,
+  Chorus, Drop, Bridge or Build-up. The others are made anew, also when you have changed the main section.
+- **+ Section** and **Inspire it** make a single Build-up or Break from the open section.
+- **Riser** is a noise that rises through the whole section. It follows the volume and Mute of the drums, and is in the
+  MP3 but not in the MIDI file.
+
 ## Undo and redo
 
 **Undo** and **Redo** step through every change to the melody: notes, chords, drums, key, tempo, beat, length,
@@ -175,7 +192,7 @@ melody plays, when they are heard instead of the chords that are there.
 - **Inspire drums** makes random drums for four bars, with a fill at the end, and plays them. Where the melody
   has notes, the kick is more likely. Press it again for others.
 - **Edit drums** opens the pattern. Press a square for a hit, again for a soft one, and once more to remove it.
-  The pattern is 1, 2 or 4 bars long and is repeated through the melody.
+  The pattern is 1, 2, 4 or 8 bars long and is repeated through the melody.
 - **Kit** is the sound of the drums: Studio, Deep 808, Club or Lo-fi. A template brings the kit that suits it.
 - In another beat a template is changed for one made for that beat. Drums you have changed keep their squares.
 - The drums are in the MP3, and on the drum channel in the MIDI file. **Melody alone** leaves them out.

@@ -987,6 +987,19 @@ input[type="range"] {
     box-shadow: inset 0 -3px var(--steel);
 }
 
+#arrange {
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+
+#arrange .btn {
+    flex: none;
+}
+
+#form {
+    min-width: 0;
+}
+
 #ask, #newSection {
     max-width: min(520px, calc(100vw - 32px));
     padding: 18px 20px;
@@ -1434,6 +1447,10 @@ input[type="range"] {
                 <div class="group" id="sections"></div>
                 <button class="btn" id="addSection" title="Another part of the song, with notes, chords and drums of its own">+ Section</button>
                 <button class="btn" id="inspireSong" title="Makes a whole song around the section you have: intro, verse, chorus, bridge and outro. Press again for another">Inspire song</button>
+                <div class="group" id="arrange">
+                    <button class="btn" id="autoArrange" title="Builds the rest of the song from the section you have: build-ups, breaks, intro, outro and more, as the style has them. Press again for another">Auto arrange</button>
+                    <select class="field" id="form" aria-label="How Auto arrange builds the song" title="How Auto arrange builds the song"></select>
+                </div>
             </div>
             <div class="line">
                 <input class="field" id="sectionName" aria-label="Name of the section" title="Rename the section" maxlength="30" spellcheck="false" autocomplete="off">
@@ -1442,6 +1459,7 @@ input[type="range"] {
                     <option value="8">8 bars</option>
                     <option value="16">16 bars</option>
                 </select>
+                <button class="btn" id="rise" title="A noise that rises through the whole section, to lead into the next. It is one of the drums, with their volume and Mute">Riser</button>
                 <button class="btn" id="removeSection" title="Remove this section from the song">Remove</button>
             </div>
             <div class="line" id="orderLine">
@@ -1628,6 +1646,7 @@ input[type="range"] {
                         <option value="1">1 bar</option>
                         <option value="2">2 bars</option>
                         <option value="4">4 bars</option>
+                        <option value="8">8 bars</option>
                     </select>
                 </div>
                 <button class="btn" id="clearDrums">Clear drums</button>
@@ -2437,8 +2456,9 @@ function heardChords(name, m = melody) {
 // itself: its notes, chords and so on are where they would be if there were no
 // sections. The others are kept aside in "sections", each with its content:
 // what is its own. The key, tempo, beat, tracks, sounds and volumes are the same
-// in all of them. "song" is the order they are played in, by their ids
-const SECTION_NAMES = ["Intro", "Verse", "Pre-chorus", "Chorus", "Bridge", "Solo", "Outro"];
+// in all of them. "song" is the order they are played in, by their ids. A section
+// with "auto" was made by Auto arrange and not changed since, so it can be made anew
+const SECTION_NAMES = ["Intro", "Verse", "Pre-chorus", "Chorus", "Bridge", "Build-up", "Drop", "Break", "Solo", "Outro"];
 const MOST_SECTIONS = 12;
 const MOST_PLACES = 40;
 const FIRST_SECTION = "1";
@@ -2448,22 +2468,22 @@ const OWN_IN_TRACK = {melody: ["on", "notes", "octave"], chords: ["on", "chords"
     bass: ["on", "pattern"]};
 
 function contentOf(m) {
-    const {bars, step, octave, notes, chords, drums} = m;
+    const {bars, step, octave, notes, chords, drums, rise} = m;
     const own = ([name, track]) => [name, Object.fromEntries(OWN_IN_TRACK[kindOf(name)]
         .filter(key => Object.hasOwn(track, key)).map(key => [key, track[key]]))];
 
-    return {bars, step, octave, notes, chords, drums: {on: drums.on, bars: drums.bars, hits: drums.hits},
+    return {bars, step, octave, notes, chords, rise, drums: {on: drums.on, bars: drums.bars, hits: drums.hits},
         tracks: Object.fromEntries(Object.entries(m.tracks).map(own))};
 }
 
 // A melody with other content. A track that was added while the section was not
 // open has nothing in it yet
 function withContent(m, content) {
-    const {bars = 8, step = 2, octave = 0, notes = [], chords = Array(16).fill(null), drums, tracks} = content ?? {};
+    const {bars = 8, step = 2, octave = 0, notes = [], chords = Array(16).fill(null), rise = false, drums, tracks} = content ?? {};
     const nothing = {melody: {on: true, notes: [], octave: 0}, chords: {on: true, chords: null}, arp: {on: true}, bass: {on: true}};
     const inTrack = name => tracks?.[name] ?? (ADDED.test(name) ? nothing[kindOf(name)] : {on: true});
 
-    return {...m, bars, step, octave, notes, chords, drums: {...m.drums, ...drums},
+    return {...m, bars, step, octave, notes, chords, rise, drums: {...m.drums, ...drums},
         tracks: Object.fromEntries(Object.entries(m.tracks).map(([name, track]) => [name, {...track, ...inTrack(name)}]))};
 }
 
@@ -2519,6 +2539,7 @@ function readSections(raw, m) {
     const sections = known.map(s => ({
         id: s.id,
         name: typeof s.name === "string" && s.name.trim() ? s.name.trim().slice(0, 30) : "Section",
+        auto: s.auto === true,
         content: s.id === section ? null : contentOf(readMelody({...withContent({...m, ...raw, tracks: m.tracks, drums: m.drums}, s.content),
             sections: null})),
     }));
@@ -2543,6 +2564,7 @@ function freshSettings() {
         grid: "melody",
         style: "",
         chordStyle: "",
+        form: "",
         padKind: 0,
         padHold: false,
         padTrack: "chords",
@@ -2560,7 +2582,7 @@ function freshMelody() {
     }
 
     return {id, title: "Melody " + number, root: 9, scale: "minor", tempo: 90, meter: "4/4", bars: 8, step: 2,
-        octave: 0, notes: [], chords: Array(16).fill(null), tracks: freshTracks(),
+        octave: 0, notes: [], chords: Array(16).fill(null), rise: false, tracks: freshTracks(),
         drums: freshDrums(), sections: [{id: FIRST_SECTION, name: "Verse", content: null}], section: FIRST_SECTION, song: [FIRST_SECTION],
         settings: {...freshSettings(), grid: "melody", padTrack: "chords", mute: [], solo: []}, updated: 0};
 }
@@ -2662,6 +2684,7 @@ function readMelody(raw) {
     settings.exportPart = ["song", "section"].includes(saved.exportPart) ? saved.exportPart : settings.exportPart;
     settings.style = saved.style === "" || Object.hasOwn(MELODY_STYLES, saved.style) ? saved.style : "";
     settings.chordStyle = Object.hasOwn(CHORD_STYLES, saved.chordStyle) ? saved.chordStyle : "";
+    settings.form = Object.hasOwn(FORMS, saved.form) ? saved.form : "";
     settings.grid = Object.hasOwn(tracks, saved.grid) ? saved.grid : "melody";
     settings.padKind = Object.hasOwn(KINDS, saved.padKind) ? Number(saved.padKind) : 0;
     settings.padHold = saved.padHold === true;
@@ -2683,6 +2706,7 @@ function readMelody(raw) {
         step: [1, 2].includes(raw.step) ? raw.step : base.step,
         octave: whole(raw.octave, -1, 2, 0),
         chords: readChords(list(raw.chords)),
+        rise: raw.rise === true,
         tracks,
         drums: readDrums(raw.drums),
         settings,
@@ -3407,7 +3431,7 @@ function change(parts) {
 
     keepTake();
     const before = clone(melody);
-    const after = {...melody, ...parts};
+    const after = Object.hasOwn(parts, "sections") ? {...melody, ...parts} : asOwn(before, {...melody, ...parts});
 
     if (JSON.stringify(before) === JSON.stringify(after)) {
         draw();
@@ -3417,6 +3441,25 @@ function change(parts) {
     undoStack.push(stepBetween(before, after));
     redoStack.length = 0;
     settle(after);
+}
+
+// The melody after a change. When that is in a section made by Auto arrange, the
+// section is the user's own from now on, and is kept when the song is made anew
+function asOwn(before, after) {
+    const open = after.sections.find(s => s.id === after.section);
+
+    // Another beat is for the whole song, and so is a track that is added
+    if (!open.auto || before.section !== after.section || before.meter !== after.meter) {
+        return after;
+    }
+
+    const content = m => {
+        const {tracks, ...rest} = contentOf(m);
+        return JSON.stringify([rest, Object.entries(tracks).filter(([name]) => before.tracks[name] && after.tracks[name])]);
+    };
+
+    return content(before) === content(after) ? after
+        : {...after, sections: after.sections.map(s => s === open ? {...s, auto: false} : s)};
 }
 
 // Other notes for the melody on the grid
@@ -3478,9 +3521,13 @@ function stepName({section, was = FIRST_SECTION, ...parts}) {
     }
 
     const words = {title: "name", root: "key", scale: "key", tempo: "tempo", meter: "beat", bars: "length",
-        step: "squares", octave: "octave", notes: "notes", chords: "chords", drums: "drums", sections: "sections", song: "song order"};
+        step: "squares", octave: "octave", notes: "notes", chords: "chords", drums: "drums", rise: "riser", sections: "sections", song: "song order"};
     const inTrack = {on: "on or off", rate: "speed", synth: "sound", follows: "chords"};
-    const names = Object.keys(parts).filter(key => key !== "tracks").map(key => words[key] ?? key);
+
+    // That a section is one's own from now on is no change to tell about
+    const told = s => s.map(({id, name}) => [id, name]).join();
+    const same = parts.sections && told(parts.sections) === told(melody.sections);
+    const names = Object.keys(parts).filter(key => key !== "tracks" && !(key === "sections" && same)).map(key => words[key] ?? key);
 
     for (const [name, track] of Object.entries(parts.tracks ?? {})) {
         const now = tracks[name];
@@ -6399,7 +6446,7 @@ function exportsSong() {
 function sectionPlan(m, alone, whole) {
     const parts = allParts(m).filter(p => alone ? p.track === gridTrack() : m.tracks[p.track].on);
     const {bar} = METERS[m.meter];
-    const drums = !alone && m.drums.on && hasDrums(m);
+    const drums = !alone && m.drums.on && (hasDrums(m) || m.rise);
 
     // The drums go on for as long as the rest, or all the way when they are alone
     const bars = whole || !parts.length && drums ? m.bars : Math.ceil(Math.max(0, ...parts.map(p => p.s + p.l)) / bar);
@@ -6595,7 +6642,10 @@ async function renderWav() {
 // A MIDI file: name, beat, key and tempo first, then a track for each part. A
 // melody alone is one track, which every program can read
 function makeMidi() {
-    const {parts, bars, marks} = exportPlan();
+    const {parts: all, bars, marks} = exportPlan();
+
+    // There is no MIDI note for a riser
+    const parts = all.filter(p => !p.rise);
     const meter = METERS[melody.meter];
     const perTick = 120;
     const end = bars * meter.bar * perTick;
@@ -6704,7 +6754,7 @@ const DRUMS = {
 // x is a hit, o a soft one and . none. Every bar takes this many letters, also
 // where the beat has fewer sixteenths, so that a change of beat loses nothing
 const DRUM_BAR = 16;
-const DRUM_LENGTHS = [1, 2, 4];
+const DRUM_LENGTHS = [1, 2, 4, 8];
 const NEXT_HIT = {".": "x", x: "o", o: "."};
 const HIT_NAMES = {".": "off", x: "on", o: "soft"};
 
@@ -6964,9 +7014,14 @@ function drumPlace(tick, m = melody) {
 // either, after "until" ticks
 function drumsAt(tick, m = melody) {
     const {hits} = m.drums;
+    const {bar} = METERS[m.meter];
     const at = drumPlace(tick, m);
 
-    return Object.keys(hits).filter(name => hits[name][at] !== ".").map(name => {
+    // The riser is played a bar at a time, so that it can begin and end at any of them
+    const rise = m.rise && tick % bar === 0
+        ? [{track: "drums", rise: [tick / bar / m.bars, (tick / bar + 1) / m.bars], s: tick, l: bar}] : [];
+
+    const all = Object.keys(hits).filter(name => hits[name][at] !== ".").map(name => {
         let until = null;
 
         if (name === "openhat") {
@@ -6979,6 +7034,8 @@ function drumsAt(tick, m = melody) {
 
         return {track: "drums", drum: name, pitch: DRUMS[name].midi, soft: hits[name][at] === "o", s: tick, l: 1, until};
     });
+
+    return [...rise, ...all];
 }
 
 // Everything the drums play in the first bars of the melody
@@ -7086,7 +7143,13 @@ function drumTail() {
 }
 
 // One hit. The same code plays here and in the export
-function playDrum(ctx, out, {drum, soft, until}, at, long = tickSeconds()) {
+function playDrum(ctx, out, {drum, soft, until, rise, l}, at, long = tickSeconds()) {
+
+    if (rise) {
+        playRise(ctx, out, rise, at, l * long);
+        return;
+    }
+
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
     source.buffer = drumBuffer(melody.drums.kit, drum);
@@ -7098,6 +7161,32 @@ function playDrum(ctx, out, {drum, soft, until}, at, long = tickSeconds()) {
         gain.gain.setTargetAtTime(0, at + until * long, 0.008);
         source.stop(at + until * long + 0.06);
     }
+}
+
+// One bar of a riser: noise that gets brighter and louder. from and to are how far
+// through the section the bar begins and ends, from 0 to 1. Each bar takes over from
+// the one before within a few milliseconds
+function playRise(ctx, out, [from, to], at, seconds) {
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    const hz = place => 300 * 30 ** place;
+    const loud = place => 0.06 * 13 ** place;
+    const end = at + seconds;
+
+    source.buffer = bufferOf("noise");
+    source.loop = true;
+    filter.type = "bandpass";
+    filter.Q.value = 1.2;
+    filter.frequency.setValueAtTime(hz(from), at);
+    filter.frequency.exponentialRampToValueAtTime(hz(to), end);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(loud(from), at + 0.01);
+    gain.gain.exponentialRampToValueAtTime(loud(to), end);
+    gain.gain.linearRampToValueAtTime(0, end + 0.01);
+    source.connect(filter).connect(gain).connect(out);
+    source.start(at, from * 7 % 1);
+    source.stop(end + 0.02);
 }
 
 function hearDrum(name, soft = false) {
@@ -7216,16 +7305,17 @@ function drawDrums() {
 
 // The lane under the grid, with the pattern as many times as it is played
 function drawDrumLane() {
-    const any = hasDrums();
+    const any = hasDrums() || melody.rise;
     const wide = tickWidth();
     const names = Object.keys(DRUMS);
-    const bits = drumParts(melody.bars).map(p => `<rect x="${p.s * wide + 1}" y="${names.indexOf(p.drum) * 4 + 2}"`
+    const rise = melody.rise ? `<polygon points="0,42 ${totalTicks() * wide},2 ${totalTicks() * wide},42" fill="#86d3a6" fill-opacity="0.15"/>` : "";
+    const bits = drumParts(melody.bars).filter(p => p.drum).map(p => `<rect x="${p.s * wide + 1}" y="${names.indexOf(p.drum) * 4 + 2}"`
         + ` width="${Math.max(2, wide - 2)}" height="3" rx="1" fill="#86d3a6"${p.soft ? ' fill-opacity="0.5"' : ""}/>`);
 
     $("drumLane").hidden = $("drumLaneName").hidden = !any;
     $("drumLane").style.width = totalTicks() * wide + "px";
     $("drumLane").classList.toggle("muted", !isHeard("drums"));
-    $("drumLane").innerHTML = `<svg aria-hidden="true">${bits.join("")}</svg>`;
+    $("drumLane").innerHTML = `<svg aria-hidden="true">${rise}${bits.join("")}</svg>`;
 }
 
 // The squares are made again only when there are to be others, so that the one
@@ -7419,7 +7509,7 @@ $("kit").onchange = () => {
 $("drumBars").onchange = () => {
     const bars = Number($("drumBars").value);
     const {hits} = melody.drums;
-    changeDrums({bars, hits: readHits(Object.fromEntries(Object.entries(hits).map(([name, row]) => [name, row.repeat(4)])), bars)});
+    changeDrums({bars, hits: readHits(Object.fromEntries(Object.entries(hits).map(([name, row]) => [name, row.repeat(8)])), bars)});
 };
 
 $("clearDrums").onclick = () => changeDrums({hits: {}});
@@ -7448,6 +7538,9 @@ function drawSong() {
         $("sectionName").value = name;
     }
 
+    $("rise").setAttribute("aria-pressed", melody.rise);
+    $("form").options[0].textContent = "By style: " + detectedForm();
+    $("form").value = melody.settings.form;
     $("removeSection").hidden = sections.length < 2;
     $("orderLine").hidden = !more;
     $("song").classList.toggle("more", more);
@@ -7587,7 +7680,7 @@ function emptyContent(m = melody) {
     const tracks = Object.fromEntries(Object.entries(content.tracks).map(([name, track]) =>
         [name, {...track, ...track.notes ? {notes: []} : {}, ...Object.hasOwn(track, "chords") ? {chords: null} : {}}]));
 
-    return {...content, notes: [], chords: Array(16).fill(null), drums: {...content.drums, hits: {}}, tracks};
+    return {...content, notes: [], chords: Array(16).fill(null), rise: false, drums: {...content.drums, hits: {}}, tracks};
 }
 
 // A random section of a kind that goes with the open one. An intro and an outro
@@ -7595,7 +7688,15 @@ function emptyContent(m = melody) {
 function inspiredContent(kind, m = melody) {
     const {drums} = contentOf(m);
     const edge = /intro|outro/i.test(kind);
-    const chorus = /^chorus/i.test(kind);
+    const chorus = /^(chorus|drop)/i.test(kind);
+
+    // These are made from what the open section has
+    if (/^(build-up|break)$/i.test(kind)) {
+        const role = kind === "Break" ? "break" : "build";
+        const parts = [FORMS[formOf()], FORMS["House"]].flatMap(form => Object.values(form.parts));
+        return partContent(parts.find(part => part.role === role), m);
+    }
+
     const turn = (content, on) => ({...content, tracks: Object.fromEntries(Object.entries(content.tracks)
         .map(([name, track]) => [name, {...track, on: on[kindOf(name)] ?? track.on}]))});
     const empty = {...emptyContent(m), drums};
@@ -7626,15 +7727,14 @@ function inspiredContent(kind, m = melody) {
         drums: {on: chorus || drums.on && !/bridge/i.test(kind), bars, hits}};
 }
 
-// A whole song around the open section, or around the verse when there is one.
-// What that section lacks is made first
-function inspiredSong() {
-    const verse = melody.sections.find(s => /^verse/i.test(s.name))?.id ?? melody.section;
-    let m = inSection(melody, verse);
-    const kept = m.sections.filter(s => s.id === verse);
-    m = {...m, settings: {...m.settings, grid: "melody"}, sections: kept, song: []};
+function hasChords(chords, m = melody) {
+    return chords.slice(0, m.bars).some(entry => chordsInBar(entry, m).some(({chord}) => chord !== null));
+}
 
-    if (m.chords.every(entry => chordsInBar(entry, m).every(({chord}) => chord === null))) {
+// A section with the chords and the melody it lacks
+function filled(m) {
+
+    if (!hasChords(m.chords, m)) {
         m = {...m, chords: inspiredChords(m)};
     }
 
@@ -7642,6 +7742,17 @@ function inspiredSong() {
         m = {...m, step: styleOf(m).fine ? 1 : m.step};
         m = {...m, notes: inspiredNotes(m.chords, m), tracks: {...m.tracks, melody: {...m.tracks.melody, on: true}}};
     }
+
+    return m;
+}
+
+// A whole song around the open section, or around the verse when there is one.
+// What that section lacks is made first
+function inspiredSong() {
+    const verse = melody.sections.find(s => /^verse/i.test(s.name))?.id ?? melody.section;
+    let m = inSection(melody, verse);
+    const kept = m.sections.filter(s => s.id === verse);
+    m = filled({...m, settings: {...m.settings, grid: "melody"}, sections: kept, song: []});
 
     let all = m;
     const ids = {verse};
@@ -7656,6 +7767,427 @@ function inspiredSong() {
     all = inSection(all, intro);
     return {...all, sections: order.map(id => all.sections.find(s => s.id === id)),
         song: [intro, verse, chorus, verse, chorus, bridge, chorus, outro]};
+}
+
+/* ------------------------------------------------------------ auto arrange */
+
+// How a song is built in each kind of music. styles are the names of the drum
+// templates, melody styles, chord styles and bass lines that tell it is that kind.
+// main is what the fullest section is called, and long is the fewest bars it is
+// played for each time. With "sung", the first section is a verse, and the chorus is new.
+// orders are the ways the parts may come after each other.
+//
+// A part is made from the main section:
+// role: which of the user's own sections is taken instead, if there is one
+// on: the kinds of tracks that are heard. 1 is those on in the main section, 2 is all
+// drums: a way for each bar, or several to choose from. f is the drums of the main
+// section, l the same without snare and claps, h only cymbals, k only the kick and
+// o none. A capital letter ends in a fill. q, e and s are a roll of quarters,
+// eighths and sixteenths, and g is sixteenths with silence before the next section
+// melody: same, tease (two bars of four), chop (its beginning, in shorter and shorter
+// pieces) or new. Without it there is no melody
+// chords: lead (the last one leads on to the next section) or home (it ends on the
+// chord of the key). A chopped melody has its own chord all the way
+// roll: another drum than the snare, rise: a riser, crash: a crash as it begins
+// arp and bass: what they play instead of what they do in the main section
+// like: made as this kind of section by Inspire it, with the tracks in "on"
+const DANCE = {
+    intro: {role: "intro", name: "Intro", on: {}, drums: ["kkkkllll", "kkllhhlL"]},
+    groove: {role: "verse", name: "Groove", on: {arp: 1, bass: 1}, drums: ["fffffffF"]},
+    break: {role: "break", name: "Break", on: {chords: 2, melody: 1}, melody: "tease", drums: ["oooooooo", "oooohhhh"], crash: true},
+    build: {role: "build", name: "Build-up", on: {chords: 2, arp: 2, melody: 1}, melody: "chop", arp: {rate: 1}, rise: true,
+        drums: ["qqqqeesg", "qqqqeess", "qqeeessg"]},
+    outro: {role: "outro", name: "Outro", on: {bass: 1}, drums: ["llllkkkk", "ffllllkk"]},
+};
+const SUNG = {
+    intro: {role: "intro", name: "Intro", on: {chords: 2, arp: 1}, drums: ["oooo", "hhhH"]},
+    verse: {role: "verse", name: "Verse", like: "Verse", on: {melody: 2, chords: 2, bass: 1}},
+    build: {role: "build", name: "Pre-chorus", on: {melody: 1, chords: 2, bass: 1}, melody: "new", chords: "lead", drums: ["llqe", "hhqe", "qqee"]},
+    bridge: {role: "break", name: "Bridge", on: {melody: 1, chords: 2, arp: 1}, melody: "new", chords: "lead", crash: true,
+        drums: ["oooohhhH", "oooooooo", "hhhhllqe"]},
+    outro: {role: "outro", name: "Outro", on: {chords: 2, arp: 1, bass: 1}, chords: "home", drums: ["fffk", "llho"]},
+};
+const FORMS = {
+    "House": {styles: ["House", "Disco", "Disco octaves"], main: "Drop", long: 8, parts: DANCE, orders: [
+        "intro groove break build main groove break build main outro",
+        "intro groove build main groove break build main main outro"]},
+    "Progressive house": {styles: ["Progressive house"], main: "Drop", long: 16, orders: [
+        "intro groove break theme build main groove theme build main outro",
+        "intro groove theme build main groove break theme build main outro"], parts: {...DANCE,
+        intro: {...DANCE.intro, on: {arp: 1}, drums: ["kkkkllll", "llllllll"]},
+        break: {...DANCE.break, on: {chords: 2}, bass: "Long notes", drums: ["oooooooo"]},
+        theme: {role: "break", name: "Breakdown", on: {melody: 1, chords: 2, arp: 1}, melody: "same", drums: ["oooooooo", "oooohhhh"]},
+        build: {...DANCE.build, drums: ["qqqqeesg", "qqqqeess"]}}},
+    "Minimal techno": {styles: ["Minimal techno"], main: "Main", long: 16, orders: [
+        "intro groove main break build main groove break build main outro",
+        "intro groove build main groove break build main outro"], parts: {...DANCE,
+        groove: {...DANCE.groove, on: {bass: 1}, drums: ["llllllll", "lllllllf"]},
+        break: {...DANCE.break, on: {chords: 2, arp: 1}, melody: null, drums: ["hhhhhhhh", "oooohhhh"]},
+        build: {...DANCE.build, on: {chords: 2, melody: 1}, roll: "clap", drums: ["qqqe", "hhqe", "qqeg"]}}},
+    "Drum and bass": {styles: ["Drum and bass"], main: "Drop", long: 16, orders: [
+        "intro build main break build main outro",
+        "intro theme build main groove break build main outro"], parts: {...DANCE,
+        intro: {...DANCE.intro, on: {chords: 2, arp: 1}, drums: ["oooohhhh", "hhhhhhhh"]},
+        theme: {role: "break", name: "Theme", on: {melody: 1, chords: 2}, melody: "same", drums: ["hhhhhhhH", "oooohhhh"]}}},
+    "Trap and hip hop": {styles: ["Trap", "Hip hop", "Lo-fi", "Trap in six", "Lo-fi in three", "Reggaeton"], main: "Hook", long: 8, orders: [
+        "intro main verse build main verse bridge build main outro",
+        "intro verse build main verse build main bridge main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2, melody: 1}, melody: "tease", drums: ["oooo", "hhho"]},
+        build: {role: "build", name: "Build-up", on: {chords: 2, melody: 1}, melody: "chop", rise: true, drums: ["hhqg", "qqeg"]}}},
+    "Pop and rock": {styles: ["Pop", "Rock", "Soul", "Funk", "Latin", "Reggae", "Half time", "Pop in three", "Rock in three", "African six"],
+        main: "Chorus", long: 8, sung: true, parts: SUNG, orders: [
+            "intro verse build main verse build main bridge main outro",
+            "intro verse main verse build main bridge build main main outro"]},
+    "Ballad and folk": {styles: ["Ballad", "Folk", "Classical", "Waltz", "Slow ballad"], main: "Chorus", long: 8, sung: true, orders: [
+        "intro verse verse main verse main bridge main outro",
+        "intro verse main verse build main bridge main outro"], parts: {...SUNG,
+        build: {...SUNG.build, drums: ["hhhq", "hhll"]},
+        outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1}, drums: ["hhoo", "oooo"]}}},
+    "Jazz and blues": {styles: ["Jazz", "Blues", "Bossa nova", "Walking", "Blues shuffle"], main: "Head", long: 8, orders: [
+        "intro main solo main solo break main outro",
+        "intro main main solo solo break main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2, bass: 1}, drums: ["hhhH", "llll"], chords: "lead"},
+        solo: {role: "solo", name: "Solo", on: {melody: 2, chords: 1, bass: 1, arp: 1}, melody: "new", drums: ["fffffffF"]},
+        break: {role: "break", name: "Break", on: {chords: 1, bass: 2}, bass: "Walking", chords: "lead", drums: ["hhhhhhhH", "oooohhhH"]}}},
+    "Cinematic and ambient": {styles: ["Cinematic", "Ambient"], main: "Climax", long: 8, orders: [
+        "intro theme build main break build main outro",
+        "intro theme break build main theme build main outro"], parts: {
+        intro: {role: "intro", name: "Opening", on: {chords: 2}, drums: ["oooooooo"]},
+        theme: {role: "verse", name: "Theme", on: {melody: 1, chords: 2}, melody: "tease", drums: ["oooooooo", "hhhhhhhh"]},
+        break: {role: "break", name: "Break", on: {chords: 2, arp: 1}, drums: ["oooooooo"], crash: true},
+        build: {role: "build", name: "Build-up", on: {chords: 2, arp: 2, bass: 1}, bass: "Long notes", chords: "lead", roll: "lowtom", rise: true,
+            drums: ["qqqqqqee", "ooqqqqes"]},
+        outro: {role: "outro", name: "Outro", on: {chords: 2, melody: 1}, melody: "tease", chords: "home", drums: ["oooooooo"]}}},
+};
+
+// The part that a section of the user's plays in a song, by its name
+const ROLES = {
+    main: /chorus|drop|hook|refrain|climax|^head|^main/i,
+    build: /build|lift/i,
+    intro: /intro|opening/i,
+    outro: /outro|ending/i,
+    break: /break|bridge/i,
+    solo: /solo/i,
+    verse: /verse|groove|theme/i,
+};
+
+function roleOf(name) {
+
+    // Not the chorus itself
+    if (/pre-?\s?chorus/i.test(name)) {
+        return "build";
+    }
+
+    return Object.keys(ROLES).find(role => ROLES[role].test(name)) ?? null;
+}
+
+// The sections that the user made, as the melody is in them. If there are none, the open one is taken
+function ownViews(m = melody) {
+    const own = sectionViews(m).filter(view => !m.sections.find(s => s.id === view.section).auto);
+    return own.length ? own : [inSection(m, m.section)];
+}
+
+// How much there is to hear in a section, to find the fullest
+function fullness(m) {
+    const heard = new Set(allParts(m).map(p => p.track).filter(name => m.tracks[name].on));
+    return heard.size + (m.drums.on ? Object.keys(m.drums.hits).length / 4 : 0);
+}
+
+function fullest(views) {
+    return views.reduce((most, view) => fullness(view) > fullness(most) ? view : most);
+}
+
+// The section that the style is read from and that the others are made from
+function mainView(m = melody) {
+    const own = ownViews(m);
+    const main = own.filter(view => roleOf(sectionName(view.section, m)) === "main");
+    return fullest(main.length ? main : own);
+}
+
+// The kind of song that suits what is there: most of all the drums, then the styles
+// chosen for melody and chords, and the bass
+function detectedForm() {
+    const m = mainView();
+    const {style, chordStyle} = m.settings;
+    const signs = [[m.drums.on && templateOf(m), 3], [style, 2], [chordStyle, 1.5],
+        ...tracksOf("bass", m).filter(name => m.tracks[name].on).map(name => [m.tracks[name].pattern, 1])];
+    const votes = Object.entries(FORMS).map(([name, {styles}]) =>
+        ({name, sum: signs.reduce((sum, [sign, weight]) => sum + (styles.includes(sign) ? weight : 0), 0)}));
+    const best = votes.reduce((most, vote) => vote.sum > most.sum ? vote : most);
+
+    if (best.sum) {
+        return best.name;
+    }
+
+    // Drums of one's own tell something too, together with the tempo
+    const kick = m.drums.on && m.meter === "4/4" && m.drums.hits.kick;
+
+    if (kick && m.tempo >= 160) {
+        return "Drum and bass";
+    }
+
+    return kick && m.tempo >= 115 && [0, 4, 8, 12].every(at => kick[at] === "x") ? "House" : "Pop and rock";
+}
+
+function formOf() {
+    return melody.settings.form || detectedForm();
+}
+
+// The drums of a part, as a pattern as long as the part
+function partDrums({crash, roll = "snare"}, ways, m) {
+    const {bar, beat} = METERS[m.meter];
+    const {hits, bars: length} = m.drums;
+    const rows = Object.fromEntries(Object.keys(DRUMS).map(name => [name, Array(ways.length * DRUM_BAR).fill(".")]));
+    const left = {
+        f: Object.keys(DRUMS),
+        l: ["kick", "hat", "openhat", "ride", "rim"],
+        h: ["hat", "openhat", "ride", "rim"],
+        k: ["kick"],
+    };
+    const every = {q: beat, e: 2, s: 1, g: 1};
+    const rolls = [...ways].filter(way => every[way]).length;
+    let rolled = 0;
+
+    [...ways].forEach((way, b) => {
+        const at = b * DRUM_BAR;
+        const put = (name, i, hit) => rows[name][at + i] = hit;
+
+        for (const name of left[way.toLowerCase()] ?? []) {
+
+            for (let i = 0; i < bar; i++) {
+                put(name, i, hits[name]?.[b % length * DRUM_BAR + i] ?? ".");
+            }
+        }
+
+        // A roll begins softly. The kick goes along until it is fast
+        if (every[way]) {
+            const loud = rolled++ >= rolls / 3;
+            const end = way === "g" ? bar - beat : bar;
+
+            for (let i = 0; i < end; i += every[way]) {
+                put(roll, i, loud && !(every[way] === 1 && i % 2) ? "x" : "o");
+
+                if (hits.kick && every[way] > 1 && i % beat === 0) {
+                    put("kick", i, "x");
+                }
+            }
+        }
+
+        // The fill takes the place of the last beat
+        if (way !== way.toLowerCase()) {
+            const quick = m.tempo > 125 ? 2 : 1;
+            Object.values(rows).forEach(row => row.fill(".", at + bar - beat, at + bar));
+            put("kick", bar - beat, "x");
+
+            for (let i = 0; i < beat; i += quick) {
+                put(["snare", "hightom", "lowtom"][Math.floor(i / beat * 3)], bar - beat + i, "x");
+            }
+        }
+    });
+
+    if (crash) {
+        rows.crash[0] = "x";
+    }
+
+    return {bars: ways.length, hits: readHits(Object.fromEntries(Object.entries(rows).map(([name, row]) => [name, row.join("")])), ways.length)};
+}
+
+// Where a melody has its beginning: the first beat with a note
+function motifStart(m) {
+    const {beat} = METERS[m.meter];
+    const first = Math.min(...allNotes(m).map(n => n.s));
+    return Number.isFinite(first) ? Math.floor(first / beat) * beat : 0;
+}
+
+// The notes of one melody track in a part with other bars than the main section
+function partNotes(way, notes, bars, m) {
+    const {bar, beat} = METERS[m.meter];
+    const heard = heardNotes(m, notes);
+    const end = bars * bar;
+
+    if (way === "chop") {
+        const start = motifStart(m);
+        const half = bar === 16 ? 8 : beat;
+        const out = [];
+
+        // A whole bar at a time, then half of it, and then a beat. The very last beat is left empty
+        for (let s = 0; s < end - beat;) {
+            const long = s < end / 2 ? bar : s < end * 3 / 4 ? half : beat;
+            const at = s;
+            out.push(...heard.filter(n => n.s >= start && n.s < start + long)
+                .map(n => ({d: n.d, s: n.s - start + at, l: Math.min(n.l, start + long - n.s)})));
+            s += long;
+        }
+
+        return out.filter(n => n.s < end - beat);
+    }
+
+    const all = Array.from({length: Math.ceil(bars / m.bars)}, (_, i) => heard.map(n => ({...n, s: n.s + i * totalTicks(m)}))).flat()
+        .filter(n => n.s < end).map(n => ({...n, l: Math.min(n.l, end - n.s)}));
+
+    // Two bars are heard, and two are left open
+    return way === "tease" ? all.filter(n => n.s % (4 * bar) < 2 * bar) : all;
+}
+
+// The chords of a part, for each of the 16 bars there is room for
+function partChords(part, chords, bars, m) {
+    const {bar} = METERS[m.meter];
+    let made = Array.from({length: bars}, (_, i) => chords[i % m.bars]);
+
+    // Below a melody in pieces is the chord it begins with
+    if (part.melody === "chop") {
+        const start = motifStart(m);
+        const parts = chordParts(chords, m).filter(({chord}) => chord !== null);
+        made = made.fill((parts.findLast(({s}) => s <= start % (m.bars * bar)) ?? parts[0])?.chord ?? null);
+    } else if (part.chords === "home") {
+        made[bars - 1] = 0;
+    } else if (part.chords === "lead") {
+
+        // The fifth in major. In minor the seventh pulls more
+        made[bars - 1] = m.scale === "major" ? 4 : 6;
+    }
+
+    return [...made, ...Array(16 - bars).fill(null)];
+}
+
+// What there is in a part of the song, made from the main section
+function partContent(part, m) {
+    const base = {...m, settings: {...m.settings, grid: "melody"}};
+    const content = part.like ? inspiredContent(part.like, base) : contentOf(base);
+    const ways = part.like ? "" : pick(part.drums);
+    const bars = part.like ? content.bars : ways.length;
+    const source = {...base, chords: hasChords(m.chords, m) ? m.chords : inspiredChords(base)};
+    const withDrums = m.drums.on && hasDrums(m);
+    const isOn = (name, track) => part.on[kindOf(name)] === 2 && !ADDED.test(name) || Boolean(part.on[kindOf(name)]) && track.on;
+
+    if (!part.like) {
+        Object.assign(content, {bars, chords: partChords(part, source.chords, bars, m), rise: Boolean(part.rise && withDrums),
+            notes: part.melody && part.melody !== "new" ? partNotes(part.melody, m.notes, bars, m) : [],
+            drums: withDrums ? partDrums(part, ways, m) : {bars: 1, hits: {}}});
+        content.drums.on = withDrums && (content.rise || Object.keys(content.drums.hits).length > 0);
+    }
+
+    content.tracks = Object.fromEntries(Object.entries(content.tracks).map(([name, track]) => {
+        const kind = kindOf(name);
+        const next = {...track, on: isOn(name, m.tracks[name])};
+
+        if (!part.like && track.notes) {
+            next.notes = part.melody && part.melody !== "new" ? partNotes(part.melody, track.notes, bars, m) : [];
+        }
+
+        if (!part.like && track.chords) {
+            next.chords = partChords(part, track.chords, bars, m);
+        }
+
+        return [name, {...next, ...kind === "arp" ? part.arp : {}, ...kind === "bass" && part.bass ? {pattern: part.bass} : {}}];
+    }));
+
+    if (part.melody === "new" && content.tracks.melody.on) {
+        content.step = styleOf(m).fine ? 1 : m.step;
+        content.notes = inspiredNotes(content.chords, withContent(base, {...content, notes: []}));
+    }
+
+    // Never a section without any sound
+    if (!content.drums.on && !fullness(withContent(base, content))) {
+        content.tracks.chords = {...content.tracks.chords, on: true};
+    }
+
+    return content;
+}
+
+// The whole song, as its kind of music has it. The sections that the user made are
+// kept and play the parts their names tell. The others are made from the main one
+function arranged() {
+    const form = FORMS[formOf()];
+    let own = ownViews();
+    let all = {...melody, sections: melody.sections.filter(s => own.some(view => view.section === s.id)), song: []};
+    let main = mainView();
+    const roles = new Map(own.map(view => [view.section, roleOf(sectionName(view.section))]));
+    const having = role => own.filter(view => roles.get(view.section) === role).map(view => view.section);
+
+    // With nothing in it there is nothing to build from
+    if (!hasChords(main.chords, main) && !allNotes(main).length) {
+        main = filled({...main, settings: {...main.settings, grid: "melody"}});
+        own = own.map(view => view.section === main.section ? main : view);
+    }
+
+    // From here on every section is kept aside, until one is opened at the end
+    all.sections = all.sections.map(s => ({...s, content: contentOf(own.find(view => view.section === s.id)), auto: false}));
+
+    const add = (name, content) => {
+        const id = freeId(all.sections);
+        all.sections = [...all.sections, {id, name: freeName(name, all.sections.map(s => s.name)), content, auto: true}];
+        return id;
+    };
+
+    if (!having("main").length) {
+
+        if (form.sung && having("verse").length) {
+            const made = inspiredContent("Chorus", main);
+
+            // Without room for more sections, the verse is the fullest there is
+            if (all.sections.length < MOST_SECTIONS) {
+                const id = add(form.main, made);
+                main = {...withContent(main, made), section: id};
+                own.push(main);
+                roles.set(id, "main");
+            }
+        } else {
+            roles.set(main.section, "main");
+
+            // The name that every melody begins with says nothing of its own
+            if (own.length === 1 && sectionName(main.section) === "Verse") {
+                all.sections = all.sections.map(s => ({...s, name: form.main}));
+            }
+        }
+    }
+
+    const order = pick(form.orders).split(" ");
+    const used = new Set();
+    const ids = {};
+
+    // Of a role with more sections than parts, they come in turn. Otherwise each part has its own
+    const places = order.map((key, i) => {
+        const role = key === "main" ? "main" : form.parts[key].role;
+        const mine = having(role);
+        const keys = [...new Set(order.filter(other => (form.parts[other]?.role ?? "main") === role))];
+        const turn = order.slice(0, i).filter(other => (form.parts[other]?.role ?? "main") === role).length;
+        const id = mine.length > keys.length ? mine[Math.min(turn, mine.length - 1)] : mine[keys.indexOf(key)];
+
+        if (id) {
+            used.add(id);
+        }
+
+        return {key, id};
+    });
+
+    // What makes most difference is made first, as there may not be room for all
+    for (const key of ["build", "break", "bridge", "verse", "theme", "groove", "intro", "outro", "solo"]) {
+
+        if (places.some(place => place.key === key && !place.id) && all.sections.length < MOST_SECTIONS) {
+            ids[key] = add(form.parts[key].name, partContent(form.parts[key], main));
+        }
+    }
+
+    // A short main section is played again until it is as long as it is in this music
+    const barsOf = id => all.sections.find(s => s.id === id).content.bars;
+    const song = places.map(({key, id}) => id ?? ids[key]).filter(id => id).flatMap(id =>
+        roles.get(id) === "main" ? Array(Math.ceil(form.long / barsOf(id))).fill(id) : [id]);
+
+    // The user's sections that have no part in it come before the last time towards the main one
+    const spare = own.map(view => view.section).filter(id => !used.has(id));
+    const mains = song.flatMap((id, i) => roles.get(id) === "main" && roles.get(song[i + 1]) !== "main" ? [i + 1] : []);
+    song.splice(mains.at(-2) ?? song.length - 1, 0, ...spare);
+    all.song = song.slice(0, MOST_PLACES);
+    all.sections = [...new Set([...song, ...all.sections.map(s => s.id)])].map(id => all.sections.find(s => s.id === id));
+
+    // Open the first one
+    const [first] = all.song;
+    const open = all.sections.find(s => s.id === first);
+    const next = {...withContent(melody, open.content), section: first, song: all.song,
+        sections: all.sections.map(s => s === open ? {...s, content: null} : s)};
+
+    return {next, main: sectionName(main.section, next), kept: next.sections.filter(s => !s.auto).length};
 }
 
 $("playSong").onclick = () => {
@@ -7693,7 +8225,7 @@ $("addPlace").onclick = () => {
 
 $("sectionName").onchange = () => {
     const name = $("sectionName").value.trim() || sectionName();
-    change({sections: melody.sections.map(s => s.id === melody.section ? {...s, name} : s)});
+    change({sections: melody.sections.map(s => s.id === melody.section ? {...s, name, auto: false} : s)});
     $("sectionName").value = name;
 };
 
@@ -7766,6 +8298,35 @@ $("inspireSong").onclick = () => {
     change(next);
     playSong(0);
     toast(had ? "A new song around your verse. Undo brings the old one back." : "Your section is the verse of a new song. Press again for another.");
+};
+
+$("form").append(new Option("", ""), ...Object.keys(FORMS).map(name => new Option(name, name)));
+$("form").onchange = () => {
+    changeSettings({form: $("form").value});
+    drawSong();
+};
+
+$("autoArrange").onclick = () => {
+
+    if (drag) {
+        return;
+    }
+
+    stop();
+    const {next, main, kept} = arranged();
+    pickedPlace = -1;
+    leaveSection();
+    change(next);
+    playSong(0);
+    toast(`${formOf()}, built around ${main}. ` + (kept > 1 ? "Your own sections are kept. " : "") + "Press again for another, or Undo.");
+};
+
+$("rise").onclick = () => {
+    change({rise: !melody.rise});
+
+    if (melody.rise && !melody.drums.on) {
+        toast("The riser is one of the drums, and they are off in this section.", "Turn them on", () => changeDrums({on: true}));
+    }
 };
 
 /* ------------------------------------------------------------ the controls */
