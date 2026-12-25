@@ -90,7 +90,7 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 - The list beside **Inspire melody** is the **melody style**, the kind of melody it makes, such as Pop, Blues, Jazz, Trap or Ambient. Each has its own
   rhythms, for every beat, and its own way of moving. Choose one and press **Inspire me**: choosing does not
   change the notes. **Any melody style** can become anything.
-- Soul, Funk, Hip hop, Trap, House and Latin have short notes, and change the squares to sixteenths.
+- Soul, Funk, Hip hop, Trap, House, Minimal techno, Progressive house and Latin have short notes, and change the squares to sixteenths.
 
 ## Project folders
 
@@ -126,7 +126,8 @@ Chords are recorded at the same time, from the chord pads below.
 - Or choose a chord for each bar under the grid, or let **Suggest chords** find those that fit the
   melody. They follow along when the key is changed.
 - The list beside them is the **chord style**, for both. **Simplest** has plain chords that last whole bars. In the
-  others some bars have several chords: now and then in Pop, Rock and Folk, and in most bars in Jazz. Choosing a style
+  others some bars have several chords: now and then in Pop, Rock and Folk, and in most bars in Jazz.
+  **Minimal techno** often holds a chord for two bars or more. Choosing a style
   does not change the chords until you press one of the buttons. **Any chord style** takes a style by chance for
   Inspire chords, and lets Suggest chords change plain chords where the melody asks for it.
 - Click a chord to hear it. A line under the grid then has its list, to choose another, and **Play bar** for the bar it is
@@ -161,13 +162,15 @@ melody plays, when they are heard instead of the chords that are there.
 **Bass** plays a line made from the chords. Press it to turn it on.
 
 - **Sound** has a finger bass, slap bass, upright bass, pick bass, fretless bass, 808 bass and more, under Basses.
-- The list beside it is what the bass plays: long notes, pop, walking, funk, disco octaves, reggae, bossa nova and others.
+- The list beside it is what the bass plays: long notes, pop, walking, funk, disco octaves, reggae, bossa nova,
+  minimal techno, progressive house and others.
 - It follows the chords when they or the key are changed, and is silent in a bar without a chord.
 - While a bass is on, the chords leave out their own lowest note, so that the two do not blur.
 
 ## Drums
 
-- **Choose a template** has ready-made patterns, such as pop, rock, house, trap, bossa nova and reggaeton. 3/4 and 6/8
+- **Choose a template** has ready-made patterns, such as pop, rock, house, minimal techno, progressive house, trap,
+  bossa nova and reggaeton. 3/4 and 6/8
   have templates of their own. When your tempo is unusual for the template, a message offers the usual one.
 - **Inspire drums** makes random drums for four bars, with a fill at the end, and plays them. Where the melody
   has notes, the kick is more likely. Press it again for others.
