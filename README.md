@@ -257,8 +257,10 @@ track has its own sound, volume and on/off button. **Remove** takes an added tra
 Every track, the drums too, has **Mute** and **Solo** beside its volume. They work while the music plays.
 
 - **Mute** silences the track. **Solo** plays only that track, and more tracks can have Solo on at the same time.
-- **Solo** above the grid, or the key O, is for the track on the grid. Put another track there, and Solo goes along, so you
-  can listen through the tracks one by one. With Solo on several tracks it stays where it is.
+- **Solo** above the grid, or the key O, plays only the track on the grid, whatever had Solo before. Put another track
+  there, and Solo goes along, so you can listen through the tracks one by one.
+- A track with Solo is heard also when it is off in the open section. **Play song** leaves it out in the sections where it
+  is off.
 - They are the same in every section, and are saved with the melody. Undo leaves them alone. The button with the name of
   the track is instead for whether it takes part in the open section.
 - The export follows them too. To get each track as a file of its own, press Solo on one, export, and go on with the next.
