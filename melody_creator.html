@@ -1505,6 +1505,98 @@ const PRESETS = {
         modulator("volume", {shape: "saw", sync: "2", amount: 70}), modulator("filter", {sync: "bar", amount: 25})),
     "Random robot": patch({wave: "square", cutoff: 1000, resonance: 55, attack: 4, sustain: 80, release: 90},
         modulator("filter", {shape: "random", sync: "1", amount: 40})),
+
+    // Keys
+    "Soft piano": patch({wave: "triangle", wave2: "sawtooth", detune: 3, balance: 30, cutoff: 900, attack: 3, decay: 1800,
+        sustain: 0, release: 250}, modulator("filter", {shape: "fall", rate: 2.5, amount: 35})),
+    "Organ": patch({wave: "sine", wave2: "square", octave2: "1", detune: 2, balance: 25, cutoff: 3500, attack: 6, sustain: 100,
+        release: 50}, modulator("pitch", {rate: 6.2, amount: 6}), modulator("volume", {rate: 6.2, amount: 12})),
+    "Church organ": patch({wave: "square", wave2: "triangle", octave2: "1", detune: 6, balance: 50, cutoff: 2400, attack: 50,
+        sustain: 100, release: 700}),
+    "Harpsichord": patch({wave2: "square", octave2: "1", detune: 4, balance: 40, filter: "highpass", cutoff: 500, attack: 2,
+        decay: 900, sustain: 0, release: 90}),
+    "Clavinet": patch({wave: "square", wave2: "sawtooth", detune: 3, balance: 40, cutoff: 700, resonance: 40, attack: 2, decay: 500,
+        sustain: 10, release: 50}, modulator("filter", {shape: "fall", rate: 5, amount: 45})),
+    "Accordion": patch({wave: "square", wave2: "sawtooth", detune: 22, balance: 55, cutoff: 2300, attack: 45, sustain: 95,
+        release: 80}, modulator("volume", {rate: 5.5, amount: 10})),
+
+    // Plucked and struck
+    "Guitar": patch({wave2: "triangle", detune: 3, balance: 55, cutoff: 700, resonance: 10, attack: 2, decay: 1300, sustain: 0,
+        release: 200}, modulator("filter", {shape: "fall", rate: 5, amount: 45})),
+    "Harp": patch({wave: "triangle", wave2: "sine", octave2: "1", detune: 3, balance: 25, cutoff: 3000, attack: 3, decay: 1900,
+        sustain: 0, release: 1100}),
+    "Banjo": patch({wave2: "square", detune: 5, balance: 40, filter: "bandpass", cutoff: 1300, resonance: 2, attack: 2, decay: 550,
+        sustain: 0, release: 120}, modulator("pitch", {shape: "fall", rate: 18, amount: 20})),
+    "Marimba": patch({wave: "sine", wave2: "triangle", octave2: "1", detune: 0, balance: 20, filter: "off", attack: 2, decay: 450,
+        sustain: 0, release: 250}, modulator("pitch", {shape: "fall", rate: 20, amount: 30})),
+    "Kalimba": patch({wave: "sine", wave2: "square", octave2: "1", detune: 5, balance: 12, cutoff: 3200, attack: 2, decay: 900,
+        sustain: 0, release: 500}, modulator("pitch2", {shape: "fall", rate: 15, amount: 50})),
+    "Music box": patch({wave: "triangle", wave2: "sine", octave2: "1", detune: 9, balance: 60, filter: "highpass", cutoff: 400,
+        attack: 2, decay: 1500, sustain: 0, release: 900}),
+    "Steel drum": patch({wave: "triangle", wave2: "sine", octave2: "1", detune: 18, balance: 45, filter: "off", attack: 4,
+        decay: 900, sustain: 0, release: 350}, modulator("pitch", {shape: "fall", rate: 12, amount: 18}),
+        modulator("volume", {rate: 7, amount: 25})),
+
+    // Winds
+    "Pan flute": patch({wave: "sine", wave2: "triangle", detune: 4, balance: 40, noise: 14, cutoff: 1800, attack: 45, decay: 200,
+        sustain: 80, release: 160}, modulator("pitch", {shape: "fall", rate: 9, amount: -18}),
+        modulator("volume", {rate: 4.6, amount: 14, fade: 700})),
+    "Clarinet": patch({wave: "square", wave2: "triangle", detune: 0, balance: 60, cutoff: 1300, resonance: 10, attack: 45,
+        sustain: 90, release: 90},
+        modulator("pitch", {rate: 4.8, amount: 5, fade: 800})),
+    "Saxophone": patch({wave2: "square", detune: 5, balance: 35, noise: 4, filter: "vowel", cutoff: 620, resonance: 10, attack: 35,
+        sustain: 90, release: 90}, modulator("pitch", {rate: 5, amount: 10, fade: 700}),
+        modulator("filter", {shape: "envelope", amount: 12})),
+    "Trumpet": patch({cutoff: 900, resonance: 20, attack: 30, decay: 250, sustain: 80, release: 90},
+        modulator("filter", {shape: "envelope", amount: 45}), modulator("pitch", {rate: 5.4, amount: 8, fade: 700})),
+    "Whistle": patch({wave: "sine", wave2: "sine", octave2: "1", detune: 0, balance: 25, noise: 4, filter: "highpass", cutoff: 300,
+        attack: 40, sustain: 95, release: 100},
+        modulator("pitch", {rate: 5.8, amount: 13, fade: 400})),
+
+    // Bowed strings and voices
+    "Violin": patch({wave2: "sawtooth", detune: 5, balance: 40, filter: "bandpass", cutoff: 1500, resonance: 3, attack: 90,
+        sustain: 95, release: 140}, modulator("pitch", {rate: 5.8, amount: 12, fade: 500}), modulator("volume", {rate: 5.8, amount: 10, fade: 500})),
+    "Cello": patch({wave2: "sawtooth", octave2: "-1", detune: 5, balance: 40, cutoff: 1100, resonance: 12, attack: 130, sustain: 95,
+        release: 220}, modulator("pitch", {rate: 5.2, amount: 10, fade: 600})),
+    "Staccato strings": patch({wave2: "sawtooth", detune: 18, cutoff: 2800, attack: 12, decay: 420, sustain: 0, release: 160}),
+    "Choir": patch({wave2: "sawtooth", detune: 24, noise: 3, filter: "vowel", cutoff: 700, resonance: 6, attack: 220, sustain: 100,
+        release: 500}, modulator("pitch", {rate: 4.7, amount: 8, fade: 600}), modulator("filter", {rate: 0.2, amount: 4})),
+
+    // Leads
+    "Soft lead": patch({wave: "triangle", wave2: "sine", detune: 8, balance: 40, cutoff: 1800, attack: 20, sustain: 90, release: 200},
+        modulator("pitch", {rate: 5.2, amount: 10, fade: 450})),
+    "Super saw": patch({wave2: "sawtooth", detune: 32, cutoff: 6500, attack: 6, sustain: 90, release: 260}),
+    "Game console": patch({wave: "square", filter: "off", attack: 2, decay: 180, sustain: 45, release: 30},
+        modulator("pitch", {rate: 6.5, amount: 12, fade: 350})),
+    "Laser": patch({wave: "square", cutoff: 3000, resonance: 25, attack: 2, decay: 350, sustain: 40, release: 80},
+        modulator("pitch", {shape: "fall", rate: 9, amount: 85}), modulator("filter", {shape: "fall", rate: 5, amount: 40})),
+    "Theremin": patch({wave: "sine", wave2: "triangle", detune: 0, balance: 25, cutoff: 2500, attack: 130, sustain: 100, release: 280},
+        modulator("pitch", {rate: 6, amount: 20, fade: 250})),
+    "Talking lead": patch({wave2: "square", detune: 8, balance: 30, filter: "vowel", cutoff: 700, resonance: 35, attack: 10,
+        sustain: 90, release: 100}, modulator("filter", {shape: "triangle", sync: "4", amount: 18})),
+
+    // Pads
+    "Warm pad": patch({wave2: "triangle", octave2: "-1", detune: 12, balance: 45, cutoff: 650, attack: 350, sustain: 100, release: 900},
+        modulator("filter", {rate: 0.25, amount: 10})),
+    "Glass pad": patch({wave: "sine", wave2: "triangle", octave2: "1", detune: 14, balance: 45, filter: "highpass", cutoff: 250,
+        attack: 260, sustain: 90, release: 1300}, modulator("volume", {rate: 3.2, amount: 20})),
+    "Sweeping pad": patch({wave2: "sawtooth", detune: 18, cutoff: 900, resonance: 35, attack: 200, sustain: 100, release: 800},
+        modulator("filter", {sync: "bar", amount: 40})),
+    "Chopped pad": patch({wave2: "sawtooth", detune: 20, cutoff: 2600, attack: 8, sustain: 100, release: 140},
+        modulator("volume", {shape: "square", sync: "2", amount: 95})),
+    "Dream pad": patch({wave: "triangle", wave2: "sawtooth", detune: 26, balance: 35, noise: 3, cutoff: 1300, attack: 500, sustain: 100,
+        release: 1500}, modulator("pitch", {rate: 0.7, amount: 8}), modulator("filter", {rate: 0.4, amount: 14})),
+};
+
+// The order they are chosen from. One that is in no group is shown last, under Other
+const PRESET_GROUPS = {
+    "Keys": ["Electric piano", "Soft piano", "Organ", "Church organ", "Harpsichord", "Clavinet", "Accordion"],
+    "Plucked and struck": ["Pluck", "Guitar", "Harp", "Banjo", "Marimba", "Kalimba", "Music box", "Bell", "Steel drum"],
+    "Winds": ["Flute", "Pan flute", "Whistle", "Clarinet", "Saxophone", "Trumpet", "Synth brass"],
+    "Strings and voices": ["Strings", "Staccato strings", "Violin", "Cello", "Voice", "Choir"],
+    "Leads": ["Bright lead", "Soft lead", "Super saw", "Game console", "Laser", "Theremin", "Talking lead", "Acid", "Wobble",
+        "Random robot"],
+    "Pads": ["Soft pad", "Warm pad", "Glass pad", "Dream pad", "Sweeping pad", "Pulsing pad", "Chopped pad"],
 };
 
 // The tracks of a melody are kept by a name: their kind, and a number after it for
@@ -3892,10 +3984,18 @@ function drawSynth() {
 
     const synth = synthOf(shownTrack);
     const preset = presetOf(synth);
-    const names = Object.keys(PRESETS).map(name => new Option(name, name));
+    const grouped = Object.values(PRESET_GROUPS).flat();
+    const other = Object.keys(PRESETS).filter(name => !grouped.includes(name));
+
+    const groups = Object.entries({...PRESET_GROUPS, ...other.length ? {Other: other} : {}}).map(([label, names]) => {
+        const group = document.createElement("optgroup");
+        group.label = label;
+        group.append(...names.map(name => new Option(name, name)));
+        return group;
+    });
 
     // Its own sound is in the list only when it has one
-    $("preset").replaceChildren(...preset ? [] : [new Option("My own", "")], ...names);
+    $("preset").replaceChildren(...preset ? [] : [new Option("My own", "")], ...groups);
     $("preset").value = preset ?? "";
     $("synthTitle").textContent = trackName(shownTrack) + " sound";
 

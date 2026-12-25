@@ -134,7 +134,7 @@ track has its own sound, volume and on/off button. **Remove** takes an added tra
 ## Sounds
 
 Each track but the drums has a synthesizer of its own. Press **Sound** on the track to open it. Choose a ready-made sound,
-and change it from there if you like. **Try it** plays a little of the track, and while the melody plays the
+in groups such as keys, winds and pads, and change it from there if you like. **Try it** plays a little of the track, and while the melody plays the
 changes are heard in the notes that follow.
 
 - **Tone** is one or two waves, a little noise, and how far apart the two are.
