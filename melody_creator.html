@@ -568,6 +568,26 @@ input[type="range"] {
     opacity: 0.35;
 }
 
+.track.silenced > input[type="range"] {
+    opacity: 0.35;
+}
+
+.btn.mute, .btn.solo {
+    padding: 5px 9px;
+}
+
+.btn.mute[aria-pressed="true"], .btn.solo[aria-pressed="true"] {
+    background: var(--bad);
+    border-color: var(--bad);
+    color: var(--copper-ink);
+    font-weight: 600;
+}
+
+.btn.solo[aria-pressed="true"] {
+    background: var(--steel);
+    border-color: var(--steel);
+}
+
 .track {
     flex-wrap: wrap;
     padding: 8px 10px;
@@ -1499,6 +1519,8 @@ input[type="range"] {
             <div class="group track" id="melodyCard">
                 <button class="btn" id="melodyOn">Melody</button>
                 <input id="melodyVolume" type="range" min="5" max="100" aria-label="Melody volume">
+                <button class="btn mute" id="melodyMute" title="Silence this track, in every section">Mute</button>
+                <button class="btn solo" id="melodySolo" title="Hear only this track, and others with Solo on">Solo</button>
                 <button class="btn" id="melodySound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
                 <select class="field" id="style" data-only aria-label="Melody style" title="The kind of melody that Inspire melody and Inspire me make"></select>
                 <button class="btn" id="melodyInspire" title="A random melody in this style that follows the chords, or goes on from the notes you have. The same as Inspire me beside Play">Inspire melody</button>
@@ -1507,6 +1529,8 @@ input[type="range"] {
             <div class="group track" id="chordsCard">
                 <button class="btn" id="chordsOn">Chords</button>
                 <input id="chordsVolume" type="range" min="5" max="100" aria-label="Chords volume">
+                <button class="btn mute" id="chordsMute" title="Silence this track, in every section">Mute</button>
+                <button class="btn solo" id="chordsSolo" title="Hear only this track, and others with Solo on">Solo</button>
                 <button class="btn" id="chordsSound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
                 <select class="field" id="chordsOctave" title="Moves this track up or down">
                     <option value="1">Octave up</option>
@@ -1524,6 +1548,8 @@ input[type="range"] {
             <div class="group track" id="arpCard" title="Plays the notes of the chords one by one">
                 <button class="btn" id="arpOn">Arpeggio</button>
                 <input id="arpVolume" type="range" min="5" max="100" aria-label="Arpeggio volume">
+                <button class="btn mute" id="arpMute" title="Silence this track, in every section">Mute</button>
+                <button class="btn solo" id="arpSolo" title="Hear only this track, and others with Solo on">Solo</button>
                 <button class="btn" id="arpSound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
                 <select class="field" id="arpPattern">
                     <option value="up">Up</option>
@@ -1548,6 +1574,8 @@ input[type="range"] {
             <div class="group track" id="bassCard" title="Plays a bass line from the chords">
                 <button class="btn" id="bassOn">Bass</button>
                 <input id="bassVolume" type="range" min="5" max="100" aria-label="Bass volume">
+                <button class="btn mute" id="bassMute" title="Silence this track, in every section">Mute</button>
+                <button class="btn solo" id="bassSolo" title="Hear only this track, and others with Solo on">Solo</button>
                 <button class="btn" id="bassSound" aria-expanded="false" aria-controls="synth" title="Slap bass, upright bass and others, or shape one of your own"></button>
                 <select class="field" id="bassPattern" title="How the bass moves between the notes of the chords"></select>
                 <select class="field" id="bassOctave" title="Moves this track up">
@@ -1560,6 +1588,8 @@ input[type="range"] {
             <div class="group track" id="drumsCard">
                 <button class="btn" id="drumsOn">Drums</button>
                 <input id="drumsVolume" type="range" min="5" max="100" aria-label="Drums volume">
+                <button class="btn mute" id="drumsMute" title="Silence this track, in every section">Mute</button>
+                <button class="btn solo" id="drumsSolo" title="Hear only this track, and others with Solo on">Solo</button>
                 <select class="field" id="drumTemplate" aria-label="Drum template" title="A ready-made pattern to use or to change"></select>
                 <button class="btn" id="inspireDrums" title="Random drums with a fill at the end, that suit the melody if there is one. Press again for others">Inspire drums</button>
                 <button class="btn" id="editDrums" aria-expanded="false" aria-controls="drumPanel" title="Change the pattern and choose the drum kit">Edit drums</button>
@@ -1618,7 +1648,7 @@ input[type="range"] {
                 <option value="section"></option>
             </select>
             <select class="field" id="what" aria-label="What to export">
-                <option value="heard">Tracks that are on</option>
+                <option value="heard">Tracks you hear</option>
                 <option value="melody">Melody alone</option>
             </select>
             <div class="group">
@@ -2497,6 +2527,8 @@ function freshSettings() {
         padKind: 0,
         padHold: false,
         padTrack: "chords",
+        mute: [],
+        solo: [],
     };
 }
 
@@ -2511,7 +2543,7 @@ function freshMelody() {
     return {id, title: "Melody " + number, root: 9, scale: "minor", tempo: 90, meter: "4/4", bars: 8, step: 2,
         octave: 0, notes: [], chords: Array(16).fill(null), tracks: freshTracks(),
         drums: freshDrums(), sections: [{id: FIRST_SECTION, name: "Verse", content: null}], section: FIRST_SECTION, song: [FIRST_SECTION],
-        settings: {...freshSettings(), grid: "melody", padTrack: "chords"}, updated: 0};
+        settings: {...freshSettings(), grid: "melody", padTrack: "chords", mute: [], solo: []}, updated: 0};
 }
 
 // What is saved of a synthesizer or a modulator, with the rest as in another
@@ -2615,6 +2647,11 @@ function readMelody(raw) {
     settings.padKind = Object.hasOwn(KINDS, saved.padKind) ? Number(saved.padKind) : 0;
     settings.padHold = saved.padHold === true;
     settings.padTrack = Object.hasOwn(tracks, saved.padTrack) ? saved.padTrack : "chords";
+
+    // The names of the tracks that are muted, and of those that are heard alone
+    for (const which of ["mute", "solo"]) {
+        settings[which] = [...Object.keys(tracks), "drums"].filter(name => Array.isArray(saved[which]) && saved[which].includes(name));
+    }
 
     const m = {
         id: raw.id,
@@ -3839,6 +3876,7 @@ function draw() {
     drawPads();
     drawNotes(notesOf());
     drawDrums();
+    drawMarks();
     drawExport();
 }
 
@@ -4107,7 +4145,7 @@ function drawLanes() {
     for (const name of ["chords", "arp", "bass"].flatMap(kind => tracksOf(kind))) {
         $(name).hidden = !lanes.includes(name);
         $(name).style.width = totalTicks() * tickWidth() + "px";
-        $(name).classList.toggle("muted", !melody.tracks[name].on);
+        $(name).classList.toggle("muted", !isHeard(name));
 
         if (kindOf(name) === "chords") {
             drawChords(name);
@@ -5306,9 +5344,25 @@ function makeMixer(ctx, out, names = [...Object.keys(melody.tracks), "drums"]) {
     }));
 }
 
+// The tracks with Mute or Solo on. One that was removed counts again when Undo brings it back
+function marked(which) {
+    return melody.settings[which].filter(name => name === "drums" || melody.tracks[name]);
+}
+
+// Whether Mute, or Solo on another track, keeps a track from being heard.
+// Unlike on and off, this is the same in every section and no part of the music
+function isSilenced(name) {
+    const solo = marked("solo");
+    return solo.length ? !solo.includes(name) : marked("mute").includes(name);
+}
+
+function isHeard(name, m = melody) {
+    return (name === "drums" ? m.drums : m.tracks[name]).on && !isSilenced(name);
+}
+
 // Many tracks together would be distorted, so all are turned down when there is
 // more than the output can take. A chord is up to five notes, and a drum is as loud
-// as a note of a melody
+// as a note of a melody. Muted tracks count, so that the others stay as loud as they were
 function headroom(m = melody) {
     const one = {melody: LEVELS.melody, chords: LEVELS.chords * 5, arp: LEVELS.arp, bass: LEVELS.bass, drums: 0.5};
     const loud = Object.entries({...m.tracks, drums: m.drums}).filter(([, track]) => track.on)
@@ -5321,6 +5375,10 @@ function headroom(m = melody) {
 // in some of them are left out there when the notes are played
 function trackLevel(name, volume = null, song = playing?.place >= 0) {
     const track = name === "drums" ? melody.drums : melody.tracks[name];
+
+    if (isSilenced(name)) {
+        return 0;
+    }
 
     if (song) {
         return track ? (volume ?? track.volume) / 100 * Math.min(...sectionViews().map(m => headroom(m))) : 0;
@@ -5980,7 +6038,7 @@ function padTrack() {
 
 // The tracks that play the same chords as another, and are heard along with it
 function sharing(name) {
-    return tracksOf("chords").filter(other => other === name || melody.tracks[other].on && chordsOf(other) === chordsOf(name));
+    return tracksOf("chords").filter(other => other === name || isHeard(other) && chordsOf(other) === chordsOf(name));
 }
 
 // The chord on a pad. Where the kind can't be made with the notes of the key it is a plain one
@@ -6321,7 +6379,8 @@ function sectionPlan(m, alone, whole) {
         parts.push(...drumParts(bars, m));
     }
 
-    return {parts, bars};
+    // Left out only now, so that each track by itself is as long as all of them together
+    return {parts: alone ? parts : parts.filter(p => !isSilenced(p.track)), bars};
 }
 
 // Everything that is exported, as many times as chosen, and where each section begins
@@ -6354,9 +6413,26 @@ function minutes(seconds) {
     return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
 }
 
+// The tracks that Solo or Mute leaves in or out of the export. Those that are
+// off everywhere are not there to be left out
+function exportMarks() {
+
+    if ($("what").value === "melody" && hasMore()) {
+        return {solo: [], mute: []};
+    }
+
+    const solo = marked("solo");
+    const views = exportsSong() ? sectionViews() : [melody];
+    const inExport = name => views.some(m => name === "drums" ? m.drums.on && hasDrums(m) : m.tracks[name].on);
+    return {solo, mute: solo.length ? [] : marked("mute").filter(inExport)};
+}
+
 function drawExport() {
     const {parts, bars, seconds} = exportPlan();
     const empty = !parts.length;
+    const {solo, mute} = exportMarks();
+    const names = tracks => tracks.map(soundName).join(", ");
+    const marks = solo.length ? ". Only " + names(solo) : mute.length ? ". Without " + names(mute) : "";
 
     $("mp3").disabled = $("midi").disabled = empty;
     $("what").hidden = !hasMore();
@@ -6364,8 +6440,8 @@ function drawExport() {
     $("exportPart").hidden = !isSong();
     $("exportPart").value = melody.settings.exportPart;
     $("exportPart").querySelector("[value=section]").textContent = "Only " + sectionName();
-    $("length").textContent = empty ? "Nothing to export yet" : `${bars} bars, ${seconds < 60 ? seconds.toFixed(1) + " seconds" : minutes(seconds)}`
-        + (seconds < 10 ? ". Mureka may refuse less than 10, so try Repeat" : "");
+    $("length").textContent = empty ? (marks ? "Nothing to export" + marks : "Nothing to export yet") : `${bars} bars, ${seconds < 60 ? seconds.toFixed(1) + " seconds" : minutes(seconds)}`
+        + marks + (seconds < 10 ? ". Mureka may refuse less than 10, so try Repeat" : "");
 }
 
 function fileName(ending) {
@@ -6376,10 +6452,15 @@ function fileName(ending) {
     const key = ROOTS[melody.scale][melody.root].replace("#", "s") + (melody.scale === "minor" ? "m" : "");
     const alone = $("what").value === "melody" && hasMore() ? "-" + gridTrack() : "";
 
+    // Each track exported by itself has a name of its own
+    const {solo, mute} = exportMarks();
+    const some = solo.length > 3 || mute.length > 3 ? "-some-tracks"
+        : solo.length ? "-" + solo.join("-") : mute.length ? "-without-" + mute.join("-") : "";
+
     // Only one section of a song
     const part = isSong() && !exportsSong() ? "-" + (sectionName().toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-") || "section") : "";
 
-    return `${title}-${key}-${melody.tempo}bpm${part}${alone}.${ending}`;
+    return `${title}-${key}-${melody.tempo}bpm${part}${alone}${some}.${ending}`;
 }
 
 function download(blob, name) {
@@ -7099,7 +7180,7 @@ function drawDrumLane() {
 
     $("drumLane").hidden = $("drumLaneName").hidden = !any;
     $("drumLane").style.width = totalTicks() * wide + "px";
-    $("drumLane").classList.toggle("muted", !melody.drums.on);
+    $("drumLane").classList.toggle("muted", !isHeard("drums"));
     $("drumLane").innerHTML = `<svg aria-hidden="true">${bits.join("")}</svg>`;
 }
 
@@ -7226,6 +7307,7 @@ $("drumGrid").addEventListener("keydown", e => {
     }
 });
 
+wireMarks("drums");
 $("drumsOn").onclick = () => changeDrums({on: !melody.drums.on});
 $("drumsVolume").onchange = () => changeDrums({volume: Number($("drumsVolume").value)});
 
@@ -7246,6 +7328,7 @@ $("drumTemplate").onchange = () => {
     }
 
     const {tempo: [low, high], kit} = template;
+    letBeHeard("drums");
     changeDrums({...templatePattern(template), kit, on: true});
 
     if (!playing) {
@@ -7266,6 +7349,7 @@ $("inspireDrums").onclick = () => {
     }
 
     stop();
+    letBeHeard("drums");
     changeDrums({...inspiredDrums(), on: true});
     startTick = 0;
     play();
@@ -7717,6 +7801,7 @@ function inspire(started, bars = melody.bars) {
     // Turned on, or nothing new would be heard
     const parts = melodyParts({notes: inspiredNotes(chords, m)});
     const tracks = parts.tracks ?? melody.tracks;
+    letBeHeard(track);
     change({bars, step, chords, ...parts, tracks: {...tracks, [track]: {...tracks[track], on: true}}});
     inspired.set(inspiredKey(), started);
     startTick = 0;
@@ -7784,6 +7869,7 @@ $("inspireChords").onclick = () => {
     const chords = [...progressionFor(), ...melody.chords.slice(melody.bars)];
 
     // Turned on, or nothing new would be heard
+    letBeHeard("chords");
     change({chords, tracks: {...melody.tracks, chords: {...melody.tracks.chords, on: true}}});
     startTick = 0;
     play();
@@ -7818,6 +7904,75 @@ function changeTrack(name, parts) {
     change({tracks: {...melody.tracks, [name]: {...melody.tracks[name], ...parts}}});
 }
 
+function soundName(name) {
+    return name === "drums" ? "Drums" : trackName(name);
+}
+
+// What Mute and Solo look like on the cards and in the lanes under the grid
+function drawMarks() {
+
+    for (const name of [...Object.keys(melody.tracks), "drums"]) {
+        const lane = name === "drums" ? "drumLane" : kindOf(name) === "melody" ? null : name;
+
+        for (const [which, id] of [["mute", "Mute"], ["solo", "Solo"]]) {
+            $(name + id).setAttribute("aria-pressed", marked(which).includes(name));
+            $(name + id).setAttribute("aria-label", id + " " + soundName(name));
+        }
+
+        $(name + "Card").classList.toggle("silenced", isSilenced(name));
+
+        if (lane) {
+            $(lane).classList.toggle("muted", !isHeard(name));
+        }
+    }
+}
+
+function changeMarks(parts) {
+    changeSettings(parts);
+    drawMarks();
+    setVolumes();
+}
+
+// Mute or Solo on or off. A track has only one of them on, as the two are opposites
+function toggleMark(which, name) {
+    const {mute, solo} = melody.settings;
+    const without = list => list.filter(other => other !== name);
+    const on = !melody.settings[which].includes(name);
+    changeMarks({mute: without(mute), solo: without(solo), ...on ? {[which]: [...without(melody.settings[which]), name]} : {}});
+
+    // Solo does not turn a track on, and then nothing would be heard
+    if (on && which === "solo" && !(name === "drums" ? melody.drums : melody.tracks[name]).on) {
+        const {id} = melody;
+        toast(soundName(name) + " is off" + (isSong() ? " in this section." : "."), "Turn it on", () => {
+
+            // Another melody may have been opened meanwhile, or the track removed
+            if (melody.id !== id) {
+                return;
+            }
+
+            if (name === "drums") {
+                changeDrums({on: true});
+            } else if (melody.tracks[name]) {
+                changeTrack(name, {on: true});
+            }
+        });
+    }
+}
+
+// What was just made is to be heard, also when the track was silenced
+function letBeHeard(name) {
+
+    if (isSilenced(name)) {
+        const {mute, solo} = melody.settings;
+        changeMarks({mute: mute.filter(other => other !== name), solo: marked("solo").length ? [...solo, name] : solo});
+    }
+}
+
+function wireMarks(name) {
+    $(name + "Mute").onclick = () => toggleMark("mute", name);
+    $(name + "Solo").onclick = () => toggleMark("solo", name);
+}
+
 // A bass has nothing to play without chords, so offer some
 function tellIfSilent(name) {
 
@@ -7841,6 +7996,7 @@ function wireTrack(name) {
     // Heard while it is dragged, and one change when it is let go
     part("Volume").oninput = () => playing?.mixer[name].gain
         .setTargetAtTime(trackLevel(name, part("Volume").value), audio.currentTime, 0.01);
+    wireMarks(name);
     part("Sound").onclick = () => showSynth(shownTrack === name ? null : name);
     part("Remove").onclick = () => removeTrack(name);
 
@@ -7914,6 +8070,9 @@ function addTrack(kind) {
         track.pattern = melody.tracks.bass.pattern;
     }
 
+    // Another track may have had this number, and been muted when it was removed
+    const {mute, solo} = melody.settings;
+    changeSettings({mute: mute.filter(other => other !== name), solo: solo.filter(other => other !== name)});
     change({tracks: inOrder({...melody.tracks, [name]: track})});
 
     if (kind === "melody") {

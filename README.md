@@ -74,7 +74,7 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 - Each melody has its own history. It is still there after opening another melody, reloading the page or
   restarting the program, up to the last 100 steps.
 - A step made in another section opens that section, so that you see what changed.
-- Loop, the metronome, quantize and the export choices are not part of the music, and Undo leaves them alone.
+- Loop, the metronome, Mute, Solo, quantize and the export choices are not part of the music, and Undo leaves them alone.
 
 ## Inspire me
 
@@ -190,6 +190,18 @@ track has its own sound, volume and on/off button. **Remove** takes an added tra
 - An arpeggio or a bass can follow any of the chords. Chords and arpeggios can be moved an octave up or down, and a bass up.
 - To name a track, press **Sound** on it and write the name at the top.
 
+## Mute and solo
+
+Every track, the drums too, has **Mute** and **Solo** beside its volume. They work while the music plays.
+
+- **Mute** silences the track. **Solo** plays only that track, and more tracks can have Solo on at the same time.
+- They are the same in every section, and are saved with the melody. Undo leaves them alone. The button with the name of
+  the track is instead for whether it takes part in the open section.
+- The export follows them too. To get each track as a file of its own, press Solo on one, export, and go on with the next.
+  The files have the same number of bars, so they fit on top of each other, and the track is in the file name. Each MP3 is
+  made as loud as it can be, so set the balance between them again where you put them together.
+- Inspire me, Inspire chords, Inspire drums and the drum templates make their own track heard again.
+
 ## Sounds
 
 Each track but the drums has a synthesizer of its own. Press **Sound** on the track to open it. Choose a ready-made sound,
@@ -227,6 +239,6 @@ The file goes to the browser's downloads and to the melody's project folder.
 With several sections, choose **Whole song** or only the open section. In the MIDI file of a song, markers tell where the
 sections begin.
 
-The export has the tracks that are on, or only the melody on the grid, and never the metronome. In the MIDI file
-each track is its own. Empty bars at the end are left out. **Repeat** makes a
+The export has the tracks you hear, without those that are off or muted, or only the melody on the grid. It never has
+the metronome. In the MIDI file each track is its own. Empty bars at the end are left out. **Repeat** makes a
 short melody longer. In 6/8 the tempo counts two beats to a bar.
