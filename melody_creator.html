@@ -3982,30 +3982,48 @@ $("grid").addEventListener("keydown", e => {
 let audio = null;
 let speaker = null;
 
-// When the output was made and last used, both by the clock on the wall, and
-// how far its own clock had come at the last use
+// When the output was made, was last used and was last seen to move its own
+// clock, all by the clock on the wall, and where its own clock was then
 let audioMade = 0;
 let audioUsed = 0;
+let audioMoved = 0;
 let audioClock = 0;
+
+// How many outputs there have been
+let audioCount = 0;
 
 // The page has been out of view since the output was made
 let audioLeft = false;
 
+// Which cure has been tried for a melody whose sound stopped
+let cures = 0;
+
+// How long the clock of the output has stood still, in milliseconds
+function audioStill() {
+    const now = performance.now();
+
+    if (audio.currentTime !== audioClock) {
+        audioClock = audio.currentTime;
+        audioMoved = now;
+    }
+
+    return now - audioMoved;
+}
+
 // Browsers, and Safari on an iPhone most of all, can take the sound away from
-// a page that was out of view, or during a call. The output may then say that
-// it is running while nothing is heard, and nothing tells that for sure. So it
-// is not trusted after a while out of view or unused, or if its clock stands still
+// a page at any time. The output may then say that it is running while nothing
+// is heard. So it is not trusted after a while out of view or unused, or if its
+// clock stands still
 function audioIsDoubtful() {
     const now = performance.now();
-    const passed = (now - audioUsed) / 1000;
+    const still = audioStill() > 700;
 
     // It takes a moment to start
     if (now - audioMade < 1000) {
         return false;
     }
 
-    return audio.state !== "running" || audioLeft || passed > 60
-        || passed > 0.5 && audio.currentTime - audioClock < passed / 10;
+    return audio.state !== "running" || audioLeft || still || now - audioUsed > 60000;
 }
 
 function makeAudio() {
@@ -4016,24 +4034,35 @@ function makeAudio() {
         navigator.audioSession.type = "playback";
     }
 
-    audio = new AudioContext();
+    // Safari lets all outputs with the same sample rate share one connection to
+    // the sound hardware, also one that has died. A rate that has not been used
+    // lately gets a new one. A few hertz make no difference to what is heard
+    audio = old ? new AudioContext({sampleRate: 48000 - audioCount % 100}) : new AudioContext();
+    audioCount++;
     speaker = audio.createGain();
     speaker.gain.value = 0.55;
     speaker.connect(audio.destination);
-    audioMade = performance.now();
+    audioMade = audioMoved = performance.now();
+    audioClock = audio.currentTime;
     audioLeft = document.hidden;
 
-    // Closed after the new one is made, so that the page never is without one
-    old?.close().catch(() => {});
+    // Closed after the new one is made, so that the page never is without one,
+    // and when what was heard has faded
+    if (old) {
+        setTimeout(() => old.close().catch(() => {}), 200);
+    }
 }
 
 // Call this before each sound. It makes a new output if the one there is may
 // be silent, but not under something that sounds, or when the browser would
-// not let a new one start as nothing was pressed
-function wakeAudio() {
+// not let a new one start as nothing was pressed. With "fresh" only one made
+// just now is good enough. So Play and Try it always help, even against a
+// silence that can't be noticed here
+function wakeAudio(fresh = false) {
     const pressed = navigator.userActivation?.isActive ?? true;
+    const old = fresh && performance.now() - audioMade > 5000;
 
-    if (!audio || pressed && !playing && !held && audioIsDoubtful()) {
+    if (!audio || pressed && !playing && !held && (old || audioIsDoubtful())) {
         makeAudio();
     }
 
@@ -4042,41 +4071,68 @@ function wakeAudio() {
     }
 
     audioUsed = performance.now();
-    audioClock = audio.currentTime;
 }
 
-// Whether the clock of the output moves, a moment from now
-async function audioMoves() {
-    const {currentTime} = audio;
-    await new Promise(done => setTimeout(done, 400));
-    return audio.currentTime > currentTime;
-}
+// Look after the output while the melody plays. When its clock stands still,
+// first try to start it again, then go on with a new one, and at last stop
+function watchAudio() {
 
-// Back in view while the melody plays: go on if that is possible, and
-// otherwise stop, so that the next press of Play begins with a new output
-async function checkPlaying() {
-    const was = playing;
-
-    if (!was || await audioMoves() || playing !== was) {
+    if (!audio) {
         return;
     }
 
-    // Safari may need both to start again. They may also never be done, so
-    // they are not waited for
-    audio.suspend().catch(() => {});
-    audio.resume().catch(() => {});
+    const still = audioStill();
 
-    if (!await audioMoves() && playing === was) {
+    if (!playing) {
+        cures = 0;
+        return;
+    }
+
+    // Out of view the browser may well hold the sound
+    if (document.hidden) {
+        audioMoved = performance.now();
+        cures = 0;
+        return;
+    }
+
+    if (still < 1000) {
+
+        // One that has gone on for a while is well again
+        if (performance.now() - audioMade > 5000 && still < 300) {
+            cures = 0;
+        }
+
+        return;
+    }
+
+    cures++;
+    audioMoved = performance.now();
+
+    if (cures === 1) {
+
+        // Safari may need both. They may never be done, so they are not waited for
+        audio.suspend().catch(() => {});
+        audio.resume().catch(() => {});
+    } else if (cures === 2 && !take) {
+        const tick = Math.floor(shownTick);
+        stop();
+        makeAudio();
+        play(tick);
+    } else {
+        cures = 0;
         stop();
         toast("The browser stopped the sound. Press Play to go on.");
     }
 }
 
+setInterval(watchAudio, 250);
+
 document.addEventListener("visibilitychange", () => {
     audioLeft = true;
 
-    if (!document.hidden) {
-        checkPlaying();
+    // Its key or finger may be lifted where the page can't notice it
+    if (document.hidden) {
+        letGo();
     }
 });
 
@@ -4677,7 +4733,7 @@ function showSynth(name) {
 // A little of the track that is shown: a note, a chord, an arpeggio or a bar of the bass
 function trySound() {
     endTrial();
-    wakeAudio();
+    wakeAudio(true);
     const out = audio.createGain();
     const at = audio.currentTime + 0.03;
     const long = tickSeconds();
@@ -4720,7 +4776,7 @@ let shownTick = 0;
 function play(from = startTick, recording = false) {
     endTrial();
     stop();
-    wakeAudio();
+    wakeAudio(true);
     from = from < totalTicks() ? from : 0;
 
     readyDrums();
