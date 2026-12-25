@@ -340,6 +340,11 @@ input[type="range"] {
     margin-bottom: 14px;
 }
 
+/* A track with more than two octaves has lower rows, to be seen at once */
+#board.tall {
+    --row: 20px;
+}
+
 #names {
     padding-top: var(--ruler);
     background: var(--desk);
@@ -513,6 +518,25 @@ input[type="range"] {
 
 .chordLane i:hover::after, .chordLane.sizing i::after {
     background: var(--copper);
+}
+
+/* The tracks that can be on the grid */
+#gridTabs {
+    position: relative;
+}
+
+/* Pressed to put the track on the grid */
+#names .lane {
+    text-align: left;
+    cursor: pointer;
+}
+
+#names .lane[aria-pressed="true"] {
+    color: var(--copper);
+}
+
+.arpLane {
+    cursor: pointer;
 }
 
 /* How long the chord is, while it is dragged */
@@ -948,7 +972,7 @@ input[type="range"] {
 }
 
 /* A long name of a track is cut */
-.track .btn, #melodyTabs .btn {
+.track .btn, #gridTabs .btn {
     max-width: 220px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1087,6 +1111,10 @@ input[type="range"] {
         --ruler: 32px;
         --chords: 48px;
         --drum: 32px;
+    }
+
+    #board.tall {
+        --row: 26px;
     }
 
     .btn, .field, #synthParts select, #order button {
@@ -1267,6 +1295,27 @@ input[type="range"] {
     .group {
         flex-wrap: wrap;
         max-width: 100%;
+    }
+
+    /* One line above the grid, that scrolls sideways when there are many tracks */
+    #gridTabs {
+        flex-wrap: nowrap;
+        gap: 6px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    #gridTabs span {
+        display: none;
+    }
+
+    #gridTabs .btn {
+        flex: 1 0 auto;
+    }
+
+    #own span {
+        flex: 1 1 0;
+        min-width: 0;
     }
 
     .small {
@@ -1794,8 +1843,8 @@ input[type="range"] {
             </div>
             <div class="group">
                 <span>Octave</span>
-                <button class="btn" id="lower" title="The whole melody an octave down">Lower</button>
-                <button class="btn" id="higher" title="The whole melody an octave up">Higher</button>
+                <button class="btn" id="lower" title="All notes on the grid an octave down">Lower</button>
+                <button class="btn" id="higher" title="All notes on the grid an octave up">Higher</button>
             </div>
             <button class="btn" id="clear">Clear all notes</button>
             <div class="group small" id="clickVolume"><label for="volume">Click</label></div>
@@ -1842,7 +1891,13 @@ input[type="range"] {
             </div>
         </div>
 
-        <div class="line" id="melodyTabs" role="group" aria-label="The melody on the grid" hidden></div>
+        <div class="line" id="gridTabs" role="group" aria-label="The track on the grid"></div>
+
+        <div class="line" id="own" hidden>
+            <span class="dim" id="ownText"></span>
+            <button class="btn" id="startEmpty" title="Take away the notes made from the chords, to draw this track from nothing">Start empty</button>
+            <button class="btn" id="followChords" title="Let this track make its notes from the chords again">Follow the chords</button>
+        </div>
 
         <div id="board">
             <div id="names"></div>
@@ -2091,6 +2146,10 @@ const $ = id => document.getElementById(id);
 // Time is counted in sixteenth notes, called ticks here. Pitch is counted in
 // steps of the key from the lowest row, so a note can never be outside the key.
 const ROWS = 15;
+
+// Chords, arpeggios and basses reach further down and up, and have more rows when they need them
+const LOWEST_ROW = -21;
+const HIGHEST_ROW = 42;
 const SCALES = {
     major: [0, 2, 4, 5, 7, 9, 11],
     minor: [0, 2, 3, 5, 7, 8, 10],
@@ -2191,6 +2250,9 @@ const BASS_PATTERNS = {
 
 // The lowest note of a bass, the low E of one with four strings
 const BASS_LOWEST = 28;
+
+// How many octaves a track of each kind can be moved down and up
+const OCTAVES = {melody: [-1, 2], chords: [-1, 1], arp: [-1, 1], bass: [0, 1]};
 
 // How welcome each chord of the key is when chords are suggested
 const LIKED = {
@@ -2665,10 +2727,11 @@ function clamp(value, low, high) {
 function freshTracks() {
     return {
         melody: {on: true, volume: 90, synth: clone(PRESETS["Voice"]), name: ""},
-        chords: {on: true, volume: 60, synth: clone(PRESETS["Soft pad"]), name: "", octave: 0},
+        chords: {on: true, volume: 60, synth: clone(PRESETS["Soft pad"]), name: "", octave: 0, drawn: null},
         arp: {on: false, volume: 60, pattern: "up", rate: 2, length: 0, synth: clone(PRESETS["Pluck"]), name: "",
-            octave: 0, follows: "chords"},
-        bass: {on: false, volume: 80, pattern: "Pop", synth: clone(PRESETS["Finger bass"]), name: "", octave: 0, follows: "chords"},
+            octave: 0, follows: "chords", drawn: null},
+        bass: {on: false, volume: 80, pattern: "Pop", synth: clone(PRESETS["Finger bass"]), name: "", octave: 0, follows: "chords",
+            drawn: null},
     };
 }
 
@@ -2700,14 +2763,27 @@ function inOrder(tracks) {
     return Object.fromEntries(names.map(name => [name, tracks[name]]));
 }
 
-// The melody track that is on the grid, which is the one that is edited,
-// recorded and inspired
+// The track that is on the grid, which is the one that is edited and recorded
 function gridTrack(m = melody) {
     const {grid} = m.settings;
-    return kindOf(grid) === "melody" && Object.hasOwn(m.tracks, grid) ? grid : "melody";
+    return Object.hasOwn(m.tracks, grid) ? grid : "melody";
 }
 
+// The melody that Inspire me makes and that is exported alone: the one on the
+// grid, or the first when another kind of track is there
+function melodyTrack(m = melody) {
+    const name = gridTrack(m);
+    return kindOf(name) === "melody" ? name : "melody";
+}
+
+// The notes of a track as steps of the key. A track that is not a melody makes its
+// notes from the chords, until it has notes of its own in "drawn"
 function notesOf(name = gridTrack(), m = melody) {
+
+    if (kindOf(name) !== "melody") {
+        return m.tracks[name].drawn ?? madeNotes(name, m);
+    }
+
     return name === "melody" ? m.notes : m.tracks[name].notes;
 }
 
@@ -2715,9 +2791,29 @@ function octaveOf(name = gridTrack(), m = melody) {
     return name === "melody" ? m.octave : m.tracks[name].octave;
 }
 
-// Other notes or another octave for a melody track, as a change
-function melodyParts(parts, name = gridTrack()) {
-    return name === "melody" ? parts : {tracks: {...melody.tracks, [name]: {...melody.tracks[name], ...parts}}};
+// Whether a track has notes of its own in place of those made from the chords
+function isDrawn(name, m = melody) {
+    return Boolean(m.tracks[name].drawn);
+}
+
+// Whether several notes can sound at a time on a track
+function hasChordNotes(name) {
+    return ["chords", "arp"].includes(kindOf(name));
+}
+
+// Other notes or another octave for a track, as a change
+function trackParts(parts, name = gridTrack()) {
+
+    if (name === "melody") {
+        return parts;
+    }
+
+    const track = melody.tracks[name];
+
+    // A track that gets its first own notes is turned on, or they would not be heard
+    const {notes, ...rest} = parts;
+    const own = kindOf(name) === "melody" || !notes ? parts : {...rest, drawn: notes, on: track.on || !isDrawn(name)};
+    return {tracks: {...melody.tracks, [name]: {...track, ...own}}};
 }
 
 // The chords that a track plays, with one entry for each bar. An entry is a chord,
@@ -2844,8 +2940,8 @@ const MOST_PLACES = 40;
 const FIRST_SECTION = "1";
 
 // What each section has of its own in a track of each kind
-const OWN_IN_TRACK = {melody: ["on", "notes", "octave"], chords: ["on", "chords"], arp: ["on", "pattern", "rate", "length"],
-    bass: ["on", "pattern"]};
+const OWN_IN_TRACK = {melody: ["on", "notes", "octave"], chords: ["on", "chords", "drawn"],
+    arp: ["on", "pattern", "rate", "length", "drawn"], bass: ["on", "pattern", "drawn"]};
 
 function contentOf(m) {
     const {bars, step, octave, notes, chords, drums, rise} = m;
@@ -2861,7 +2957,10 @@ function contentOf(m) {
 function withContent(m, content) {
     const {bars = 8, step = 2, octave = 0, notes = [], chords = Array(16).fill(null), rise = false, drums, tracks} = content ?? {};
     const nothing = {melody: {on: true, notes: [], octave: 0}, chords: {on: true, chords: null}, arp: {on: true}, bass: {on: true}};
-    const inTrack = name => tracks?.[name] ?? (ADDED.test(name) ? nothing[kindOf(name)] : {on: true});
+
+    // A section from before tracks could have notes of their own has none
+    const inTrack = name => ({...kindOf(name) === "melody" ? {} : {drawn: null},
+        ...tracks?.[name] ?? (ADDED.test(name) ? nothing[kindOf(name)] : {on: true})});
 
     return {...m, bars, step, octave, notes, chords, rise, drums: {...m.drums, ...drums},
         tracks: Object.fromEntries(Object.entries(m.tracks).map(([name, track]) => [name, {...track, ...inTrack(name)}]))};
@@ -2991,8 +3090,8 @@ function readMelody(raw) {
     const base = freshMelody();
     const whole = (value, low, high, other) => Number.isFinite(value) ? clamp(Math.round(value), low, high) : other;
     const list = value => Array.isArray(value) ? value : [];
-    const readNotes = notes => list(notes).filter(n => n && Number.isInteger(n.d) && Number.isFinite(n.s) && Number.isFinite(n.l)
-        && n.d >= 0 && n.d < ROWS && n.s >= 0 && n.s < 256 && n.l > 0 && n.l <= 256)
+    const readNotes = (notes, low = 0, high = ROWS - 1) => list(notes).filter(n => n && Number.isInteger(n.d) && Number.isFinite(n.s)
+        && Number.isFinite(n.l) && n.d >= low && n.d <= high && n.s >= 0 && n.s < 256 && n.l > 0 && n.l <= 256)
         .map(n => ({d: n.d, s: n.s, l: n.l}));
     const validChord = chord => Number.isInteger(chord) && chord >= 0 && chord < MOVED * CHORD_OCTAVES.length
         && chord % MOVED < 7 * KINDS.length ? chord : null;
@@ -3040,7 +3139,8 @@ function readMelody(raw) {
         }
 
         if (kind !== "melody") {
-            track.octave = whole(saved.octave, kind === "bass" ? 0 : -1, 1, 0);
+            track.octave = whole(saved.octave, ...OCTAVES[kind], 0);
+            track.drawn = Array.isArray(saved.drawn) ? readNotes(saved.drawn, LOWEST_ROW, HIGHEST_ROW) : null;
         }
 
         if (name !== "melody" && kind === "melody") {
@@ -3106,12 +3206,25 @@ function tickSeconds(m = melody) {
 }
 
 function midiOf(row, m = melody, octave = octaveOf("melody", m)) {
-    return 48 + m.root + 12 * octave + SCALES[m.scale][row % 7] + 12 * Math.floor(row / 7);
+    return 48 + m.root + 12 * octave + SCALES[m.scale][(row % 7 + 7) % 7] + 12 * Math.floor(row / 7);
 }
 
-// The notes that are heard, of the melody on the grid if no others are given:
+// The pitch of a row for any track. All but the melodies stay in the same register in every
+// key, as the chords do, so the rows of the higher keys are an octave down
+function pitchOf(name, row, m = melody) {
+    return midiOf(row, m, octaveOf(name, m)) - (kindOf(name) !== "melody" && m.root > 6 ? 12 : 0);
+}
+
+// The row of a track that a pitch in the key is on
+function rowOf(name, pitch, m = melody) {
+    const above = pitch - pitchOf(name, 0, m);
+    const octave = Math.floor(above / 12);
+    return 7 * octave + SCALES[m.scale].findLastIndex(step => step <= above - 12 * octave);
+}
+
+// The notes that are heard, of the melody that Inspire me makes if no others are given:
 // those after the end are kept but silent, and one reaching past the end is cut there
-function heardNotes(m = melody, notes = notesOf(gridTrack(m), m)) {
+function heardNotes(m = melody, notes = notesOf(melodyTrack(m), m)) {
     const end = totalTicks(m);
 
     return notes.filter(n => n.s < end).map(n => ({d: n.d, s: n.s, l: Math.min(n.l, end - n.s)}));
@@ -3126,8 +3239,8 @@ function allNotes(m = melody) {
 function noteName(row, m = melody) {
     const letters = "CDEFGAB";
     const plain = [0, 2, 4, 5, 7, 9, 11];
-    const letter = (letters.indexOf(ROOTS[m.scale][m.root][0]) + row) % 7;
-    const off = (midiOf(row, m) - plain[letter] + 18) % 12 - 6;
+    const letter = (letters.indexOf(ROOTS[m.scale][m.root][0]) + row + 70) % 7;
+    const off = (midiOf(row, m) - plain[letter] + 78) % 12 - 6;
 
     return letters[letter] + (off > 0 ? "♯".repeat(off) : "♭".repeat(-off));
 }
@@ -3243,36 +3356,109 @@ function bassPitches(name, i, chord, m) {
     };
 }
 
-// Everything that is played, as pitches: the melodies, the chords with a low
-// note under them, and the arpeggios and basses made from the chords
-function allParts(m = melody) {
-    // Where a bass is heard, the chords leave the low notes to it
-    const basses = tracksOf("bass", m).filter(name => m.tracks[name].on).flatMap(name => heardChords(name, m));
+// What a track makes from the chords, as pitches: the chords with a low note under
+// them, and the arpeggios and basses
+function madeParts(name, m = melody, basses = bassTimes(m)) {
+    const kind = kindOf(name);
 
-    return Object.keys(m.tracks).flatMap(name => {
-        const kind = kindOf(name);
+    if (kind === "bass") {
+        return Array.from({length: m.bars}, (_, i) => bassLine(name, i, m)).flat();
+    }
 
-        if (kind === "melody") {
-            const octave = octaveOf(name, m);
-            return heardNotes(m, notesOf(name, m)).map(n => ({track: name, pitch: midiOf(n.d, m, octave), s: n.s, l: n.l}));
-        }
+    // The last note is shorter where the next chord comes before its end
+    if (kind === "arp") {
+        const {rate} = m.tracks[name];
+        return heardChords(name, m).flatMap(({s, l, chord}) => arpPitches(name, chord, Math.ceil(l / rate), m)
+            .map((pitch, n) => ({track: name, pitch, s: s + n * rate, l: Math.min(rate, l - n * rate)})));
+    }
 
-        if (kind === "bass") {
-            return Array.from({length: m.bars}, (_, i) => bassLine(name, i, m)).flat();
-        }
-
-        // The last note is shorter where the next chord comes before its end
-        if (kind === "arp") {
-            const {rate} = m.tracks[name];
-            return heardChords(name, m).flatMap(({s, l, chord}) => arpPitches(name, chord, Math.ceil(l / rate), m)
-                .map((pitch, n) => ({track: name, pitch, s: s + n * rate, l: Math.min(rate, l - n * rate)})));
-        }
-
-        return chordBlocks(chordsOf(name, m), m).filter(({chord}) => chord !== null).flatMap(({s, l, chord}) => {
-            const low = basses.some(b => b.s < s + l && s < b.s + b.l) ? [] : chordBass(name, chord, m);
-            return [...low, ...chordVoices(name, chord, m)].map(pitch => ({track: name, pitch, s, l}));
-        });
+    return chordBlocks(chordsOf(name, m), m).filter(({chord}) => chord !== null).flatMap(({s, l, chord}) => {
+        const low = basses.some(b => b.s < s + l && s < b.s + b.l) ? [] : chordBass(name, chord, m);
+        return [...low, ...chordVoices(name, chord, m)].map(pitch => ({track: name, pitch, s, l}));
     });
+}
+
+// Where a bass is heard, as the chords leave the low notes to it there
+function bassTimes(m = melody) {
+    return tracksOf("bass", m).filter(name => m.tracks[name].on)
+        .flatMap(name => isDrawn(name, m) ? heardNotes(m, m.tracks[name].drawn) : heardChords(name, m));
+}
+
+// The same as notes on the grid
+function madeNotes(name, m = melody) {
+    return madeParts(name, m).map(({pitch, s, l}) => ({d: rowOf(name, pitch, m), s, l})).sort(byPlace);
+}
+
+function byPlace(a, b) {
+    return a.s - b.s || a.d - b.d;
+}
+
+// Everything that is played, as pitches
+function allParts(m = melody) {
+    const basses = bassTimes(m);
+
+    return Object.keys(m.tracks).flatMap(name => kindOf(name) !== "melody" && !isDrawn(name, m) ? madeParts(name, m, basses)
+        : heardNotes(m, notesOf(name, m)).map(n => ({track: name, pitch: pitchOf(name, n.d, m), s: n.s, l: n.l}))
+
+            // The last few are too low or high to be heard, and have no number in a MIDI file
+            .filter(({pitch}) => pitch >= 0 && pitch < 128));
+}
+
+// Own notes of a track with those in some spans of time made from the chords again
+function remade(name, notes, spans, m) {
+
+    if (!spans.length) {
+        return notes;
+    }
+
+    const made = madeNotes(name, m);
+
+    for (const [from, to] of spans) {
+        notes = notes.filter(n => n.s < from || n.s >= to).map(n => n.s < from ? {...n, l: Math.min(n.l, from - n.s)} : n);
+        notes.push(...made.filter(n => n.s >= from && n.s < to));
+    }
+
+    return notes.sort(byPlace);
+}
+
+// The melody after a change, with what the change means for the tracks with notes of
+// their own. A chord that is another now has its notes made anew, and the rest of the
+// chords keep theirs. Bars that are added begin with what the track makes from the chords
+function followed(before, after) {
+    const end = Math.min(totalTicks(before), totalTicks(after));
+    const tracks = {...after.tracks};
+
+    if (before.section !== after.section) {
+        return after;
+    }
+
+    for (const name of Object.keys(tracks).filter(name => tracks[name].drawn && before.tracks[name])) {
+        const {drawn} = tracks[name];
+        const spans = [];
+
+        // The change was to the notes themselves
+        if (JSON.stringify(drawn) !== JSON.stringify(before.tracks[name].drawn)) {
+            continue;
+        }
+
+        if (kindOf(name) === "chords") {
+            const [old, now] = [before, after].map(m => chordBlocks(chordsOf(name, m), m).filter(({s}) => s < end)
+                .map(b => ({...b, l: Math.min(b.l, end - b.s)})));
+            spans.push(...now.filter(({s, l, chord}) => !old.some(b => b.s === s && b.l === l && b.chord === chord))
+                .map(({s, l}) => [s, s + l]));
+        }
+
+        // After the notes there may be from when it was that long before. One without any notes stays so
+        if (totalTicks(after) > end && drawn.length) {
+            const {bar} = METERS[after.meter];
+            const from = Math.ceil(Math.max(...drawn.map(n => n.s + n.l)) / bar) * bar;
+            spans.push([Math.max(end, from), totalTicks(after)]);
+        }
+
+        tracks[name] = {...tracks[name], drawn: remade(name, drawn, spans, after)};
+    }
+
+    return {...after, tracks};
 }
 
 // The melody from one tick to another, as steps of the key with how much each
@@ -3764,7 +3950,7 @@ function inspiredNotes(chords, m = melody) {
         });
     }
 
-    return [...notesOf(gridTrack(m), m), ...notes].sort((a, b) => a.s - b.s);
+    return [...notesOf(melodyTrack(m), m), ...notes].sort((a, b) => a.s - b.s);
 }
 
 function quantized(value, to) {
@@ -3800,6 +3986,17 @@ function withNote(others, note) {
     return [...kept, note].sort((a, b) => a.s - b.s);
 }
 
+// Put a note among others on a track. Where several can sound at a time, only
+// those on the same row give way
+function withTrackNote(others, note, name = gridTrack()) {
+
+    if (!hasChordNotes(name)) {
+        return withNote(others, note);
+    }
+
+    return [...others.filter(o => o.d !== note.d), ...withNote(others.filter(o => o.d === note.d), note)].sort(byPlace);
+}
+
 /* ------------------------------------------------------------ changes, undo, saving */
 
 function change(parts) {
@@ -3811,7 +4008,8 @@ function change(parts) {
 
     keepTake();
     const before = clone(melody);
-    const after = Object.hasOwn(parts, "sections") ? {...melody, ...parts} : asOwn(before, {...melody, ...parts});
+    const next = followed(before, {...melody, ...parts});
+    const after = Object.hasOwn(parts, "sections") ? next : asOwn(before, next);
 
     if (JSON.stringify(before) === JSON.stringify(after)) {
         draw();
@@ -3842,9 +4040,11 @@ function asOwn(before, after) {
         : {...after, sections: after.sections.map(s => s === open ? {...s, auto: false} : s)};
 }
 
-// Other notes for the melody on the grid
+// Other notes for the track on the grid. Those it makes from the chords are not its
+// own until one of them is changed
 function changeNotes(notes) {
-    change(melodyParts({notes}));
+    const same = kindOf(gridTrack()) !== "melody" && !isDrawn(gridTrack()) && JSON.stringify(notes) === JSON.stringify(notesOf());
+    change(same ? {} : trackParts({notes}));
 }
 
 function settle(next) {
@@ -3902,7 +4102,7 @@ function stepName({section, was = FIRST_SECTION, ...parts}) {
 
     const words = {title: "name", root: "key", scale: "key", tempo: "tempo", meter: "beat", bars: "length",
         step: "squares", octave: "octave", notes: "notes", chords: "chords", drums: "drums", rise: "riser", sections: "sections", song: "song order"};
-    const inTrack = {on: "on or off", rate: "speed", synth: "sound", follows: "chords"};
+    const inTrack = {on: "on or off", rate: "speed", synth: "sound", follows: "chords", drawn: "notes"};
 
     // That a section is one's own from now on is no change to tell about
     const told = s => s.map(({id, name}) => [id, name]).join();
@@ -4113,8 +4313,16 @@ function step(from, to) {
     // The section it was made in is opened first
     const now = inSection(melody, parts.was ?? FIRST_SECTION);
     const next = withParts(now, parts);
-    const other = parts.notes ? "melody" : Object.keys(parts.tracks ?? {}).find(track => kindOf(track) === "melody"
-        && next.tracks[track]?.notes && JSON.stringify(next.tracks[track].notes) !== JSON.stringify(now.tracks[track]?.notes));
+    const differ = key => track => next.tracks[track] && now.tracks[track]
+        && JSON.stringify(next.tracks[track][key]) !== JSON.stringify(now.tracks[track][key]);
+    const changed = Object.keys(parts.tracks ?? {});
+    const shown = gridTrack();
+
+    // Not when it was a chord that changed, as that is seen under the grid
+    const drawn = parts.chords || changed.some(differ("chords")) ? [] : changed.filter(differ("drawn"));
+    const other = parts.notes ? "melody" : changed.find(track => next.tracks[track]?.notes
+        && JSON.stringify(next.tracks[track].notes) !== JSON.stringify(now.tracks[track]?.notes))
+        ?? (drawn.includes(shown) ? shown : drawn[0]);
     to.push(clone(stepBetween(now, next)));
 
     if (next.section !== melody.section) {
@@ -4344,8 +4552,9 @@ function draw() {
     }
 
     $("tempoSlide").value = m.tempo;
-    $("lower").disabled = octaveOf() <= -1;
-    $("higher").disabled = octaveOf() >= 2;
+    const [lowest, highest] = OCTAVES[kindOf(gridTrack())];
+    $("lower").disabled = octaveOf() <= lowest;
+    $("higher").disabled = octaveOf() >= highest;
     drawSteps();
     drawSong();
     $("clear").disabled = $("quantizeNow").disabled = !notesOf().length;
@@ -4373,27 +4582,44 @@ function draw() {
     drawExport();
 }
 
-// Which melody is on the grid, when there are several
+// Which track is on the grid, and whether its notes are its own or made from the chords
 function drawTabs() {
-    const names = tracksOf("melody");
+    const tabs = $("gridTabs");
     const words = document.createElement("span");
-    const focused = $("melodyTabs").contains(document.activeElement);
+    const focused = tabs.contains(document.activeElement);
+    const shown = gridTrack();
     words.className = "dim";
     words.textContent = "On the grid";
 
-    $("melodyTabs").hidden = names.length < 2;
-    $("melodyTabs").replaceChildren(words, ...names.map(name => {
+    tabs.replaceChildren(words, ...Object.keys(melody.tracks).map(name => {
         const b = document.createElement("button");
         b.className = "btn";
         b.textContent = trackName(name);
-        b.setAttribute("aria-pressed", name === gridTrack());
+        b.title = "See and change the notes of " + trackName(name);
+        b.setAttribute("aria-pressed", name === shown);
         b.onclick = () => showOnGrid(name);
         return b;
     }));
 
+    const on = tabs.querySelector("[aria-pressed=true]");
+
     if (focused) {
-        $("melodyTabs").querySelector("[aria-pressed=true]").focus({preventScroll: true});
+        on.focus({preventScroll: true});
     }
+
+    // On a small screen they are one line that scrolls sideways
+    if (on.offsetLeft < tabs.scrollLeft || on.offsetLeft + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth) {
+        tabs.scrollLeft = on.offsetLeft - 20;
+    }
+
+    const follows = kindOf(shown) !== "melody";
+    const drawn = follows && isDrawn(shown);
+    const any = follows && notesOf().length > 0;
+    $("own").hidden = !follows;
+    $("startEmpty").hidden = drawn || !any;
+    $("followChords").hidden = !drawn;
+    $("ownText").textContent = drawn ? "Your own notes." + (kindOf(shown) === "chords" ? " A chord you change gets new ones." : "")
+        : any ? "Made from the chords. Change a note to make them your own." : "Draw notes here, or choose chords under the grid.";
 }
 
 function showOnGrid(name) {
@@ -4502,18 +4728,27 @@ function drawTrack(name) {
     part("Follows").hidden = others.length < 2;
     part("Follows").replaceChildren(...others.map(other => new Option("Plays " + trackName(other), other)));
     part("Follows").value = others.includes(track.follows) ? track.follows : "chords";
+    part("Follows").disabled = isDrawn(name);
 
     if (kind === "bass") {
         part("Pattern").replaceChildren(...Object.keys(BASS_PATTERNS[melody.meter]).map(pattern => new Option(pattern, pattern)));
     }
 
-    part("Pattern").value = track.pattern;
+    // Notes of one's own are in the place of a pattern, and choosing one takes them away
+    part("Pattern").querySelector("[value=own]")?.remove();
+
+    if (isDrawn(name)) {
+        part("Pattern").prepend(new Option("Your own notes", "own"));
+    }
+
+    part("Pattern").value = isDrawn(name) ? "own" : track.pattern;
     part("Pattern").setAttribute("aria-label", shown + " pattern");
 
     if (kind === "bass") {
         return;
     }
 
+    part("Rate").disabled = part("Length").disabled = isDrawn(name);
     part("Rate").value = track.rate;
     part("Rate").setAttribute("aria-label", shown + " speed");
 
@@ -4534,31 +4769,64 @@ function laneTracks() {
         ...tracksOf("bass").filter(name => melody.tracks[name].on)];
 }
 
+// The row that the first of the letter keys plays
+function firstKeyRow(name = gridTrack()) {
+    return {melody: 0, chords: 0, arp: 7, bass: -14}[kindOf(name)];
+}
+
+// The rows on the grid: two octaves, and more for a track that needs them. They do not
+// become fewer while the track stays there, so that nothing jumps under the pointer
+let shownRows = {of: "", low: 0, high: ROWS - 1};
+
+function fitRows() {
+    const name = gridTrack();
+    const of = melody.id + name;
+    const low = firstKeyRow(name);
+    const high = low + ROWS - 1;
+
+    if (kindOf(name) === "melody") {
+        shownRows = {of, low, high};
+        return;
+    }
+
+    // Beside the outermost of one's own notes there is always another row to go to
+    const away = isDrawn(name) ? 1 : 0;
+    const all = [...heardNotes(melody, notesOf()).map(n => n.d), ...shownRows.of === of ? [shownRows.low + away, shownRows.high - away] : []];
+    shownRows = {of, low: Math.max(LOWEST_ROW, Math.floor((Math.min(low + away, ...all) - away) / 7) * 7),
+        high: Math.min(HIGHEST_ROW, Math.ceil((Math.max(high - away, ...all) + away) / 7) * 7)};
+}
+
 function drawBoard() {
     const names = [];
-    rowHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--row"));
+    fitRows();
+    $("board").classList.toggle("tall", shownRows.high - shownRows.low >= ROWS);
+    rowHeight = parseFloat(getComputedStyle($("board")).getPropertyValue("--row"));
 
-    for (let row = ROWS - 1; row >= 0; row--) {
+    for (let row = shownRows.high; row >= shownRows.low; row--) {
         const b = document.createElement("button");
         const root = row % 7 === 0;
 
         const key = document.createElement("small");
-        key.textContent = KEYS[row].slice(3);
+        const letter = KEYS[row - firstKeyRow()]?.slice(3) ?? "";
+        key.textContent = letter;
 
         // The octave number, on the key's own note only
-        b.append(key, noteName(row) + (root ? Math.floor(midiOf(row, melody, octaveOf()) / 12) - 1 : ""));
+        b.append(key, noteName(row) + (root ? Math.floor(pitchOf(gridTrack(), row) / 12) - 1 : ""));
         b.className = root ? "root" : "";
-        b.title = "Hear this note (" + KEYS[row].slice(3) + ")";
+        b.title = "Hear this note" + (letter ? " (" + letter + ")" : "");
         b.tabIndex = -1;
         playByName(b, row);
         names.push(b);
     }
 
     for (const name of laneTracks()) {
-        const lane = document.createElement("div");
+        const lane = document.createElement("button");
         const words = document.createElement("span");
         lane.className = "lane " + kindOf(name);
-        lane.title = trackName(name);
+        lane.title = trackName(name) + ". Click to put its notes on the grid";
+        lane.tabIndex = -1;
+        lane.setAttribute("aria-pressed", name === gridTrack());
+        lane.onclick = () => showOnGrid(name);
         lane.id = name + "LaneName";
 
         // There is not much room
@@ -4577,11 +4845,11 @@ function drawBoard() {
 
     const meter = METERS[melody.meter];
     const width = totalTicks() * tickWidth();
-    const height = ROWS * rowHeight;
+    const height = (shownRows.high - shownRows.low + 1) * rowHeight;
     let lines = "";
 
-    for (let row = 0; row < ROWS; row++) {
-        const y = (ROWS - 1 - row) * rowHeight;
+    for (let row = shownRows.low; row <= shownRows.high; row++) {
+        const y = (shownRows.high - row) * rowHeight;
 
         // The rows of the key's own note are tinted
         if (row % 7 === 0) {
@@ -4599,10 +4867,10 @@ function drawBoard() {
 
     // The other melodies that are heard, behind the one that is edited
     for (const name of tracksOf("melody").filter(name => name !== gridTrack() && melody.tracks[name].on)) {
-        const up = 7 * (octaveOf(name) - octaveOf());
+        const up = rowOf(gridTrack(), pitchOf(name, 0));
 
-        for (const n of heardNotes(melody, notesOf(name)).filter(n => n.d + up >= 0 && n.d + up < ROWS)) {
-            lines += `<rect x="${n.s * tickWidth() + 1}" y="${(ROWS - 1 - n.d - up) * rowHeight + 2}" width="${n.l * tickWidth() - 2}"`
+        for (const n of heardNotes(melody, notesOf(name)).filter(n => n.d + up >= shownRows.low && n.d + up <= shownRows.high)) {
+            lines += `<rect x="${n.s * tickWidth() + 1}" y="${(shownRows.high - n.d - up) * rowHeight + 2}" width="${n.l * tickWidth() - 2}"`
                 + ` height="${rowHeight - 4}" rx="4" fill="#8ab8e2" fill-opacity="0.28"/>`;
         }
     }
@@ -4610,7 +4878,7 @@ function drawBoard() {
     $("grid").style.width = $("ruler").style.width = width + "px";
     $("grid").style.height = height + "px";
     $("grid").innerHTML = `<svg aria-hidden="true">${lines}</svg><div id="notes"></div>`
-        + `<div id="hint">${fingers.matches ? "Tap" : "Click"} anywhere to place your first note, or press Inspire me</div>`;
+        + `<div id="hint">${fingers.matches ? "Tap" : "Click"} anywhere to place your first note${kindOf(gridTrack()) === "melody" ? ", or press Inspire me" : ""}</div>`;
 
     // In the part that is seen, also where the grid is wider than the screen
     $("hint").style.width = $("scroll").clientWidth + "px";
@@ -4901,8 +5169,16 @@ function pressLaneChord(name, s, chord) {
     pickChord(name, s);
 
     if (!playing) {
-        hearChord(name, chord);
+        hearLaneChord(name, s, chord);
     }
+}
+
+// A chord as it is in its lane, with the notes that are there when they are one's own
+function hearLaneChord(name, s, chord, fresh = false) {
+    const {l} = chordBlocks(chordsOf(name)).find(b => b.s === s);
+    const own = isDrawn(name) ? [...new Set(heardNotes(melody, notesOf(name)).filter(n => n.s >= s && n.s < s + l)
+        .map(n => pitchOf(name, n.d)))] : null;
+    hearChord(name, chord, fresh, own);
 }
 
 // A length in words, counted as the metronome does
@@ -5071,19 +5347,20 @@ function drawLine(name, notes) {
 
 function drawNotes(notes) {
     const wide = tickWidth();
-    const focused = document.activeElement.classList.contains("note") ? document.activeElement.dataset.s : null;
+    const focused = document.activeElement.classList.contains("note") ? document.activeElement.dataset : null;
 
     $("notes").replaceChildren(...heardNotes(melody, notes).map(n => {
         const e = document.createElement("div");
         e.className = "note";
         e.tabIndex = 0;
         e.dataset.s = n.s;
+        e.dataset.d = n.d;
         e.dataset.end = n.s + n.l;
         e.setAttribute("role", "button");
         e.setAttribute("aria-label", noteName(n.d) + ", bar " + (Math.floor(n.s / METERS[melody.meter].bar) + 1)
             + ". Arrow keys move it, Shift and arrow keys change its length, Delete removes it");
         e.style.left = n.s * wide + "px";
-        e.style.top = (ROWS - 1 - n.d) * rowHeight + "px";
+        e.style.top = (shownRows.high - n.d) * rowHeight + "px";
         e.style.width = n.l * wide - 2 + "px";
         e.append(document.createElement("i"));
         return e;
@@ -5091,13 +5368,19 @@ function drawNotes(notes) {
 
     $("hint").hidden = notes.length > 0;
 
-    if (focused !== null) {
+    if (focused) {
         focusNote(focused);
     }
 }
 
-function focusNote(tick) {
-    document.querySelector(`.note[data-s="${tick}"]`)?.focus({preventScroll: true});
+function focusNote({s, d}) {
+    (document.querySelector(`.note[data-s="${s}"][data-d="${d}"]`) ?? document.querySelector(`.note[data-s="${s}"]`))
+        ?.focus({preventScroll: true});
+}
+
+// The note that an element on the grid is, among the notes of the track there
+function noteAt(e, notes) {
+    return notes.find(n => n.s === Number(e.dataset.s) && n.d === Number(e.dataset.d));
 }
 
 function newestFirst() {
@@ -5190,13 +5473,15 @@ function placeOf(e) {
 
     return {
         square: clamp(Math.floor((e.clientX - box.left) / squareWidth()), 0, totalTicks() / melody.step - 1),
-        row: clamp(ROWS - 1 - Math.floor((e.clientY - box.top) / rowHeight), 0, ROWS - 1),
+        row: clamp(shownRows.high - Math.floor((e.clientY - box.top) / rowHeight), shownRows.low, shownRows.high),
     };
 }
 
-// The longest a note may be before it meets the next one or the end
-function room(others, start) {
-    return Math.min(totalTicks(), ...others.filter(o => o.s > start).map(o => o.s)) - start;
+// The longest a note on a row may be before it meets the next one or the end. Where
+// several can sound at a time, only those on the same row are in the way
+function room(others, start, row) {
+    const near = hasChordNotes(gridTrack()) ? others.filter(o => o.d === row) : others;
+    return Math.min(totalTicks(), ...near.filter(o => o.s > start).map(o => o.s)) - start;
 }
 
 $("grid").addEventListener("pointerdown", e => {
@@ -5220,14 +5505,15 @@ $("grid").addEventListener("pointerdown", e => {
     }
 
     if (on) {
-        const note = notesOf().find(n => n.s === Number(on.dataset.s));
-        const others = notesOf().filter(n => n !== note);
+        const all = notesOf();
+        const note = noteAt(on, all);
+        const others = all.filter(n => n !== note);
         drag = {kind: e.target.tagName === "I" ? "size" : "move", note, others, now: note};
     } else {
         const start = square * melody.step;
-        const note = {d: row, s: start, l: Math.min(melody.step, room(notesOf(), start))};
+        const note = {d: row, s: start, l: Math.min(melody.step, room(notesOf(), start, row))};
         drag = {kind: "new", note, others: notesOf(), now: note};
-        drawNotes(withNote(drag.others, note));
+        drawNotes(withTrackNote(drag.others, note));
         hearIfQuiet(row);
     }
 
@@ -5260,18 +5546,18 @@ $("grid").addEventListener("pointermove", e => {
         const by = Math.round((e.clientX - drag.x) / squareWidth()) * melody.step;
         const from = placeOf({clientX: drag.x, clientY: drag.y}).row;
         drag.now = {
-            d: clamp(note.d + row - from, 0, ROWS - 1),
+            d: clamp(note.d + row - from, shownRows.low, shownRows.high),
             s: clamp(note.s + by, 0, Math.max(0, totalTicks() - note.l)),
             l: note.l,
         };
     } else {
-        const longest = room(others, note.s);
+        const longest = room(others, note.s, note.d);
         const wanted = (square + 1) * melody.step - note.s;
         drag.now = {...note, l: clamp(wanted, Math.min(melody.step, longest), longest)};
     }
 
     if (JSON.stringify(before) !== JSON.stringify(drag.now)) {
-        drawNotes(withNote(others, drag.now));
+        drawNotes(withTrackNote(others, drag.now));
 
         if (before.d !== drag.now.d) {
             hearIfQuiet(drag.now.d);
@@ -5296,13 +5582,13 @@ $("grid").addEventListener("pointerup", e => {
 
         const {square, row} = placeOf(e);
         const start = square * melody.step;
-        changeNotes(withNote(notesOf(), {d: row, s: start, l: Math.min(melody.step, room(notesOf(), start))}));
+        changeNotes(withTrackNote(notesOf(), {d: row, s: start, l: Math.min(melody.step, room(notesOf(), start, row))}));
         hearIfQuiet(row);
         return;
     }
 
     // A plain click on a note takes it away
-    changeNotes(kind !== "new" && !moved ? others : withNote(others, now));
+    changeNotes(kind !== "new" && !moved ? others : withTrackNote(others, now));
 });
 
 // The browser took the gesture for something else, such as scrolling by touch
@@ -5329,8 +5615,9 @@ $("grid").addEventListener("keydown", e => {
         return;
     }
 
-    const note = notesOf().find(n => n.s === Number(e.target.dataset.s));
-    const others = notesOf().filter(n => n !== note);
+    const all = notesOf();
+    const note = noteAt(e.target, all);
+    const others = all.filter(n => n !== note);
     const across = {ArrowLeft: -melody.step, ArrowRight: melody.step}[e.key] || 0;
     const up = {ArrowUp: 1, ArrowDown: -1}[e.key] || 0;
 
@@ -5339,18 +5626,18 @@ $("grid").addEventListener("keydown", e => {
         changeNotes(others);
     } else if (e.shiftKey && across) {
         e.preventDefault();
-        const longest = room(others, note.s);
-        changeNotes(withNote(others, {...note,
+        const longest = room(others, note.s, note.d);
+        changeNotes(withTrackNote(others, {...note,
             l: clamp(note.l + across, Math.min(melody.step, longest), longest)}));
     } else if (across || up) {
         e.preventDefault();
         const next = {
-            d: clamp(note.d + up, 0, ROWS - 1),
+            d: clamp(note.d + up, shownRows.low, shownRows.high),
             s: clamp(note.s + across, 0, Math.max(0, totalTicks() - note.l)),
             l: note.l,
         };
-        changeNotes(withNote(others, next));
-        focusNote(next.s);
+        changeNotes(withTrackNote(others, next));
+        focusNote(next);
 
         if (up) {
             hearIfQuiet(next.d);
@@ -5446,7 +5733,7 @@ function wakeAudio(fresh = false) {
     const pressed = navigator.userActivation?.isActive ?? true;
     const old = fresh && performance.now() - audioMade > 5000;
 
-    if (!audio || pressed && !playing && !held && !heldChord && (old || audioIsDoubtful())) {
+    if (!audio || pressed && !playing && !held.size && !heldChord && (old || audioIsDoubtful())) {
         makeAudio();
     }
 
@@ -5933,7 +6220,7 @@ function seedOf(part) {
 
 function hear(row) {
     wakeAudio();
-    playNote(audio, speaker, gridTrack(), midiOf(row, melody, octaveOf()), audio.currentTime + 0.01, 0.3);
+    playNote(audio, speaker, gridTrack(), pitchOf(gridTrack(), row), audio.currentTime + 0.01, 0.3);
 }
 
 function hearIfQuiet(row) {
@@ -5943,12 +6230,12 @@ function hearIfQuiet(row) {
     }
 }
 
-// A chord on a track, a little while or until the function it gives is called
-function playChord(name, chord, seconds = null) {
+// A chord on a track, a little while or until the function it gives is called. Its
+// notes are the usual ones unless others are given
+function playChord(name, chord, seconds = null, own = null) {
     const out = audio.createGain();
     const at = audio.currentTime + (seconds ? 0.01 : 0);
-    const basses = tracksOf("bass").some(bass => melody.tracks[bass].on && heardChords(bass).length);
-    const pitches = [...basses ? [] : chordBass(name, chord), ...chordVoices(name, chord)];
+    const pitches = own ?? [...bassTimes().length ? [] : chordBass(name, chord), ...chordVoices(name, chord)];
     out.gain.value = melody.tracks[name].volume / 100 * (playing ? headroom() : 1);
     out.connect(speaker);
     const releases = pitches.map(pitch => playNote(audio, out, name, pitch, at, seconds, tickSeconds(), pitch));
@@ -5956,9 +6243,9 @@ function playChord(name, chord, seconds = null) {
     return () => releases.forEach(release => release(audio.currentTime));
 }
 
-function hearChord(name, chord, fresh = false) {
+function hearChord(name, chord, fresh = false, own = null) {
     wakeAudio(fresh);
-    playChord(name, chord, 0.8);
+    playChord(name, chord, 0.8, own);
 }
 
 /* ------------------------------------------------------------ the synthesizer panel */
@@ -6346,7 +6633,7 @@ function schedule() {
 
             // What was just recorded has been heard already this time round.
             // A note that is not quantized starts between two ticks
-            if (Math.floor(p.s) === tick && !(p.track === take?.track && take.fresh.has(p.s))) {
+            if (Math.floor(p.s) === tick && !(p.track === take?.track && take.fresh.has(p.s + ":" + p.pitch))) {
                 playNote(audio, mixer[p.track], p.track, p.pitch, at + (p.s - tick) * long, (endOf(p) - p.s) * long, long, seedOf(p));
             }
         }
@@ -6464,8 +6751,8 @@ function togglePlay() {
 // and chords recorded since the melody last started over
 let take = null;
 
-// The key held down now
-let held = null;
+// The keys held down now, by their codes. Only one unless the track can have several notes at a time
+const held = new Map();
 
 // Where in the melody the sound now leaving the speakers is, and whether it
 // is still the clicks before a recording
@@ -6478,23 +6765,34 @@ function heardTick() {
 }
 
 function press(code, row) {
-    letGo();
+
+    if (!hasChordNotes(gridTrack())) {
+        letGo();
+    }
+
+    letGo(code);
     wakeAudio();
 
     // Held as long as the key is, so the end is not known yet
-    const release = playNote(audio, speaker, gridTrack(), midiOf(row, melody, octaveOf()), audio.currentTime);
-    held = {code, row, release, start: take ? heardTick() : null};
+    const release = playNote(audio, speaker, gridTrack(), pitchOf(gridTrack(), row), audio.currentTime);
+    held.set(code, {row, release, start: take ? heardTick() : null});
 }
 
-function letGo() {
+// Let go of a key, or of all of them
+function letGo(code = null) {
 
-    if (!held) {
-        return;
+    for (const each of code === null ? [...held.keys()] : [code]) {
+        const key = held.get(each);
+
+        if (key) {
+            held.delete(each);
+            key.release(audio.currentTime);
+            recordNote(key);
+        }
     }
+}
 
-    const {row, release, start} = held;
-    held = null;
-    release(audio.currentTime);
+function recordNote({row, start}) {
 
     // A key pressed a little before the first beat was meant for it. One
     // pressed earlier, during the clicks, was only for trying
@@ -6524,8 +6822,8 @@ function letGo() {
     }
 
     const l = Math.min(end - s, Math.max(quantizeTo || 0.5, quantized(long, to)));
-    take.fresh.add(s);
-    melody = {...melody, ...melodyParts({notes: withNote(notesOf(take.track), {d: row, s, l})}, take.track)};
+    take.fresh.add(s + ":" + pitchOf(take.track, row));
+    melody = {...melody, ...trackParts({notes: withTrackNote(notesOf(take.track), {d: row, s, l}, take.track)}, take.track)};
     drawNotes(notesOf(take.track));
 }
 
@@ -6632,8 +6930,8 @@ function writeChord(rec, to) {
     take.freshChords.add(s);
 
     // Turned on, or it would not be heard the next time round
-    melody = {...melody, ...name === "chords" ? {chords} : {},
-        tracks: {...melody.tracks, [name]: name === "chords" ? track : {...track, chords}}};
+    melody = followed(melody, {...melody, ...name === "chords" ? {chords} : {},
+        tracks: {...melody.tracks, [name]: name === "chords" ? track : {...track, chords}}});
     drawLanes();
 }
 
@@ -6805,7 +7103,7 @@ $("padTrack").onchange = () => {
 };
 
 $("pickedChord").onchange = () => changeChord(picked.name, picked.s, $("pickedChord").value);
-$("hearPicked").onclick = () => hearChord(picked.name, chordBlocks(chordsOf(picked.name)).find(b => b.s === picked.s).chord, true);
+$("hearPicked").onclick = () => hearLaneChord(picked.name, picked.s, chordBlocks(chordsOf(picked.name)).find(b => b.s === picked.s).chord, true);
 $("playBar").onclick = () => playBar(Math.floor(picked.s / METERS[melody.meter].bar));
 $("closePicked").onclick = () => {
     const {name, s} = picked;
@@ -6835,7 +7133,7 @@ function playByName(button, row) {
         }
     };
 
-    button.onpointerup = button.onpointercancel = e => held?.code === "name" + e.pointerId && letGo();
+    button.onpointerup = button.onpointercancel = e => letGo("name" + e.pointerId);
 
     button.onclick = () => {
 
@@ -6864,10 +7162,11 @@ function keepTake() {
 
 /* ------------------------------------------------------------ export */
 
-// Whether there may be more to export than the melody on the grid
+// Whether there may be more to export than one melody
 function hasMore() {
     return tracksOf("melody").length > 1
-        || sectionViews().some(m => hasDrums(m) || tracksOf("chords").some(name => heardChords(name, m).length));
+        || sectionViews().some(m => hasDrums(m) || tracksOf("chords").some(name => heardChords(name, m).length)
+            || Object.keys(m.tracks).some(name => m.tracks[name].drawn?.length));
 }
 
 // Whether the whole song is exported, or only the section that is open
@@ -6878,7 +7177,7 @@ function exportsSong() {
 // What is exported of a section: up to the last bar with something in it, or all
 // of it when more comes after
 function sectionPlan(m, alone, whole) {
-    const parts = allParts(m).filter(p => alone ? p.track === gridTrack() : m.tracks[p.track].on);
+    const parts = allParts(m).filter(p => alone ? p.track === melodyTrack() : m.tracks[p.track].on);
     const {bar} = METERS[m.meter];
     const drums = !alone && m.drums.on && (hasDrums(m) || m.rise);
 
@@ -6946,7 +7245,7 @@ function drawExport() {
 
     $("mp3").disabled = $("midi").disabled = empty;
     $("what").hidden = !hasMore();
-    $("what").querySelector("[value=melody]").textContent = trackName(gridTrack()) + " alone";
+    $("what").querySelector("[value=melody]").textContent = trackName(melodyTrack()) + " alone";
     $("exportPart").hidden = !isSong();
     $("exportPart").value = melody.settings.exportPart;
     $("exportPart").querySelector("[value=section]").textContent = "Only " + sectionName();
@@ -6960,7 +7259,7 @@ function fileName(ending) {
     // A longer name may be refused by the disk, as a Thai letter takes three bytes
     const title = [...words].slice(0, 60).join("") || "melody";
     const key = ROOTS[melody.scale][melody.root].replace("#", "s") + (melody.scale === "minor" ? "m" : "");
-    const alone = $("what").value === "melody" && hasMore() ? "-" + gridTrack() : "";
+    const alone = $("what").value === "melody" && hasMore() ? "-" + melodyTrack() : "";
 
     // Each track exported by itself has a name of its own
     const {solo, mute} = exportMarks();
@@ -7030,7 +7329,7 @@ async function renderWav() {
 
         for (const [name, gain] of Object.entries(mixer)) {
             // The melody alone is heard also when it is off or muted
-            gain.gain.value = OUTPUT_LEVEL * (alone && name === gridTrack()
+            gain.gain.value = OUTPUT_LEVEL * (alone && name === melodyTrack()
                 ? melody.tracks[name].volume / 100 * headroom() : trackLevel(name, null, song));
         }
 
@@ -8127,9 +8426,25 @@ function withSection(m, name, content) {
 function emptyContent(m = melody) {
     const content = contentOf(m);
     const tracks = Object.fromEntries(Object.entries(content.tracks).map(([name, track]) =>
-        [name, {...track, ...track.notes ? {notes: []} : {}, ...Object.hasOwn(track, "chords") ? {chords: null} : {}}]));
+        [name, {...track, ...track.notes ? {notes: []} : {}, ...Object.hasOwn(track, "chords") ? {chords: null} : {},
+            ...Object.hasOwn(track, "drawn") ? {drawn: null} : {}}]));
 
     return {...content, notes: [], chords: Array(16).fill(null), rise: false, drums: {...content.drums, hits: {}}, tracks};
+}
+
+// The content of a section with the own notes of the tracks as they are in another, made from it
+// with other bars. Where a chord is another in the last bar, they are made from it there
+function withDrawn(content, m, lastIsNew) {
+    const {bars} = content;
+    const {bar} = METERS[m.meter];
+    const view = withContent(m, content);
+    const drawnIn = name => {
+        const notes = partNotes("same", m.tracks[name].drawn, bars, m);
+        return remade(name, notes, lastIsNew ? [[(bars - 1) * bar, bars * bar]] : [], view);
+    };
+
+    return {...content, tracks: Object.fromEntries(Object.entries(content.tracks).map(([name, track]) =>
+        [name, kindOf(name) !== "melody" && isDrawn(name, m) ? {...track, drawn: drawnIn(name)} : track]))};
 }
 
 // A random section of a kind that goes with the open one. An intro and an outro
@@ -8159,7 +8474,8 @@ function inspiredContent(kind, m = melody) {
             chords[bars - 1] = 0;
         }
 
-        return turn({...empty, bars, chords, drums: {...drums, on: false}}, {melody: false, chords: true, arp: true, bass: false});
+        const cut = withDrawn({...empty, bars, chords, drums: {...drums, on: false}}, m, /outro/i.test(kind));
+        return turn(cut, {melody: false, chords: true, arp: true, bass: false});
     }
 
     const content = turn(empty, chorus ? {melody: true, chords: true, arp: true, bass: true} : {melody: true, chords: true});
@@ -8528,8 +8844,18 @@ function partContent(part, m) {
             next.chords = partChords(part, track.chords, bars, m);
         }
 
-        return [name, {...next, ...kind === "arp" ? part.arp : {}, ...kind === "bass" && part.bass ? {pattern: part.bass} : {}}];
+        return [name, {...next, ...kind === "melody" ? {} : {drawn: null}, ...kind === "arp" ? part.arp : {},
+            ...kind === "bass" && part.bass ? {pattern: part.bass} : {}}];
     }));
+
+    // Notes of one's own are kept, but not where the part has one chord all the way or another pattern
+    if (!part.like && part.melody !== "chop") {
+        const kept = withDrawn(content, m, Boolean(part.chords)).tracks;
+
+        for (const name of Object.keys(kept).filter(name => !part[kindOf(name)])) {
+            content.tracks[name] = kept[name];
+        }
+    }
 
     if (part.melody === "new" && content.tracks.melody.on) {
         content.step = styleOf(m).fine ? 1 : m.step;
@@ -8805,8 +9131,8 @@ $("title").onkeydown = e => {
 $("root").onchange = () => change({root: Number($("root").value)});
 $("scale").onchange = () => change({scale: $("scale").value});
 $("step").onchange = () => change({step: Number($("step").value)});
-$("lower").onclick = () => change(melodyParts({octave: octaveOf() - 1}));
-$("higher").onclick = () => change(melodyParts({octave: octaveOf() + 1}));
+$("lower").onclick = () => change(trackParts({octave: octaveOf() - 1}));
+$("higher").onclick = () => change(trackParts({octave: octaveOf() + 1}));
 $("clear").onclick = () => changeNotes([]);
 $("tempo").onchange = () => change({tempo: clamp(Math.round(Number($("tempo").value)) || melody.tempo, 40, 220)});
 $("tempoSlide").oninput = () => $("tempo").value = $("tempoSlide").value;
@@ -8830,21 +9156,61 @@ $("record").onclick = () => {
     }
 };
 
-$("suggest").onclick = () => change({chords: suggestChords()});
+// Arpeggios and basses with notes of their own do not go along with other chords, so offer it
+function tellIfKept() {
+    const names = Object.keys(melody.tracks).filter(name => ["arp", "bass"].includes(kindOf(name)) && melody.tracks[name].on
+        && isDrawn(name) && chordsOf(name) === melody.chords);
+    const {id, section} = melody;
+
+    if (names.length) {
+        toast(names.map(name => trackName(name)).join(" and ") + (names.length > 1 ? " keep their" : " keeps its") + " own notes.",
+            "Follow the chords", () => melody.id === id && melody.section === section && followChords(names));
+    }
+}
+
+// Let tracks make their notes from the chords again
+function followChords(names) {
+    const tracks = names.filter(name => melody.tracks[name]).map(name => [name, {...melody.tracks[name], drawn: null}]);
+    change({tracks: {...melody.tracks, ...Object.fromEntries(tracks)}});
+}
+
+$("suggest").onclick = () => {
+    change({chords: suggestChords()});
+    tellIfKept();
+};
+
+$("startEmpty").onclick = () => {
+
+    if (take) {
+        stop();
+    }
+
+    change(trackParts({notes: []}));
+};
+
+$("followChords").onclick = () => {
+
+    if (take) {
+        stop();
+    }
+
+    followChords([gridTrack()]);
+    toast(trackName(gridTrack()) + " follows the chords again. Undo brings your notes back.");
+};
 
 // The notes that each random melody went on from, by the melody it became.
 // Pressing again then tries another way on from the same notes
 const inspired = new Map();
 
 function inspiredKey(m = melody) {
-    return JSON.stringify([m.id, m.bars, m.meter, gridTrack(m), notesOf(gridTrack(m), m)]);
+    return JSON.stringify([m.id, m.bars, m.meter, melodyTrack(m), notesOf(melodyTrack(m), m)]);
 }
 
 // Go on from some notes with a random melody, or make a whole one from none
 function inspire(started, bars = melody.bars) {
     // Some styles have notes too short for squares of an eighth
     const step = styleOf().fine ? 1 : melody.step;
-    const m = {...melody, bars, step, ...melodyParts({notes: started})};
+    const m = {...melody, bars, step, ...trackParts({notes: started})};
     const chords = inspiredChords(m);
     const {id} = melody;
     const track = gridTrack();
@@ -8853,7 +9219,7 @@ function inspire(started, bars = melody.bars) {
     const replaced = !started.length && notesOf().length > 0 && inspired.get(inspiredKey())?.length !== 0;
 
     // Turned on, or nothing new would be heard
-    const parts = melodyParts({notes: inspiredNotes(chords, m)});
+    const parts = trackParts({notes: inspiredNotes(chords, m)});
     const tracks = parts.tracks ?? melody.tracks;
     letBeHeard(track);
     change({bars, step, chords, ...parts, tracks: {...tracks, [track]: {...tracks[track], on: true}}});
@@ -8885,9 +9251,15 @@ $("inspire").onclick = () => {
 
     // What is being recorded becomes a change of its own first
     stop();
+
+    // It makes a melody, whatever is on the grid
+    if (gridTrack() !== melodyTrack()) {
+        showOnGrid(melodyTrack());
+    }
+
     const started = inspired.get(inspiredKey()) ?? notesOf();
 
-    if (goOnFrom({...melody, ...melodyParts({notes: started})}) < totalTicks()) {
+    if (goOnFrom({...melody, ...trackParts({notes: started})}) < totalTicks()) {
         inspire(started);
         return;
     }
@@ -8927,6 +9299,7 @@ $("inspireChords").onclick = () => {
     change({chords, tracks: {...melody.tracks, chords: {...melody.tracks.chords, on: true}}});
     startTick = 0;
     play();
+    tellIfKept();
 };
 
 $("noChords").onclick = () => change({chords: Array(16).fill(null)});
@@ -8947,7 +9320,7 @@ $("quantizeNow").onclick = () => {
 
         // Past the last beat there is only the start of the next bar
         if (s < totalTicks() || n.s >= totalTicks()) {
-            notes = withNote(notes, {d: n.d, s, l});
+            notes = withTrackNote(notes, {d: n.d, s, l});
         }
     }
 
@@ -9032,7 +9405,7 @@ function wireMarks(name) {
 // A bass has nothing to play without chords, so offer some
 function tellIfSilent(name) {
 
-    if (kindOf(name) === "bass" && melody.tracks[name].on && !heardChords(name).length) {
+    if (kindOf(name) === "bass" && melody.tracks[name].on && !isDrawn(name) && !heardChords(name).length) {
         toast(trackName(name) + " plays the notes of the chords, and there are none yet.", "Inspire chords",
             () => $("inspireChords").click());
     }
@@ -9078,17 +9451,19 @@ function wireTrack(name) {
     }
 
     part("Follows").onchange = () => changeTrack(name, {follows: part("Follows").value});
+    $(name).title = "Click to put these notes on the grid";
+    $(name).onclick = () => showOnGrid(name);
 
     if (kind === "bass") {
         // Turned on, or the line would not be heard
         part("Pattern").onchange = () => {
-            changeTrack(name, {pattern: part("Pattern").value, on: true});
+            changeTrack(name, {pattern: part("Pattern").value, on: true, drawn: null});
             tellIfSilent(name);
         };
         return;
     }
 
-    part("Pattern").onchange = () => changeTrack(name, {pattern: part("Pattern").value});
+    part("Pattern").onchange = () => changeTrack(name, {pattern: part("Pattern").value, drawn: null});
     part("Rate").onchange = () => changeTrack(name, {rate: Number(part("Rate").value)});
     part("Length").onchange = () => changeTrack(name, {length: Number(part("Length").value)});
 }
@@ -9134,7 +9509,7 @@ function addTrack(kind) {
     if (kind === "melody") {
         showOnGrid(name);
         toast(trackName(name) + " is on the grid. The notes of other melodies are seen behind it.");
-        $("melodyTabs").scrollIntoView({block: "nearest"});
+        $("gridTabs").scrollIntoView({block: "nearest"});
     } else {
         toast("Added " + trackName(name) + (heardChords(name).length ? ""
             : ". It is silent until there are chords under the grid"));
@@ -9217,8 +9592,15 @@ function changeLength(parts) {
 $("meter").onchange = () => {
     const meter = $("meter").value;
     const sections = melody.sections.map(s => {
-        const {bars, hits} = s.content ? drumsInMeter(meter, withContent(melody, s.content)) : {};
-        return s.content ? {...s, content: {...s.content, drums: {...s.content.drums, bars, hits}}} : s;
+
+        if (!s.content) {
+            return s;
+        }
+
+        const before = withContent(melody, s.content);
+        const {bars, hits} = drumsInMeter(meter, before);
+        const content = contentOf(followed(before, {...before, meter}));
+        return {...s, content: {...content, drums: {...content.drums, bars, hits}}};
     });
     changeLength({meter, drums: drumsInMeter(meter), sections});
 };
@@ -9380,7 +9762,7 @@ window.addEventListener("keydown", e => {
     } else if (e.repeat) {
         return;
     } else if (KEYS.includes(e.code)) {
-        press(e.code, KEYS.indexOf(e.code));
+        press(e.code, firstKeyRow() + KEYS.indexOf(e.code));
     } else if (!$("padPanel").hidden && /^Digit[1-7]$/.test(e.code)) {
         padDown(e.code, Number(e.code.slice(5)) - 1);
     } else if (key === "l") {
@@ -9390,7 +9772,7 @@ window.addEventListener("keydown", e => {
     }
 });
 
-window.addEventListener("keyup", e => held?.code === e.code && letGo());
+window.addEventListener("keyup", e => letGo(e.code));
 window.addEventListener("keyup", e => padUp(e.code));
 window.addEventListener("blur", () => {
     letGo();

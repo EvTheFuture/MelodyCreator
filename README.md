@@ -57,6 +57,24 @@ network you trust, and never open the port to the internet.
 - To try another version of a song, hold the mouse over it in the list and press the two squares, **Duplicate**. The copy has
   every section, track, sound and setting, and a project folder of its own. The steps for Undo and the exported files are not copied.
 
+## Notes of your own on every track
+
+Chords, arpeggios and basses can be drawn and changed on the grid, the same way as the melody.
+
+- The buttons above the grid choose which track is on it. The name of a track under the grid does the same, and so does a
+  press on the lane of an arpeggio or a bass. The melodies are then seen behind it in blue.
+- At first you see the notes the track makes from the chords. Change one, and they become the track's own notes.
+  The track is turned on if it was off.
+- **Start empty** takes those notes away, to draw everything from nothing. **Follow the chords** goes back to the notes made
+  from the chords, and so does choosing a pattern. Undo brings your notes back.
+- Chords and arpeggios can have several notes at the same time. A bass plays one at a time, as a melody does.
+- The grid gets more rows when the notes need them. Put a note on the outermost row, and there is another octave.
+- **Record**, Quantize, the octave and Clear all notes are for the track on the grid. With chords or an arpeggio there,
+  you can hold several keys at once.
+- When you change a chord under the grid, the **Chords** track gets new notes for that chord and keeps yours in the others.
+  Arpeggios and basses with notes of their own keep all of them.
+- Each section has its own notes on every track.
+
 ## Sections and a whole song
 
 A melody begins with one section, the verse. Above the grid you can add more, to make a song.
@@ -209,8 +227,8 @@ melody plays, when they are heard instead of the chords that are there.
 **+ Melody**, **+ Chords**, **+ Arpeggio** and **+ Bass** under the tracks add another of each, up to five of a kind. Every
 track has its own sound, volume and on/off button. **Remove** takes an added track away, and Undo brings it back.
 
-- With several melodies, the buttons above the grid choose which one is on it. The others are seen behind it in blue.
-  Recording, Inspire me, quantize, the octave and Clear all notes are for the melody on the grid.
+- The buttons above the grid choose which track is on it. The other melodies are seen behind it in blue.
+  Inspire me is for the melody on the grid, or the first one when another kind of track is there.
 - **Lower** under **More** makes a melody into a bass line.
 - Added chords are the same as the first ones, to put two sounds together. Choose **Its own chords** to give them a
   lane of their own under the grid.
@@ -266,7 +284,7 @@ The file goes to the browser's downloads and to the melody's project folder.
 With several sections, choose **Whole song** or only the open section. In the MIDI file of a song, markers tell where the
 sections begin.
 
-The export has the tracks you hear, without those that are off or muted, or only the melody on the grid. It never has
+The export has the tracks you hear, without those that are off or muted, or only the melody. It never has
 the metronome. In the MIDI file each track is its own. Empty bars at the end are left out. **Repeat** makes a
 short melody longer. The MP3 sounds as when you press Play, and is as loud, so the volume of each track counts there too.
 In 6/8 the tempo counts two beats to a bar.
