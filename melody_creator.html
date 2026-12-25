@@ -5791,11 +5791,13 @@ function makeAudio() {
     // Safari lets all outputs with the same sample rate share one connection to
     // the sound hardware, also one that has died. A rate that has not been used
     // lately gets a new one. A few hertz make no difference to what is heard.
-    // Others get the rate of the sound card, so that nothing has to be converted,
-    // and are asked for a larger buffer, as a computer may be busy with much else.
-    // Firefox pays no heed to that, see the README
+    // Firefox needs it as well: it goes on working with notes that have ended until
+    // its memory is tidied, also in a new output if that has the same rate. With
+    // another rate it begins with nothing to do.
+    // Others than Safari are asked for a larger buffer, as a computer may be busy
+    // with much else. Firefox pays no heed to that, see the README
     const again = old ? {sampleRate: 48000 - audioCount % 100} : {};
-    audio = new AudioContext(SAFARI ? again : {latencyHint: "playback"});
+    audio = new AudioContext(SAFARI ? again : {...again, latencyHint: "playback"});
     audioCount++;
     speaker = audio.createGain();
     speaker.gain.value = OUTPUT_LEVEL;
@@ -5814,11 +5816,11 @@ function makeAudio() {
 // Call this before each sound. It makes a new output if the one there is may
 // be silent, but not under something that sounds, or when the browser would
 // not let a new one start as nothing was pressed. With "fresh" only one made
-// just now is good enough in Safari. So Play and Try it always help, even
-// against a silence that can't be noticed here
+// just now is good enough. So Play and Try it always help, even against a
+// silence that can't be noticed here, and don't drag old notes along in Firefox
 function wakeAudio(fresh = false) {
     const pressed = navigator.userActivation?.isActive ?? true;
-    const old = SAFARI && fresh && performance.now() - audioMade > 5000;
+    const old = fresh && performance.now() - audioMade > 5000;
 
     if (!audio || pressed && !playing && !held.size && !heldChord && (old || audioIsDoubtful())) {
         makeAudio();

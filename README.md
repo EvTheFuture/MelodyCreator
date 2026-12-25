@@ -69,6 +69,7 @@ let a page ask for a larger buffer, but it has a setting of its own:
 The sound then survives hold-ups of about 80 ms, instead of 20 ms. In return, notes, chord pads and drums that you play live
 are heard about a tenth of a second later. Try `2048` if that is too much. The setting is for the sound of all pages that make
 their own, and the arrow beside it takes it back. Chrome and Chromium give the page a somewhat larger buffer by themselves.
+If Firefox stops answering when you press Play, take the setting back first.
 
 ## Notes of your own on every track
 
