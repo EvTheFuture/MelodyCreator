@@ -77,6 +77,11 @@ Chords, arpeggios, basses and drums can be drawn and changed on the grid, the sa
 
 - The buttons above the grid choose which track is on it. The name of a track under the grid does the same, and so does a
   press on the lane of an arpeggio or a bass. The melodies are then seen behind it in blue.
+- To see several tracks together, press the boxes beside their names. Each has the colour of its box, and the orange one is
+  the one you change. Press the name of another chosen track to change that one, or the name of one that is not chosen to
+  have it alone. Ctrl or Shift and a press on the name is the same as the box.
+- A chosen track that is too high or low for the grid is seen in another octave, and a line above the grid says so. The
+  drums have rows of their own, so together with other tracks they are seen in their lane under the grid.
 - At first you see the notes the track makes from the chords. Change one, and they become the track's own notes.
   The track is turned on if it was off.
 - **Start empty** takes those notes away, to draw everything from nothing. **Follow the chords** goes back to the notes made
@@ -258,8 +263,8 @@ track has its own sound, volume and on/off button. **Remove** takes an added tra
 Every track, the drums too, has **Mute** and **Solo** beside its volume. They work while the music plays.
 
 - **Mute** silences the track. **Solo** plays only that track, and more tracks can have Solo on at the same time.
-- **Solo** above the grid, or the key O, plays only the track on the grid, whatever had Solo before. Put another track
-  there, and Solo goes along, so you can listen through the tracks one by one.
+- **Solo** above the grid, or the key O, plays only the tracks that are chosen there, whatever had Solo before. Press the
+  boxes to add or take away tracks while it plays, or the names to listen through the tracks one by one.
 - A track with Solo is heard also when it is off in the open section. **Play song** leaves it out in the sections where it
   is off.
 - They are the same in every section, and are saved with the melody. Undo leaves them alone. The button with the name of
@@ -294,7 +299,7 @@ The sounds are saved in the project and are in the MP3. A MIDI file has only the
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 | M | Metronome on or off |
 | L | Loop on or off |
-| O | Solo for the track on the grid, on or off |
+| O | Solo for the tracks chosen above the grid, on or off |
 | Arrow keys, on a note | Move it |
 | Shift + left or right, on a note | Change its length |
 | Shift + left or right, on a chord | Change its length |

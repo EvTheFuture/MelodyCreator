@@ -530,6 +530,43 @@ input[type="range"] {
     flex-wrap: nowrap;
 }
 
+/* A track to choose: a box to have it there together with others, and its name to change its notes */
+.tab {
+    display: flex;
+}
+
+#gridTabs .pick {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    padding: 0;
+    border-right: 0;
+    border-radius: var(--radius) 0 0 var(--radius);
+}
+
+/* The colour that the notes of the track have on the grid */
+.pick i {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--line-strong);
+    border-radius: 4px;
+}
+
+.pick[aria-checked="true"] i {
+    border-color: var(--colour);
+    background: var(--colour);
+}
+
+#gridTabs .tab .btn:last-child {
+    padding-left: 4px;
+    border-left: 0;
+    border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.tab:has([aria-pressed="true"]) .btn {
+    border-color: var(--copper);
+}
+
 /* A line between the tracks to choose and what is done with the chosen one */
 #gridLine::before {
     content: "";
@@ -1245,11 +1282,15 @@ input[type="range"] {
         scrollbar-width: none;
     }
 
-    #gridTabs span {
+    #gridTabs > span {
         display: none;
     }
 
-    #gridTabs .btn {
+    .tab {
+        flex: 1 0 auto;
+    }
+
+    #gridTabs .tab .btn:last-child {
         flex: 1 0 auto;
     }
 
@@ -1848,8 +1889,8 @@ input[type="range"] {
         </div>
 
         <div class="line" id="gridLine">
-            <div class="line" id="gridTabs" role="group" aria-label="The track on the grid"></div>
-            <button class="btn solo" id="gridSolo" title="Hear only the track on the grid (O). Goes along when you put another track there">Solo</button>
+            <div class="line" id="gridTabs" role="group" aria-label="The tracks on the grid"></div>
+            <button class="btn solo" id="gridSolo" title="Hear only the tracks that are chosen here (O). Goes along when you choose others">Solo</button>
         </div>
 
         <div class="line" id="own" hidden>
@@ -2708,6 +2749,26 @@ function gridTrack(m = melody) {
     return grid === "drums" || Object.hasOwn(m.tracks, grid) ? grid : "melody";
 }
 
+// The tracks that are chosen above the grid: the one that is edited, and those seen
+// together with it
+function shownTracks(m = melody) {
+    const {shown} = m.settings;
+    const grid = gridTrack(m);
+    return shown.includes(grid) ? [...Object.keys(m.tracks), "drums"].filter(name => shown.includes(name)) : [grid];
+}
+
+// The settings that put a track on the grid. One that is chosen already leaves the
+// choice as it is, and another is there alone. Solo goes along
+function onGrid(grid, shown = shownTracks().includes(grid) ? shownTracks() : [grid]) {
+    return {grid, shown, ...isGridSolo() ? {solo: shown} : {}};
+}
+
+// The colour of the notes of a track that is seen behind the one that is edited
+function trackColour(name) {
+    const hues = {melody: 208, chords: 52, arp: 178, bass: 270, drums: 145};
+    return `hsl(${hues[kindOf(name)] + 16 * (Number(name.match(/\d+$/)?.[0] ?? 1) - 1)} 62% 72%)`;
+}
+
 // The melody that Inspire me makes and that is exported alone: the one on the
 // grid, or the first when another kind of track is there
 function melodyTrack(m = melody) {
@@ -2993,6 +3054,7 @@ function freshSettings() {
         exportTimes: 1,
         exportPart: "song",
         grid: "melody",
+        shown: [],
         style: "",
         chordStyle: "",
         form: "",
@@ -3015,7 +3077,7 @@ function freshMelody() {
     return {id, title: "Melody " + number, root: 9, scale: "minor", tempo: 90, meter: "4/4", bars: 8, step: 2,
         octave: 0, notes: [], chords: Array(16).fill(null), rise: false, tracks: freshTracks(),
         drums: freshDrums(), sections: [{id: FIRST_SECTION, name: "Verse", content: null}], section: FIRST_SECTION, song: [FIRST_SECTION],
-        settings: {...freshSettings(), grid: "melody", padTrack: "chords", mute: [], solo: []}, updated: 0};
+        settings: {...freshSettings(), grid: "melody", shown: [], padTrack: "chords", mute: [], solo: []}, updated: 0};
 }
 
 // What is saved of a synthesizer or a modulator, with the rest as in another
@@ -3122,8 +3184,8 @@ function readMelody(raw) {
     settings.padHold = saved.padHold === true;
     settings.padTrack = Object.hasOwn(tracks, saved.padTrack) ? saved.padTrack : "chords";
 
-    // The names of the tracks that are muted, and of those that are heard alone
-    for (const which of ["mute", "solo"]) {
+    // The names of the tracks that are chosen above the grid, muted, and heard alone
+    for (const which of ["shown", "mute", "solo"]) {
         settings[which] = [...Object.keys(tracks), "drums"].filter(name => Array.isArray(saved[which]) && saved[which].includes(name));
     }
 
@@ -4283,7 +4345,7 @@ function step(from, to) {
 
     // Notes that change are put on the grid, to be seen
     if (other) {
-        next.settings = {...next.settings, grid: other, ...isGridSolo() ? {solo: [other]} : {}};
+        next.settings = {...next.settings, ...onGrid(other)};
     }
 
     settle(next);
@@ -4544,29 +4606,53 @@ function draw() {
 function drawTabs() {
     const tabs = $("gridTabs");
     const words = document.createElement("span");
-    const focused = tabs.contains(document.activeElement);
+    const focused = tabs.contains(document.activeElement) ? document.activeElement.dataset : null;
     const shown = gridTrack();
+    const chosen = shownTracks();
     words.className = "dim";
     words.textContent = "On the grid";
+    const scrolled = tabs.scrollLeft;
 
     tabs.replaceChildren(words, ...[...Object.keys(melody.tracks), "drums"].map(name => {
+        const tab = document.createElement("div");
+        const pick = document.createElement("button");
         const b = document.createElement("button");
+        tab.className = "tab";
+        tab.style.setProperty("--colour", name === shown ? "var(--copper)" : trackColour(name));
+
+        pick.className = "btn pick";
+        pick.dataset.pick = name;
+        pick.title = "Have " + soundName(name) + " here together with the others";
+        pick.setAttribute("role", "checkbox");
+        pick.setAttribute("aria-checked", chosen.includes(name));
+        pick.setAttribute("aria-label", pick.title);
+        pick.append(document.createElement("i"));
+        pick.onclick = () => pickTrack(name);
+
         b.className = "btn";
+        b.dataset.name = name;
         b.textContent = soundName(name);
         b.title = "See and change the notes of " + soundName(name);
         b.setAttribute("aria-pressed", name === shown);
-        b.onclick = () => showOnGrid(name);
-        return b;
+
+        // The usual keys for choosing several do the same as the box
+        b.onclick = e => e.ctrlKey || e.metaKey || e.shiftKey ? pickTrack(name) : showOnGrid(name);
+        tab.append(pick, b);
+        return tab;
     }));
 
-    const on = tabs.querySelector("[aria-pressed=true]");
+    const on = tabs.querySelector(".tab:has([aria-pressed=true])");
 
     if (focused) {
-        on.focus({preventScroll: true});
+        const same = [...tabs.querySelectorAll("button")].find(b => focused.pick ? b.dataset.pick === focused.pick : b.dataset.name === shown);
+        same?.focus({preventScroll: true});
     }
 
-    // On a small screen they are one line that scrolls sideways
-    if (on.offsetLeft < tabs.scrollLeft || on.offsetLeft + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth) {
+    // On a small screen they are one line that scrolls sideways. It stays where it is
+    // while boxes are pressed
+    if (focused?.pick) {
+        tabs.scrollLeft = scrolled;
+    } else if (on.offsetLeft < tabs.scrollLeft || on.offsetLeft + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth) {
         tabs.scrollLeft = on.offsetLeft - 20;
     }
 
@@ -4582,32 +4668,81 @@ function drawTabs() {
     if (drums) {
         const {bars} = melody.drums;
         $("ownText").textContent = (bars < melody.bars ? `Repeated every ${bars === 1 ? "bar" : bars + " bars"}. ` : "")
-            + "Press a hit again to make it soft, and once more to remove it.";
+            + "Press a hit again to make it soft, and once more to remove it."
+            + (chosen.length > 1 ? " Press the name of another chosen track to see their notes." : "");
         return;
     }
 
-    $("ownText").textContent = drawn ? "Your own notes." + (kindOf(shown) === "chords" ? " A chord you change gets new ones." : "")
-        : any ? "Made from the chords. Change a note to make them your own." : "Draw notes here, or choose chords under the grid.";
+    // Tracks that are far apart are brought together
+    const far = chosen.filter(name => name !== shown && name !== "drums").map(name => [name, ghostRows(name).moved])
+        .filter(([, octaves]) => octaves)
+        .map(([name, octaves]) => `${soundName(name)} ${Math.abs(octaves)} ${octaves > 0 ? "up" : "down"}`).join(", ");
+    const moved = far && `Octaves moved to fit: ${far}.`;
+
+    if (!follows) {
+        $("own").hidden = !moved;
+        $("ownText").textContent = moved;
+        return;
+    }
+
+    $("ownText").textContent = (moved && moved + " ") + (drawn ? "Your own notes." + (kindOf(shown) === "chords" ? " A chord you change gets new ones." : "")
+        : any ? "Made from the chords. Change a note to make them your own." : "Draw notes here, or choose chords under the grid.");
+}
+
+// Where the notes of a track are seen behind the one that is edited: how many rows
+// above its own, and how many octaves of that are only to get it onto the grid
+function ghostRows(name) {
+    const up = rowOf(gridTrack(), pitchOf(name, 0));
+    const rows = heardNotes(melody, notesOf(name)).map(n => n.d + up);
+    const seen = octaves => rows.filter(row => row + 7 * octaves >= shownRows.low && row + 7 * octaves <= shownRows.high).length;
+
+    // As few octaves as will do
+    const moved = [0, 1, -1, 2, -2, 3, -3, 4, -4].reduce((best, octaves) => seen(octaves) > seen(best) ? octaves : best);
+    return {up: up + 7 * moved, moved};
+}
+
+// A track is chosen, to be seen and heard with the others, or no longer. One is always there
+function pickTrack(name) {
+    const chosen = shownTracks();
+    const rest = chosen.filter(other => other !== name);
+
+    if (drag || !rest.length) {
+        return;
+    }
+
+    if (chosen.includes(name)) {
+        putOnGrid(name === gridTrack() ? rest[0] : gridTrack(), rest);
+        return;
+    }
+
+    // The notes of the others can't be seen on the rows of the drums
+    putOnGrid(gridTrack() === "drums" ? name : gridTrack(), [...chosen, name]);
 }
 
 function showOnGrid(name) {
+    putOnGrid(name);
+}
+
+function putOnGrid(name, chosen) {
 
     if (drag) {
         return;
     }
 
     // What is recorded belongs to the melody that was there
-    if (take) {
+    if (take && name !== gridTrack()) {
         stop();
     }
 
-    // When only the track on the grid was heard, it is now the new one
-    const along = name !== gridTrack() && isGridSolo();
-    changeSettings({grid: name, ...along ? {solo: [name]} : {}});
+    const before = shownTracks();
+    changeSettings(onGrid(name, chosen));
+
+    // The names are drawn before the rows, and tell where the notes are on them
+    fitRows();
     draw();
 
-    if (along) {
-        tellIfOff(name);
+    if (isGridSolo()) {
+        shownTracks().filter(other => !before.includes(other)).forEach(tellIfOff);
     }
 }
 
@@ -4850,13 +4985,17 @@ function drawBoard() {
         lines += `<path d="M${tick * tickWidth() + 0.5} 0V${height}" stroke="${colour}"/>`;
     }
 
-    // The other melodies that are heard, behind the one that is edited
-    for (const name of drums ? [] : tracksOf("melody").filter(name => name !== gridTrack() && melody.tracks[name].on)) {
-        const up = rowOf(gridTrack(), pitchOf(name, 0));
+    // The other tracks that are chosen, behind the one that is edited. When it is there
+    // alone, the other melodies that are heard are seen faintly
+    const several = shownTracks().length > 1;
+    const behind = several ? shownTracks().filter(name => name !== "drums") : tracksOf("melody").filter(name => melody.tracks[name].on);
+
+    for (const name of drums ? [] : behind.filter(name => name !== gridTrack())) {
+        const up = several ? ghostRows(name).up : rowOf(gridTrack(), pitchOf(name, 0));
 
         for (const n of heardNotes(melody, notesOf(name)).filter(n => n.d + up >= shownRows.low && n.d + up <= shownRows.high)) {
             lines += `<rect x="${n.s * tickWidth() + 1}" y="${(shownRows.high - n.d - up) * rowHeight + 2}" width="${n.l * tickWidth() - 2}"`
-                + ` height="${rowHeight - 4}" rx="4" fill="#8ab8e2" fill-opacity="0.28"/>`;
+                + ` height="${rowHeight - 4}" rx="4" fill="${trackColour(name)}" fill-opacity="${several ? 0.5 : 0.28}"/>`;
         }
     }
 
@@ -6241,10 +6380,12 @@ function isSilenced(name) {
     return solo.length ? !solo.includes(name) : marked("mute").includes(name);
 }
 
-// Whether only the track on the grid has Solo, and Solo goes along to the next one there
+// Whether the tracks with Solo are those that are chosen above the grid. Solo then goes
+// along when others are chosen
 function isGridSolo() {
     const solo = marked("solo");
-    return solo.length === 1 && solo[0] === gridTrack();
+    const shown = shownTracks();
+    return solo.length === shown.length && shown.every(name => solo.includes(name));
 }
 
 // Whether a track takes part in a section. One with Solo does so also when it is off
@@ -9447,7 +9588,7 @@ function drawMarks() {
     }
 
     $("gridSolo").setAttribute("aria-pressed", isGridSolo());
-    $("gridSolo").setAttribute("aria-label", "Solo " + soundName(gridTrack()) + ", the track on the grid");
+    $("gridSolo").setAttribute("aria-label", "Solo " + shownTracks().map(soundName).join(", ") + ", on the grid");
 }
 
 function changeMarks(parts) {
@@ -9496,21 +9637,25 @@ function letBeHeard(name) {
 
     if (isSilenced(name)) {
         const {mute, solo} = melody.settings;
-        changeMarks({mute: mute.filter(other => other !== name), solo: marked("solo").length ? [...solo, name] : solo});
+
+        // Chosen above the grid too, when it is those that are heard
+        const shown = isGridSolo() ? {shown: [...shownTracks(), name]} : {};
+        changeMarks({mute: mute.filter(other => other !== name), solo: marked("solo").length ? [...solo, name] : solo, ...shown});
     }
 }
 
-// Only the track on the grid is heard, whatever had Solo before, or all of them again
+// Only the tracks that are chosen above the grid are heard, whatever had Solo before, or
+// all of them again
 $("gridSolo").onclick = () => {
-    const name = gridTrack();
+    const shown = shownTracks();
 
     if (isGridSolo()) {
         changeMarks({solo: []});
         return;
     }
 
-    changeMarks({solo: [name], mute: melody.settings.mute.filter(other => other !== name)});
-    tellIfOff(name);
+    changeMarks({solo: shown, mute: melody.settings.mute.filter(name => !shown.includes(name))});
+    shown.forEach(tellIfOff);
 };
 
 function wireMarks(name) {
@@ -9619,8 +9764,9 @@ function addTrack(kind) {
     }
 
     // Another track may have had this number, and been muted when it was removed
-    const {mute, solo} = melody.settings;
-    changeSettings({mute: mute.filter(other => other !== name), solo: solo.filter(other => other !== name)});
+    const {mute, solo, shown} = melody.settings;
+    const without = list => list.filter(other => other !== name);
+    changeSettings({mute: without(mute), solo: without(solo), shown: without(shown)});
     change({tracks: inOrder({...melody.tracks, [name]: track})});
 
     if (kind === "melody") {
