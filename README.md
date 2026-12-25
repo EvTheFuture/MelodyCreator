@@ -68,6 +68,10 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 - It keeps the notes that are there and goes on after them, with their rhythm and shape. Press again for
   another way to go on, or choose **All new instead** in the message.
 - When the melody already goes on to the end, it asks whether to make it longer or replace it.
+- **Melody style** is the kind of melody it makes, such as Pop, Blues, Jazz, Trap or Ambient. Each has its own
+  rhythms, for every beat, and its own way of moving. Choose one and press **Inspire me**: choosing does not
+  change the notes. **Any style** can become anything.
+- Soul, Funk, Hip hop, Trap, House and Latin have short notes, and change the squares to sixteenths.
 
 ## Project folders
 

@@ -1189,6 +1189,10 @@ input[type="range"] {
                 <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
                 <div id="beats" aria-hidden="true"></div>
             </div>
+            <div class="group" title="The kind of melody that Inspire me makes">
+                <label for="style">Melody style</label>
+                <select class="field" id="style"></select>
+            </div>
             <div class="group" title="Moves what you record to the nearest beat">
                 <label for="quantize">Quantize</label>
                 <select class="field" id="quantize">
@@ -1429,6 +1433,97 @@ const RHYTHMS = {
 
 // Which of those rhythms, one after the other, make a bar
 const BAR_PARTS = {"4/4": [8, 8], "3/4": [8, 4], "6/8": [6, 6]};
+
+// The styles a random melody can have. The bars are its rhythms for each beat,
+// as the lengths of notes in ticks, where one below zero is a rest. Styles with
+// odd lengths are "fine" and need sixteenths. All the rest may be left out:
+// moves: how many rows up or down the melody would like to go for each note
+// near: how strongly it keeps to small moves, far: the most rows in one move
+// same: how welcome the same note again is, between: how welcome notes outside
+// the chord are, five: mostly the five notes of the pentatonic scale
+// high: how many rows higher or lower than others it lies
+// orders: which of its two bars comes when. With four, the phrase does not end
+// in a long note but keeps going
+const ANY_STYLE = {
+    moves: [-2, -1, -1, 0, 1, 1, 2],
+    near: 0.35,
+    far: 5,
+    same: 0.5,
+    between: 1,
+    five: false,
+    high: 0,
+    orders: [[0, 1, 0], [0, 0, 1], [0, 1, 1]],
+};
+const MELODY_STYLES = {
+    "Pop": {moves: [-1, -1, 0, 0, 0, 1, 1], same: 1.4, orders: [[0, 0, 1], [0, 1, 0]], bars: {
+        "4/4": [[2, 2, 2, 2, 4, 4], [4, 2, 2, 2, 2, 4], [-2, 2, 2, 2, 2, 2, 4], [6, 2, 4, 4], [2, 2, 4, 2, 2, 4], [2, 4, 2, 4, 4]],
+        "3/4": [[2, 2, 4, 4], [4, 2, 2, 2, 2], [-2, 2, 2, 2, 4], [6, 2, 4]],
+        "6/8": [[2, 2, 2, 4, 2], [4, 2, 2, 2, 2], [-2, 2, 2, 6], [4, 2, 4, 2]]}},
+    "Ballad": {moves: [-1, -1, 0, 1, 1, 2], near: 0.5, bars: {
+        "4/4": [[8, 4, 4], [6, 2, 8], [12, 4], [4, 4, 8], [8, 6, 2], [-4, 4, 8]],
+        "3/4": [[8, 4], [4, 8], [6, 2, 4], [12], [-4, 4, 4]],
+        "6/8": [[6, 4, 2], [10, 2], [4, 2, 6], [6, 6]]}},
+    "Rock": {moves: [-2, -1, 0, 0, 1, 2], five: true, same: 1.2, orders: [[0, 0, 1], [0, 1, 0]], bars: {
+        "4/4": [[4, 2, 2, 4, 4], [2, 2, 2, 2, -2, 2, 4], [2, 4, 2, 2, 2, 4], [4, 4, 2, 2, -4], [2, 2, 4, 2, 4, 2]],
+        "3/4": [[4, 2, 2, 4], [2, 2, 2, 2, -4], [2, 4, 2, 4], [2, 2, 4, 2, 2]],
+        "6/8": [[2, 2, 2, 4, 2], [4, 2, 2, 2, -2], [2, 4, 4, 2], [2, 2, 2, 6]]}},
+    "Soul": {fine: true, five: true, moves: [-2, -1, -1, -1, 1, 2, 3], high: 1, bars: {
+        "4/4": [[6, 1, 1, 4, -4], [3, 1, 4, 2, 2, 4], [-2, 1, 1, 4, 3, 1, 4], [-4, 2, 2, 3, 1, 4], [8, 2, 1, 1, 4]],
+        "3/4": [[6, 1, 1, 4], [3, 1, 4, -2, 2], [-2, 1, 1, 4, 4], [2, 2, 3, 1, 4]],
+        "6/8": [[4, 1, 1, 6], [3, 1, 2, 4, 2], [-2, 2, 2, 4, 1, 1], [6, 2, 2, 2]]}},
+    "Blues": {five: true, moves: [-2, -1, -1, -1, 0, 1, 2], orders: [[0, 0, 1], [0, 1, 0]], bars: {
+        "4/4": [[-2, 2, 2, 2, 8], [2, 2, 4, 4, -4], [4, 2, 6, -4], [-4, 2, 2, 4, 4], [2, 4, 2, 4, -4]],
+        "3/4": [[-2, 2, 4, 4], [2, 2, 4, -4], [4, 2, 6], [2, 4, 2, -4]],
+        "6/8": [[4, 2, 4, -2], [-4, 2, 4, 2], [4, 2, 6], [2, 2, 2, 4, -2]]}},
+    "Jazz": {moves: [-3, -2, -1, -1, 1, 1, 2, 3], near: 0.15, far: 7, same: 0.1, between: 1.5, orders: [[0, 1, 1], [0, 1, 0]], bars: {
+        "4/4": [[2, 2, 2, 2, 2, 2, 2, 2], [-2, 2, 2, 2, 2, 2, 4], [6, 2, -2, 2, 4], [2, 4, 4, 2, -4], [-4, 2, 2, 2, 4, 2], [2, 2, 2, 4, 2, 2, 2]],
+        "3/4": [[2, 2, 2, 2, 2, 2], [-2, 2, 2, 2, 4], [6, 2, -2, 2], [2, 4, 4, 2]],
+        "6/8": [[2, 2, 2, 2, 2, 2], [-2, 2, 2, 4, 2], [4, 2, -2, 2, 2], [2, 4, 2, 4]]}},
+    "Funk": {fine: true, five: true, moves: [-2, -1, 0, 0, 0, 1, 2], same: 1.5, orders: [[0, 1, 0, 1], [0, 0, 0, 1]], bars: {
+        "4/4": [[2, 1, -1, 2, 1, 1, -2, 2, 2, -2], [1, -1, 1, 2, 1, -2, 1, 1, 2, -4], [3, 3, -2, 1, 1, 2, -2, 2], [-2, 1, 1, 2, -2, 3, 1, 2, -2]],
+        "3/4": [[2, 1, -1, 2, 1, 1, 2, -2], [3, 3, -2, 1, 1, 2], [-2, 1, 1, 2, -2, 2, 2]],
+        "6/8": [[2, 1, 1, 2, -2, 2, 2], [1, 1, -1, 1, 2, 2, 1, 1, -2], [3, 1, 2, -2, 2, 2]]}},
+    "Hip hop": {fine: true, five: true, moves: [-1, 0, 0, 0, 0, 1], same: 2, high: -1, orders: [[0, 0, 1], [0, 1, 0]], bars: {
+        "4/4": [[2, 1, 1, 2, 2, 2, 1, 1, 4], [-2, 1, 1, 2, 2, 1, 1, 2, 4], [2, 2, 1, 1, 2, 3, 1, 4], [3, 1, 2, 2, -2, 2, 2, 2]],
+        "3/4": [[2, 1, 1, 2, 2, 4], [-2, 1, 1, 2, 2, 2, 2], [3, 1, 2, 1, 1, 4]],
+        "6/8": [[2, 1, 1, 2, 2, 2, 2], [-2, 1, 1, 2, 4, 2], [3, 1, 2, 2, 1, 1, 2]]}},
+    "Trap": {fine: true, moves: [-2, -1, 0, 0, 1, 2], same: 1.5, high: 1, orders: [[0, 0, 0, 1], [0, 1, 0, 1]], bars: {
+        "4/4": [[3, 3, 2, 3, 3, 2], [3, 3, 2, 1, 1, 1, 1, 4], [6, 2, 3, 3, 2], [-2, 1, 1, 4, 3, 3, 2], [3, 3, 3, 3, 4]],
+        "3/4": [[3, 3, 2, 4], [3, 3, 3, 3], [1, 1, 1, 1, 4, 4], [6, 3, 3]],
+        "6/8": [[3, 3, 3, 3], [3, 3, 2, 2, 2], [6, 1, 1, 1, 1, 2], [4, 2, 3, 3]]}},
+    "Lo-fi": {five: true, moves: [-2, -1, -1, 0, 1, 2], orders: [[0, 0, 1], [0, 1, 0]], bars: {
+        "4/4": [[-2, 2, 4, 2, 6], [6, 4, 2, -4], [2, 2, 4, 8], [-4, 2, 2, 6, 2], [4, 6, -2, 4]],
+        "3/4": [[-2, 2, 2, 6], [6, 2, -4], [2, 2, 8], [4, 6, -2]],
+        "6/8": [[-2, 2, 2, 6], [4, 2, 4, -2], [2, 4, 6], [6, 4, -2]]}},
+    "House": {fine: true, moves: [-4, -2, -2, 0, 2, 2, 4], near: 0.12, far: 7, between: 0.3, orders: [[0, 0, 0, 1], [0, 1, 0, 1]], bars: {
+        "4/4": [[3, 3, 3, 3, 4], [3, 3, 2, 3, 3, 2], [-2, 2, 2, 2, -2, 2, 2, 2], [3, 3, 4, 2, 4], [2, 1, 3, 2, 3, 3, 2]],
+        "3/4": [[3, 3, 3, 3], [3, 3, 2, 4], [-2, 2, 2, 2, 2, 2], [2, 1, 3, 2, 4]],
+        "6/8": [[3, 3, 3, 3], [2, 2, 2, 3, 3], [-2, 2, 2, -2, 2, 2], [4, 2, 3, 3]]}},
+    "Reggae": {moves: [-1, -1, 0, 0, 1, 2], same: 1.2, orders: [[0, 0, 1], [0, 1, 0]], bars: {
+        "4/4": [[-2, 2, 4, -2, 2, 4], [-2, 2, 2, 2, 4, -4], [4, -2, 2, 4, 4], [-4, 2, 2, 4, -2, 2]],
+        "3/4": [[-2, 2, 4, 4], [-2, 2, -2, 2, 4], [4, -2, 2, 4]],
+        "6/8": [[-2, 2, 2, 4, 2], [-2, 4, -2, 4], [4, 2, -2, 2, 2]]}},
+    "Latin": {fine: true, moves: [-2, -1, -1, 0, 1, 1, 2], orders: [[0, 0, 1], [0, 1, 0]], bars: {
+        "4/4": [[3, 3, 4, 3, 3], [3, 3, 2, 4, 4], [-2, 2, 3, 3, 2, 4], [3, 1, 4, 3, 3, 2], [3, 3, 2, 2, 2, 4]],
+        "3/4": [[3, 3, 2, 4], [3, 3, 2, 2, 2], [-2, 2, 3, 3, 2], [3, 1, 4, 4]],
+        "6/8": [[2, 4, 4, 2], [3, 3, 2, 2, 2], [2, 2, 2, 4, 2], [-2, 4, 4, 2]]}},
+    "Folk": {moves: [-1, -1, -1, 1, 1, 1, 2], near: 0.5, same: 0.7, between: 1.5, bars: {
+        "4/4": [[4, 2, 2, 4, 4], [4, 4, 2, 2, 4], [2, 2, 2, 2, 4, 4], [6, 2, 4, 4], [4, 4, 8]],
+        "3/4": [[4, 2, 2, 4], [4, 4, 4], [8, 4], [6, 2, 4], [2, 2, 4, 4]],
+        "6/8": [[4, 2, 4, 2], [2, 2, 2, 4, 2], [4, 2, 2, 2, 2], [4, 2, 6]]}},
+    "Classical": {moves: [-2, -1, -1, 1, 1, 2], near: 0.25, far: 7, same: 0.2, between: 1.5, bars: {
+        "4/4": [[4, 4, 2, 2, 2, 2], [8, 2, 2, 2, 2], [2, 2, 2, 2, 4, 4], [6, 2, 2, 2, 4], [4, 2, 2, 4, 2, 2]],
+        "3/4": [[4, 2, 2, 2, 2], [6, 2, 4], [2, 2, 2, 2, 2, 2], [4, 4, 4], [8, 2, 2]],
+        "6/8": [[2, 2, 2, 2, 2, 2], [4, 2, 2, 2, 2], [6, 2, 2, 2], [4, 2, 4, 2]]}},
+    "Cinematic": {moves: [-2, -1, 1, 2, 3, 4], near: 0.1, far: 7, same: 0.3, between: 0.4, high: 1, bars: {
+        "4/4": [[8, 8], [12, 4], [6, 2, 8], [4, 12], [4, 4, 8]],
+        "3/4": [[12], [8, 4], [4, 8], [6, 2, 4]],
+        "6/8": [[6, 6], [4, 2, 6], [12], [10, 2]]}},
+    "Ambient": {five: true, moves: [-3, -1, 0, 1, 3], near: 0.15, far: 7, between: 0.3, high: 1, bars: {
+        "4/4": [[16], [12, -4], [8, 8], [-4, 12], [-8, 8]],
+        "3/4": [[12], [8, -4], [-4, 8]],
+        "6/8": [[12], [-6, 6], [10, -2]]}},
+};
 
 // What there is to set on a synthesizer. Every track has one of its own. A
 // slider has the lowest and highest value and its unit, and "even" when equal
@@ -1721,6 +1816,7 @@ function freshSettings() {
         exportWhat: "heard",
         exportTimes: 1,
         grid: "melody",
+        style: "",
     };
 }
 
@@ -1809,6 +1905,7 @@ function readMelody(raw) {
     settings.quantize = [0, 1, 2, 4].includes(saved.quantize) ? saved.quantize : settings.quantize;
     settings.exportWhat = ["heard", "melody"].includes(saved.exportWhat) ? saved.exportWhat : settings.exportWhat;
     settings.exportTimes = [1, 2, 4].includes(saved.exportTimes) ? saved.exportTimes : settings.exportTimes;
+    settings.style = saved.style === "" || Object.hasOwn(MELODY_STYLES, saved.style) ? saved.style : "";
     settings.grid = Object.hasOwn(tracks, saved.grid) ? saved.grid : "melody";
 
     return {
@@ -2105,8 +2202,21 @@ function inspiredChords(m = melody) {
     return m.chords.map((chord, i) => i < m.bars ? loop[i % period] : chord);
 }
 
+// The style chosen for random melodies, or one that can be anything
+function styleOf(m = melody) {
+    return {...ANY_STYLE, ...MELODY_STYLES[m.settings.style]};
+}
+
 // A bar of notes without pitches: where each starts, and how long it is
 function inspiredRhythm(m) {
+    const {bars} = styleOf(m);
+
+    if (bars) {
+        let at = 0;
+
+        return pick(bars[m.meter]).map(l => ({s: (at += Math.abs(l)) - Math.abs(l), l})).filter(n => n.l > 0);
+    }
+
     const fill = ticks => pick(RHYTHMS[ticks].filter(r => r.every(l => l % m.step === 0)));
     let lengths = [];
 
@@ -2129,18 +2239,26 @@ function inspiredRhythm(m) {
 function inspiredEnding(m) {
     const {bar, beat} = METERS[m.meter];
     const at = pick([0, beat]);
+    const last = {s: at, l: bar - at - (bar - at > 8 ? 4 : 2)};
+
+    // In a style, the notes before the long one are the start of one of its bars
+    if (styleOf(m).bars) {
+        return [...inspiredRhythm(m).filter(n => n.s < at).map(n => ({s: n.s, l: Math.min(n.l, at - n.s)})), last];
+    }
+
     const lead = at ? pick(RHYTHMS[beat].filter(r => r.every(l => l % m.step === 0))) : [];
     let s = 0;
 
-    return [...lead.map(l => ({s: (s += l) - l, l})), {s: at, l: bar - at - (bar - at > 8 ? 4 : 2)}];
+    return [...lead.map(l => ({s: (s += l) - l, l})), last];
 }
 
 // How far above or below the middle each note of a bar would like to be
-function inspiredShape(count) {
+function inspiredShape(count, m) {
+    const {moves} = styleOf(m);
     const shape = [0];
 
     while (shape.length < count) {
-        shape.push(shape[shape.length - 1] + pick([-2, -1, -1, 0, 1, 1, 2]));
+        shape.push(shape[shape.length - 1] + pick(moves));
     }
 
     const middle = (Math.max(...shape) + Math.min(...shape)) / 2;
@@ -2180,7 +2298,7 @@ function startedTheme(m) {
         if (own.length && end < bar) {
             const last = own[own.length - 1].d;
             const rest = restOfBar(end, m);
-            const shape = inspiredShape(rest.length);
+            const shape = inspiredShape(rest.length, m);
             own.push(...rest.map((n, k) => ({...n, d: last + shape[k]})));
         }
 
@@ -2197,35 +2315,39 @@ function startedTheme(m) {
     const rise = [0, 0, 0, 0];
 
     // Where they have no bar to take up, one of theirs comes back a little
-    // higher or lower, or there is a new one
+    // higher or lower, or there is a new one. With a style chosen, only their
+    // first bar and one just begun are taken up, so that the style is heard
+    const styled = Boolean(styleOf(m).bars);
+    const begun = from % bar ? Math.floor(from / bar) - phrase : -1;
     const bars = rhythms.map((r, j) => {
 
-        if (r.length) {
+        if (r.length && (!styled || j === 0 || j === begun)) {
             return own.find(o => o.rhythm === r);
         }
 
         rise[j] = pick([-1, 0, 1]);
 
-        if (j === 2 || Math.random() < 0.5) {
+        if (!styled && (j === 2 || Math.random() < 0.5)) {
             return pick(own);
         }
 
         const rhythm = inspiredRhythm(m);
-        return {rhythm, shape: inspiredShape(rhythm.length)};
+        return {rhythm, shape: inspiredShape(rhythm.length, m)};
     });
 
-    return {middle, bars, order: [0, 1, 2], rise};
+    return {middle, bars, order: [0, 1, 2, 1], rise};
 }
 
 // A rhythm for the rest of a bar, with a note where it begins
 function restOfBar(from, m) {
     let rest = [];
 
-    while (rest[0]?.s !== from) {
+    for (let tries = 0; tries < 50 && rest[0]?.s !== from; tries++) {
         rest = inspiredRhythm(m).filter(n => n.s >= from);
     }
 
-    return rest;
+    // Some styles never have a note there. One of any style always comes
+    return rest[0]?.s === from ? rest : restOfBar(from, {...m, settings: {...m.settings, style: ""}});
 }
 
 // A random melody over the chords, which goes on from the notes there are.
@@ -2237,8 +2359,13 @@ function inspiredNotes(chords, m = melody) {
     const {bar, beat} = METERS[m.meter];
     const from = goOnFrom(m);
     const form = {4: "A", 8: "AA", 16: "AABA"}[m.bars];
+    const style = styleOf(m);
+    const {near, far, same, between} = style;
     const themes = {};
     const notes = [];
+
+    // The two steps that the pentatonic scale leaves out
+    const spare = !style.five ? [] : m.scale === "major" ? [3, 6] : [1, 5];
     let chord = chords.find(c => c !== null);
     let before = heardNotes(m).reduce((last, n) => last && last.s > n.s ? last : n, null)?.d ?? null;
     let outside = false;
@@ -2246,9 +2373,9 @@ function inspiredNotes(chords, m = melody) {
     for (const [letter, middle] of [["A", pick([6, 7, 8])], ["B", pick([9, 10])]]) {
         const bars = [0, 1].map(() => {
             const rhythm = inspiredRhythm(m);
-            return {rhythm, shape: inspiredShape(rhythm.length)};
+            return {rhythm, shape: inspiredShape(rhythm.length, m)};
         });
-        themes[letter] = {middle, bars, order: pick([[0, 1, 0], [0, 0, 1], [0, 1, 1]]),
+        themes[letter] = {middle: middle + style.high, bars, order: pick(style.orders),
             rise: pick([[0, 1, 2, 0], [0, 2, 1, -1], [1, 0, 1, -1], [0, -1, 1, 0]])};
     }
 
@@ -2261,8 +2388,8 @@ function inspiredNotes(chords, m = melody) {
 
     for (let i = 0; i < m.bars; i++) {
         const theme = themes[form[Math.floor(i / 4)]];
-        const ending = i % 4 === 3 ? inspiredEnding(m) : null;
-        let {rhythm, shape} = ending ? {rhythm: ending, shape: inspiredShape(ending.length)}
+        const ending = i % 4 === 3 && style.orders[0].length < 4 ? inspiredEnding(m) : null;
+        let {rhythm, shape} = ending ? {rhythm: ending, shape: inspiredShape(ending.length, m)}
             : theme.bars[theme.order[i % 4]];
 
         // A bar without a chord goes on with the one before it
@@ -2282,30 +2409,32 @@ function inspiredNotes(chords, m = melody) {
             // A bar taken up from elsewhere may have no note there
             if (rhythm[0]?.s !== cut) {
                 rhythm = restOfBar(cut, m);
-                shape = inspiredShape(rhythm.length);
+                shape = inspiredShape(rhythm.length, m);
             }
         }
 
         rhythm.forEach(({s, l}, k) => {
             const wish = theme.middle + theme.rise[i % 4] + shape[k];
-            const strong = s % beat === 0 || l > 2;
+            const final = i === m.bars - 1 && k === rhythm.length - 1;
+            const strong = s % beat === 0 || l > 2 || final;
             let rows = Array.from({length: ROWS}, (_, row) => row).filter(row => {
-                const far = before === null ? 0 : Math.abs(row - before);
+                const away = before === null ? 0 : Math.abs(row - before);
 
                 if (inChord(row, chord, m)) {
-                    return far <= (outside ? 1 : 5);
+                    return away <= (outside ? 1 : far);
                 }
 
-                return !strong && far === 1 && row > 1 && row < ROWS - 2;
+                return !strong && away === 1 && row > 1 && row < ROWS - 2;
             });
 
             // The very end comes home to the key's own note where the chord has it
-            if (i === m.bars - 1 && k === rhythm.length - 1 && rows.some(row => row % 7 === 0)) {
+            if (final && rows.some(row => row % 7 === 0)) {
                 rows = rows.filter(row => row % 7 === 0);
             }
 
             const row = pickWeighted(rows, row => Math.exp(-0.9 * Math.abs(row - wish)
-                - 0.35 * Math.abs(row - (before ?? row))) * (row === before ? 0.5 : 1)
+                - near * Math.abs(row - (before ?? row))) * (row === before ? same : 1)
+                * (inChord(row, chord, m) ? 1 : between) * (spare.includes(row % 7) ? 0.15 : 1)
                 * (row < 2 || row > ROWS - 3 ? 0.2 : 1));
 
             notes.push({d: row, s: i * bar + s, l});
@@ -5398,7 +5527,9 @@ function inspiredKey(m = melody) {
 
 // Go on from some notes with a random melody, or make a whole one from none
 function inspire(started, bars = melody.bars) {
-    const m = {...melody, bars, ...melodyParts({notes: started})};
+    // Some styles have notes too short for squares of an eighth
+    const step = styleOf().fine ? 1 : melody.step;
+    const m = {...melody, bars, step, ...melodyParts({notes: started})};
     const chords = inspiredChords(m);
     const {id} = melody;
     const track = gridTrack();
@@ -5406,7 +5537,7 @@ function inspire(started, bars = melody.bars) {
     // Not worth a message when it was random from the first note
     const replaced = !started.length && notesOf().length > 0 && inspired.get(inspiredKey())?.length !== 0;
 
-    change({bars, chords, ...melodyParts({notes: inspiredNotes(chords, m)})});
+    change({bars, step, chords, ...melodyParts({notes: inspiredNotes(chords, m)})});
     inspired.set(inspiredKey(), started);
     startTick = 0;
     play();
@@ -5479,6 +5610,8 @@ $("inspireChords").onclick = () => {
 };
 
 $("noChords").onclick = () => change({chords: Array(16).fill(null)});
+$("style").append(new Option("Any style", ""), ...Object.keys(MELODY_STYLES).map(name => new Option(name, name)));
+$("style").onchange = () => changeSettings({style: $("style").value});
 $("quantize").onchange = () => changeSettings({quantize: Number($("quantize").value)});
 
 $("quantizeNow").onclick = () => {
@@ -5657,6 +5790,7 @@ function drawSettings() {
     $("volume").value = settings.clickVolume;
     $("volume").disabled = !settings.click;
     $("quantize").value = settings.quantize;
+    $("style").value = settings.style;
     $("quantizeNow").hidden = !settings.quantize;
     $("what").value = settings.exportWhat;
     $("times").value = settings.exportTimes;
