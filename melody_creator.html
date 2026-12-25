@@ -853,6 +853,7 @@ input[type="range"] {
     width: 2px;
     background: var(--steel);
     pointer-events: none;
+    will-change: transform;
 }
 
 #hint {
@@ -5729,6 +5730,9 @@ $("grid").addEventListener("keydown", e => {
 // How loud everything is together, the same when it plays and in the export
 const OUTPUT_LEVEL = 0.55;
 
+// Safari, and every browser on an iPhone. Its sound needs a care of its own
+const SAFARI = navigator.vendor.startsWith("Apple");
+
 let audio = null;
 let speaker = null;
 
@@ -5786,8 +5790,12 @@ function makeAudio() {
 
     // Safari lets all outputs with the same sample rate share one connection to
     // the sound hardware, also one that has died. A rate that has not been used
-    // lately gets a new one. A few hertz make no difference to what is heard
-    audio = old ? new AudioContext({sampleRate: 48000 - audioCount % 100}) : new AudioContext();
+    // lately gets a new one. A few hertz make no difference to what is heard.
+    // Others get the rate of the sound card, so that nothing has to be converted,
+    // and are asked for a larger buffer, as a computer may be busy with much else.
+    // Firefox pays no heed to that, see the README
+    const again = old ? {sampleRate: 48000 - audioCount % 100} : {};
+    audio = new AudioContext(SAFARI ? again : {latencyHint: "playback"});
     audioCount++;
     speaker = audio.createGain();
     speaker.gain.value = OUTPUT_LEVEL;
@@ -5806,11 +5814,11 @@ function makeAudio() {
 // Call this before each sound. It makes a new output if the one there is may
 // be silent, but not under something that sounds, or when the browser would
 // not let a new one start as nothing was pressed. With "fresh" only one made
-// just now is good enough. So Play and Try it always help, even against a
-// silence that can't be noticed here
+// just now is good enough in Safari. So Play and Try it always help, even
+// against a silence that can't be noticed here
 function wakeAudio(fresh = false) {
     const pressed = navigator.userActivation?.isActive ?? true;
-    const old = fresh && performance.now() - audioMade > 5000;
+    const old = SAFARI && fresh && performance.now() - audioMade > 5000;
 
     if (!audio || pressed && !playing && !held.size && !heldChord && (old || audioIsDoubtful())) {
         makeAudio();
@@ -6598,7 +6606,7 @@ function play(from = startTick, recording = false, until = null, place = -1) {
     const lead = recording ? bar : 0;
     from = recording ? from - from % bar : from;
     playing = {out, mixer: makeMixer(audio, out), from, lead, until, tick: from, first: true, place,
-        at: audio.currentTime + 0.08, marks: []};
+        at: audio.currentTime + (SAFARI ? 0.08 : 0.15), marks: []};
 
     for (const [name, gain] of Object.entries(playing.mixer)) {
         gain.gain.value = trackLevel(name);
@@ -6658,9 +6666,11 @@ function playBar(i) {
 }
 
 // Hand the next moment's notes and clicks to the sound card ahead of time.
-// The melody is read anew for each tick, so changes are heard while it plays
+// The melody is read anew for each tick, so changes are heard while it plays.
+// Further ahead when nothing is recorded, so that a page that is busy drawing
+// is not late with them
 function schedule() {
-    const ahead = document.hidden ? 1.5 : 0.12;
+    const ahead = document.hidden ? 1.5 : take || SAFARI ? 0.12 + soundDelay() : 0.3;
 
     while (playing.at < audio.currentTime + ahead) {
         const inSong = playing.place >= 0;
@@ -6761,13 +6771,21 @@ function follow() {
         return;
     }
 
-    const now = audio.currentTime;
+    const heard = audio.currentTime - soundDelay();
     const {marks} = playing;
 
-    if (playing.end && now >= playing.end) {
+    if (playing.end && heard >= playing.end) {
         stop();
         return;
     }
+
+    // With a large buffer the clock of the sound moves in leaps. The playhead goes
+    // by the clock on the wall, and is only drawn towards the other
+    const wall = performance.now() / 1000;
+    const smooth = playing.heard + wall - playing.wall;
+    const now = Math.abs(heard - smooth) < 0.25 ? smooth + (heard - smooth) * 0.05 : heard;
+    playing.heard = now;
+    playing.wall = wall;
 
     while (marks.length > 1 && marks[1].at <= now) {
         marks.shift();
@@ -6788,9 +6806,16 @@ function follow() {
 
         const exact = tick + Math.min(1, (now - at) / long);
         shownTick = Math.max(0, exact);
-        drawHead(shownTick, true);
-        lightBeat(Math.floor(inBar / METERS[melody.meter].click));
-        markSounding(counting ? -1 : exact);
+
+        // Thirty pictures a second look the same as sixty, and take half the work
+        // from a computer that has the sound to make at the same time
+        if (!(wall - playing.drawn < 0.025)) {
+            playing.drawn = wall;
+            drawHead(shownTick, true);
+            lightBeat(Math.floor(inBar / METERS[melody.meter].click));
+            markSounding(counting ? -1 : exact);
+        }
+
         growChord();
     }
 
@@ -6809,17 +6834,26 @@ function drawHead(tick, keepInView = false) {
     }
 }
 
+// Light something up or not. This is asked for in every picture while the melody
+// plays, so what is right already is left alone to spare the computer
+function light(e, on) {
+
+    if (e.classList.contains("on") !== on) {
+        e.classList.toggle("on", on);
+    }
+}
+
 function lightBeat(which) {
-    [...$("beats").children].forEach((e, i) => e.classList.toggle("on", i === which));
+    [...$("beats").children].forEach((e, i) => light(e, i === which));
 }
 
 function markSounding(tick) {
     for (const e of $("notes").children) {
-        e.classList.toggle("on", e.dataset.s <= tick && tick < e.dataset.end);
+        light(e, e.dataset.s <= tick && tick < e.dataset.end);
     }
 
     for (const e of document.querySelectorAll(".chordLane [data-s]")) {
-        e.classList.toggle("on", e.dataset.s <= tick && tick < e.dataset.end);
+        light(e, e.dataset.s <= tick && tick < e.dataset.end);
     }
 }
 
@@ -6841,10 +6875,15 @@ let take = null;
 // The keys held down now, by their codes. Only one unless the track can have several notes at a time
 const held = new Map();
 
+// How long it takes from the clock of the output until a sound is heard, in seconds
+function soundDelay() {
+    return audio.outputLatency || audio.baseLatency || 0;
+}
+
 // Where in the melody the sound now leaving the speakers is, and whether it
 // is still the clicks before a recording
 function heardTick() {
-    const now = audio.currentTime - (audio.outputLatency || audio.baseLatency || 0);
+    const now = audio.currentTime - soundDelay();
     const {marks} = playing;
     const mark = marks.findLast(m => m.at <= now) ?? marks[0];
 
@@ -7091,7 +7130,7 @@ function growChord() {
     const {beat} = METERS[melody.meter];
     rec.early = false;
     rec.last = reached;
-    writeChord(rec, Math.max(rec.s + beat, Math.ceil((reached + 0.15 / tickSeconds()) / beat) * beat));
+    writeChord(rec, Math.max(rec.s + beat, Math.ceil((reached + (0.15 + soundDelay()) / tickSeconds()) / beat) * beat));
 }
 
 function letGoChord() {

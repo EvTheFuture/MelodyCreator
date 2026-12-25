@@ -57,6 +57,19 @@ network you trust, and never open the port to the internet.
 - To try another version of a song, hold the mouse over it in the list and press the two squares, **Duplicate**. The copy has
   every section, track, sound and setting, and a project folder of its own. The steps for Undo and the exported files are not copied.
 
+## If the sound crackles
+
+A computer that is busy, or that gives the sound no priority, can be late with it, and then it crackles. Firefox does not
+let a page ask for a larger buffer, but it has a setting of its own:
+
+1. Open `about:config` in Firefox and accept the warning.
+2. Search for `media.cubeb_latency_mtg_frames` and set it to `4096`. If it is not there, choose **Number** and press **+**.
+3. Start Firefox again.
+
+The sound then survives hold-ups of about 80 ms, instead of 20 ms. In return, notes, chord pads and drums that you play live
+are heard about a tenth of a second later. Try `2048` if that is too much. The setting is for the sound of all pages that make
+their own, and the arrow beside it takes it back. Chrome and Chromium give the page a somewhat larger buffer by themselves.
+
 ## Notes of your own on every track
 
 Chords, arpeggios, basses and drums can be drawn and changed on the grid, the same way as the melody.
