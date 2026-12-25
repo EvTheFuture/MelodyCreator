@@ -4283,7 +4283,7 @@ function step(from, to) {
 
     // Notes that change are put on the grid, to be seen
     if (other) {
-        next.settings = {...next.settings, grid: other};
+        next.settings = {...next.settings, grid: other, ...isGridSolo() ? {solo: [other]} : {}};
     }
 
     settle(next);
@@ -4602,8 +4602,7 @@ function showOnGrid(name) {
     }
 
     // When only the track on the grid was heard, it is now the new one
-    const solo = marked("solo");
-    const along = name !== gridTrack() && solo.length === 1 && solo[0] === gridTrack();
+    const along = name !== gridTrack() && isGridSolo();
     changeSettings({grid: name, ...along ? {solo: [name]} : {}});
     draw();
 
@@ -6242,8 +6241,20 @@ function isSilenced(name) {
     return solo.length ? !solo.includes(name) : marked("mute").includes(name);
 }
 
+// Whether only the track on the grid has Solo, and Solo goes along to the next one there
+function isGridSolo() {
+    const solo = marked("solo");
+    return solo.length === 1 && solo[0] === gridTrack();
+}
+
+// Whether a track takes part in a section. One with Solo does so also when it is off
+// there, or nothing would be heard. In a whole song it is left out where it is off
+function takesPart(name, m = melody, song = playing?.place >= 0) {
+    return (name === "drums" ? m.drums : m.tracks[name]).on || !song && marked("solo").includes(name);
+}
+
 function isHeard(name, m = melody) {
-    return (name === "drums" ? m.drums : m.tracks[name]).on && !isSilenced(name);
+    return takesPart(name, m) && !isSilenced(name);
 }
 
 // Many tracks together would be distorted, so all are turned down when there is
@@ -6256,8 +6267,8 @@ function headroom(m = melody) {
     return Math.min(1, 1.8 / loud);
 }
 
-// How loud a track is, at the volume it has or another. One that is off or gone is
-// silent. In a whole song it is as loud in every section, and those that are off
+// How loud a track is, at the volume it has or another. One that is gone is silent,
+// and so is one that is off, unless it has Solo. In a whole song it is as loud in every section, and those that are off
 // in some of them are left out there when the notes are played
 function trackLevel(name, volume = null, song = playing?.place >= 0) {
     const track = name === "drums" ? melody.drums : melody.tracks[name];
@@ -6270,7 +6281,7 @@ function trackLevel(name, volume = null, song = playing?.place >= 0) {
         return track ? (volume ?? track.volume) / 100 * Math.min(...sectionViews().map(m => headroom(m))) : 0;
     }
 
-    return track?.on ? (volume ?? track.volume) / 100 * headroom() : 0;
+    return track && takesPart(name, melody, false) ? (volume ?? track.volume) / 100 * headroom() : 0;
 }
 
 // Bring what is playing to the volumes that are set
@@ -6735,7 +6746,7 @@ function schedule() {
             }
         }
 
-        for (const p of lead || !view.drums.on ? [] : drumsAt(tick, view)) {
+        for (const p of lead || !takesPart("drums", view, inSong) ? [] : drumsAt(tick, view)) {
 
             // Heard already, as it was just recorded
             if (!take?.fresh.has(tick + ":" + p.drum)) {
@@ -7342,10 +7353,10 @@ function exportsSong() {
 
 // What is exported of a section: up to the last bar with something in it, or all
 // of it when more comes after
-function sectionPlan(m, alone, whole) {
-    const parts = allParts(m).filter(p => alone ? p.track === melodyTrack() : m.tracks[p.track].on);
+function sectionPlan(m, alone, song, whole) {
+    const parts = allParts(m).filter(p => alone ? p.track === melodyTrack() : takesPart(p.track, m, song));
     const {bar} = METERS[m.meter];
-    const drums = !alone && m.drums.on && (hasDrums(m) || m.rise);
+    const drums = !alone && takesPart("drums", m, song) && (hasDrums(m) || m.rise);
 
     // The drums go on for as long as the rest, or all the way when they are alone
     const bars = whole || !parts.length && drums ? m.bars : Math.ceil(Math.max(0, ...parts.map(p => p.s + p.l)) / bar);
@@ -7370,7 +7381,7 @@ function exportPlan() {
     let bars = 0;
 
     all.forEach((m, i) => {
-        const plan = sectionPlan(m, alone, song && i < all.length - 1);
+        const plan = sectionPlan(m, alone, song, song && i < all.length - 1);
         marks.push({s: bars * bar, name: sectionName(m.section)});
 
         for (const p of plan.parts) {
@@ -9435,7 +9446,7 @@ function drawMarks() {
         }
     }
 
-    $("gridSolo").setAttribute("aria-pressed", marked("solo").includes(gridTrack()));
+    $("gridSolo").setAttribute("aria-pressed", isGridSolo());
     $("gridSolo").setAttribute("aria-label", "Solo " + soundName(gridTrack()) + ", the track on the grid");
 }
 
@@ -9459,12 +9470,12 @@ function toggleMark(which, name) {
     }
 }
 
-// Solo does not turn a track on, and then nothing would be heard
+// In a whole song a track is silent in the sections where it is off, also with Solo
 function tellIfOff(name) {
 
-    if (!(name === "drums" ? melody.drums : melody.tracks[name]).on) {
+    if (playing?.place >= 0 && !(name === "drums" ? melody.drums : melody.tracks[name]).on) {
         const {id} = melody;
-        toast(soundName(name) + " is off" + (isSong() ? " in this section." : "."), "Turn it on", () => {
+        toast(soundName(name) + " is off in this section.", "Turn it on", () => {
 
             // Another melody may have been opened meanwhile, or the track removed
             if (melody.id !== id) {
@@ -9489,7 +9500,18 @@ function letBeHeard(name) {
     }
 }
 
-$("gridSolo").onclick = () => toggleMark("solo", gridTrack());
+// Only the track on the grid is heard, whatever had Solo before, or all of them again
+$("gridSolo").onclick = () => {
+    const name = gridTrack();
+
+    if (isGridSolo()) {
+        changeMarks({solo: []});
+        return;
+    }
+
+    changeMarks({solo: [name], mute: melody.settings.mute.filter(other => other !== name)});
+    tellIfOff(name);
+};
 
 function wireMarks(name) {
     $(name + "Mute").onclick = () => toggleMark("mute", name);
