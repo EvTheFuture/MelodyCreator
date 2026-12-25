@@ -385,6 +385,12 @@ input[type="range"] {
     cursor: pointer;
 }
 
+/* One of several chords in a bar, where there is less room for the name */
+.chordLane select.part {
+    padding: 0 1px;
+    font-size: 12px;
+}
+
 .chordLane select:hover {
     border-color: var(--dim);
 }
@@ -819,7 +825,7 @@ input[type="range"] {
     }
 
     /* Safari on iPhone zooms in on smaller text when it is edited */
-    input, select {
+    input, select, .chordLane select.part {
         font-size: 16px;
     }
 
@@ -1245,7 +1251,7 @@ input[type="range"] {
                     <option value="2">Eighths</option>
                     <option value="1">Sixteenths</option>
                 </select>
-                <select class="field" id="arpLength" title="How many notes the pattern has before it repeats. It starts again at each bar"></select>
+                <select class="field" id="arpLength" title="How many notes the pattern has before it repeats. It starts again at each bar and each new chord"></select>
                 <select class="field" id="arpOctave" title="Moves this track up or down">
                     <option value="1">Octave up</option>
                     <option value="0">Normal octave</option>
@@ -1905,10 +1911,50 @@ function melodyParts(parts, name = gridTrack()) {
     return name === "melody" ? parts : {tracks: {...melody.tracks, [name]: {...melody.tracks[name], ...parts}}};
 }
 
-// The chords that a track plays. When those it followed are gone, the first ones
+// The chords that a track plays, with one entry for each bar. An entry is a chord,
+// null for no chord, or a list when the chord changes within the bar: {at, chord}
+// for each, where at is the tick of the bar it begins on and the first begins on 0.
+// When the chords it followed are gone, it plays the first ones
 function chordsOf(name, m = melody) {
     const track = m.tracks[name];
     return track?.follows ? chordsOf(track.follows, m) : track?.chords ?? m.chords;
+}
+
+// The chords of one bar, with where in the bar they begin and how long they are.
+// Changes are on the beats, so those made in another meter move to the nearest one
+function chordsInBar(entry, m = melody) {
+    const {bar, beat} = METERS[m.meter];
+    const starts = new Map();
+
+    for (const {at, chord} of Array.isArray(entry) ? entry : [{at: 0, chord: entry}]) {
+        const s = at && Math.max(beat, quantized(at, beat));
+
+        if (s < bar) {
+            starts.set(s, chord);
+        }
+    }
+
+    const parts = [...starts];
+    return parts.map(([at, chord], i) => ({at, l: (parts[i + 1]?.[0] ?? bar) - at, chord}));
+}
+
+// An entry for a bar from its chords, which is only a list when there are several
+function barEntry(parts) {
+    return parts.length > 1 ? parts.map(({at, chord}) => ({at, chord})) : parts[0].chord;
+}
+
+// All chords as long as the melody, each with its bar and where it begins and
+// how long it is in ticks. Those without a chord are there too, with null
+function chordParts(chords, m = melody) {
+    const {bar} = METERS[m.meter];
+
+    return chords.slice(0, m.bars).flatMap((entry, i) =>
+        chordsInBar(entry, m).map(({at, l, chord}) => ({bar: i, at, s: i * bar + at, l, chord})));
+}
+
+// Those that are heard, of the chords a track plays
+function heardChords(name, m = melody) {
+    return chordParts(chordsOf(name, m), m).filter(part => part.chord !== null);
 }
 
 // How a melody is worked on, saved with it. A new melody goes on with those of
@@ -1969,8 +2015,22 @@ function readMelody(raw) {
     const readNotes = notes => list(notes).filter(n => n && Number.isInteger(n.d) && Number.isFinite(n.s) && Number.isFinite(n.l)
         && n.d >= 0 && n.d < ROWS && n.s >= 0 && n.s < 256 && n.l > 0 && n.l <= 256)
         .map(n => ({d: n.d, s: n.s, l: n.l}));
-    const readChords = chords => base.chords.map((_, i) =>
-        Number.isInteger(chords[i]) && chords[i] >= 0 && chords[i] < 7 * KINDS.length ? chords[i] : null);
+    const validChord = chord => Number.isInteger(chord) && chord >= 0 && chord < 7 * KINDS.length ? chord : null;
+    const readBar = entry => {
+
+        if (!Array.isArray(entry)) {
+            return validChord(entry);
+        }
+
+        const starts = new Map([[0, null]]);
+
+        for (const part of entry.filter(part => Number.isInteger(part?.at) && part.at >= 0 && part.at < 16)) {
+            starts.set(part.at, validChord(part.chord));
+        }
+
+        return barEntry([...starts].sort((a, b) => a[0] - b[0]).map(([at, chord]) => ({at, chord})));
+    };
+    const readChords = chords => base.chords.map((_, i) => readBar(chords[i]));
     const added = Object.keys(raw.tracks ?? {}).filter(name => ADDED.test(name) && raw.tracks[name]);
     const tracks = inOrder({...freshTracks(), ...Object.fromEntries(added.map(name => [name, addedTrack(kindOf(name))]))});
 
@@ -2132,27 +2192,43 @@ function arpPitches(name, chord, count, m = melody) {
     });
 }
 
-// What a bass plays in a bar of the melody. The chord may be another than the one
-// that is there, to try the sound with
-function bassLine(name, i, m = melody, chord = chordsOf(name, m)[i]) {
-
-    if (chord === null) {
-        return [];
-    }
-
+// What a bass plays in a bar of the melody. The chords may be others than those
+// that are there, to try the sound with
+function bassLine(name, i, m = melody, entry = chordsOf(name, m)[i]) {
     const {bar} = METERS[m.meter];
-    const {pattern, octave} = m.tracks[name];
-    const lines = BASS_PATTERNS[m.meter][pattern];
+    const lines = BASS_PATTERNS[m.meter][m.tracks[name].pattern];
+    const line = lines[i % lines.length];
+
+    return chordsInBar(entry, m).filter(({chord}) => chord !== null).flatMap(({at, l, chord}) => {
+        const pitches = bassPitches(name, i, chord, m);
+        let part = line.slice(at, at + l);
+
+        // A chord that comes within the bar begins with its own first note, also
+        // where the line would hold a note of the chord before
+        if (at && part[0] !== ".") {
+            part = "r" + part.slice(1);
+        }
+
+        return [...part.matchAll(/([a-z])-*/g)]
+            .map(({0: held, 1: letter, index}) => ({track: name, pitch: pitches[letter], s: i * bar + at + index, l: held.length}));
+    });
+}
+
+// The pitches that the letters of a bass line stand for, with a chord in a bar
+function bassPitches(name, i, chord, m) {
+    const {octave} = m.tracks[name];
     const {step, kind, fifth, seventh} = readChord(chord, m);
     const lowest = BASS_LOWEST + 12 * octave;
     const above = (from, up) => midiOf(from + up, m) - midiOf(from, m);
     const rootAt = from => lowest + (midiOf(from, m) - lowest + 120) % 12;
     const root = rootAt(step);
 
-    // After the last bar comes the first. Without a chord there it stays on this one
-    const next = readChord(chordsOf(name, m)[(i + 1) % m.bars] ?? chord, m).step;
+    // The lines only lead on at the end of a bar. After the last bar comes the
+    // first. Without a chord there it stays on this one
+    const next = readChord(chordsInBar(chordsOf(name, m)[(i + 1) % m.bars], m)[0].chord ?? chord, m).step;
     const goal = rootAt(next);
-    const pitches = {
+
+    return {
         r: root,
         t: root + above(step, KINDS[kind].steps[1]),
         f: root + fifth,
@@ -2163,18 +2239,13 @@ function bassLine(name, i, m = melody, chord = chordsOf(name, m)[i]) {
         // From below when the line comes from there, but never under the lowest note
         a: root < goal && goal + above(next, 6) - 12 >= lowest ? goal + above(next, 6) - 12 : goal + above(next, 1),
     };
-
-    return [...lines[i % lines.length].matchAll(/([a-z])-*/g)]
-        .map(({0: held, 1: letter, index}) => ({track: name, pitch: pitches[letter], s: i * bar + index, l: held.length}));
 }
 
 // Everything that is played, as pitches: the melodies, the chords with a low
 // note under them, and the arpeggios and basses made from the chords
 function allParts(m = melody) {
-    const {bar} = METERS[m.meter];
-
     // Where a bass is heard, the chords leave the low notes to it
-    const basses = tracksOf("bass", m).filter(name => m.tracks[name].on).map(name => chordsOf(name, m));
+    const basses = tracksOf("bass", m).filter(name => m.tracks[name].on).flatMap(name => heardChords(name, m));
 
     return Object.keys(m.tracks).flatMap(name => {
         const kind = kindOf(name);
@@ -2190,19 +2261,17 @@ function allParts(m = melody) {
 
         const {octave, rate} = m.tracks[name];
 
-        return chordsOf(name, m).slice(0, m.bars).flatMap((chord, i) => {
+        return heardChords(name, m).flatMap(({s, l, chord}) => {
 
-            if (chord === null) {
-                return [];
-            }
-
+            // The last note is shorter where the next chord comes before its end
             if (kind === "arp") {
-                return arpPitches(name, chord, bar / rate, m).map((pitch, n) => ({track: name, pitch, s: i * bar + n * rate, l: rate}));
+                return arpPitches(name, chord, Math.ceil(l / rate), m)
+                    .map((pitch, n) => ({track: name, pitch, s: s + n * rate, l: Math.min(rate, l - n * rate)}));
             }
 
-            const low = basses.some(chords => chords[i] !== null) ? []
+            const low = basses.some(b => b.s < s + l && s < b.s + b.l) ? []
                 : chordPitches(chord, 36, m).filter(p => (p - midiOf(chord % 7, m)) % 12 === 0).map(p => p + 12 * octave);
-            return [...low, ...chordVoices(name, chord, m)].map(pitch => ({track: name, pitch, s: i * bar, l: bar}));
+            return [...low, ...chordVoices(name, chord, m)].map(pitch => ({track: name, pitch, s, l}));
         });
     });
 }
@@ -2348,7 +2417,7 @@ function progressionFor(m = melody) {
 // suits the notes there are
 function inspiredChords(m = melody) {
     const chosen = m.chords.slice(0, m.bars);
-    const last = chosen.findLastIndex(c => c !== null);
+    const last = chosen.findLastIndex(entry => chordsInBar(entry, m).some(({chord}) => chord !== null));
     const loop = last < 0 ? progressionFor(m) : chosen;
 
     // An empty bar that rounds off a progression, such as the fourth, stays empty
@@ -2508,7 +2577,7 @@ function restOfBar(from, m) {
 // A random melody over the chords, which goes on from the notes there are.
 // Phrases of four bars come back, and so do bars within them, as a melody
 // without repeats is hard to remember. Notes on a beat and long notes are
-// always from the chord. Others may lie between, and then move on by a
+// always from the chord they begin in. Others may lie between, and then move on by a
 // single step
 function inspiredNotes(chords, m = melody) {
     const {bar, beat} = METERS[m.meter];
@@ -2521,7 +2590,10 @@ function inspiredNotes(chords, m = melody) {
 
     // The two steps that the pentatonic scale leaves out
     const spare = !style.five ? [] : m.scale === "major" ? [3, 6] : [1, 5];
-    let chord = chords.find(c => c !== null);
+
+    // Where there is no chord, the one before it goes on
+    const heard = chordParts(chords, m).filter(part => part.chord !== null);
+    const chordAt = tick => (heard.findLast(part => part.s <= tick) ?? heard[0]).chord;
     let before = heardNotes(m).reduce((last, n) => last && last.s > n.s ? last : n, null)?.d ?? null;
     let outside = false;
 
@@ -2547,9 +2619,6 @@ function inspiredNotes(chords, m = melody) {
         let {rhythm, shape} = ending ? {rhythm: ending, shape: inspiredShape(ending.length, m)}
             : theme.bars[theme.order[i % 4]];
 
-        // A bar without a chord goes on with the one before it
-        chord = chords[i] ?? chord;
-
         if ((i + 1) * bar <= from) {
             continue;
         }
@@ -2569,6 +2638,10 @@ function inspiredNotes(chords, m = melody) {
         }
 
         rhythm.forEach(({s, l}, k) => {
+            const chord = chordAt(i * bar + s);
+
+            // The chord may change while the note is held
+            const later = chordAt(i * bar + s + l - 1);
             const wish = theme.middle + theme.rise[i % 4] + shape[k];
             const final = i === m.bars - 1 && k === rhythm.length - 1;
             const strong = s % beat === 0 || l > 2 || final;
@@ -2589,7 +2662,8 @@ function inspiredNotes(chords, m = melody) {
 
             const row = pickWeighted(rows, row => Math.exp(-0.9 * Math.abs(row - wish)
                 - near * Math.abs(row - (before ?? row))) * (row === before ? same : 1)
-                * (inChord(row, chord, m) ? 1 : between) * (spare.includes(row % 7) ? 0.15 : 1)
+                * (inChord(row, chord, m) ? 1 : between) * (later === chord || inChord(row, later, m) ? 1 : 0.2)
+                * (spare.includes(row % 7) ? 0.15 : 1)
                 * (row < 2 || row > ROWS - 3 ? 0.2 : 1));
 
             notes.push({d: row, s: i * bar + s, l});
@@ -3227,7 +3301,7 @@ function drawTrack(name) {
     part("Rate").value = track.rate;
     part("Rate").setAttribute("aria-label", shown + " speed");
 
-    // The pattern starts again at each bar, so a longer one than that is no use
+    // The pattern starts again at each bar and each new chord, so a longer one than that is no use
     part("Length").replaceChildren(...ARP_LENGTHS.map(length => {
         const option = new Option(length ? length + " notes" : `Auto (${PATTERNS[track.pattern].usual} notes)`, length);
         option.disabled = length > METERS[melody.meter].bar / track.rate;
@@ -3337,7 +3411,7 @@ function drawBoard() {
     drawHead(playing ? shownTick : startTick);
 }
 
-// The lanes under the grid: a chord to choose for each bar, and what the
+// The lanes under the grid: the chords to choose for each bar, and what the
 // arpeggios and basses make of them
 function drawLanes() {
     const lanes = laneTracks();
@@ -3357,39 +3431,87 @@ function drawLanes() {
 }
 
 function drawChords(name) {
-    const {bar} = METERS[melody.meter];
     const wide = tickWidth();
+    const {bar, beat, click} = METERS[melody.meter];
 
-    $(name).replaceChildren(...chordsOf(name).slice(0, melody.bars).map((chord, i) => {
+    $(name).replaceChildren(...chordParts(chordsOf(name)).map(({bar: i, at, s, l, chord}) => {
         const e = document.createElement("select");
-        e.append(new Option(chord === null ? "+" : "No chord", ""), ...KINDS.map(({label}, kind) => {
-            const group = document.createElement("optgroup");
-            const all = SCALES.major.map((_, step) => step + 7 * kind).filter(c => readChord(c).kind === kind);
-            group.label = label;
-            group.append(...all.map(c => new Option(chordName(c), c)));
-            return group;
-        }));
+        const parts = chordsInBar(chordsOf(name)[i]);
+        const count = tick => tick / click + 1;
+
+        // Where in the bar the chord can change
+        const changes = document.createElement("optgroup");
+        changes.label = "Within the bar";
+
+        for (let tick = at + beat; tick < at + l; tick += beat) {
+            changes.append(new Option("Change chord on beat " + count(tick), "change" + tick));
+        }
+
+        if (at) {
+            changes.append(new Option("Remove this change", "remove"));
+        } else if (parts.length > 1) {
+            changes.append(new Option("One chord for the whole bar", "whole"));
+        }
+
+        e.append(new Option(chord === null ? "+" : "No chord", ""), ...changes.children.length ? [changes] : [],
+            ...KINDS.map(({label}, kind) => {
+                const group = document.createElement("optgroup");
+                const all = SCALES.major.map((_, step) => step + 7 * kind).filter(c => readChord(c).kind === kind);
+                group.label = label;
+                group.append(...all.map(c => new Option(chordName(c), c)));
+                return group;
+            }));
 
         // The chord as it is heard, which may be plainer than the one chosen
         const {step, kind} = chord === null ? {} : readChord(chord);
         e.value = chord === null ? "" : step + 7 * kind;
-        e.className = chord === null ? "none" : "";
-        e.title = (name === "chords" ? "Chord" : trackName(name) + ", chord") + " of bar " + (i + 1);
+        e.classList.toggle("none", chord === null);
+        e.classList.toggle("part", parts.length > 1);
+        e.dataset.s = s;
+        e.dataset.end = s + l;
+        e.title = (name === "chords" ? "Chord" : trackName(name) + ", chord") + " of bar " + (i + 1)
+            + (parts.length > 1 ? ", from beat " + count(at) : "");
         e.setAttribute("aria-label", e.title);
-        e.style.left = i * bar * wide + 3 + "px";
-        e.style.width = bar * wide - 5 + "px";
-        e.onchange = () => {
-            const chords = [...chordsOf(name)];
-            chords[i] = e.value === "" ? null : Number(e.value);
 
-            if (name === "chords") {
-                change({chords});
-            } else {
-                changeTrack(name, {chords});
-            }
-        };
+        // Those in the same bar are closer together
+        const left = at ? 1 : 3;
+        e.style.left = s * wide + left + "px";
+        e.style.width = l * wide - left - (at + l < bar ? 1 : 2) + "px";
+        e.onchange = () => changeChord(name, i, at, e.value);
         return e;
     }));
+}
+
+// What is chosen in the list of a chord: another chord, or a change of chord
+// within the bar to add or remove
+function changeChord(name, i, at, value) {
+    const chords = [...chordsOf(name)];
+    const parts = chordsInBar(chords[i]);
+    const here = parts.find(part => part.at === at);
+    const added = value.startsWith("change") ? Number(value.slice(6)) : null;
+
+    if (added !== null) {
+        // The same chord to begin with, until another is chosen
+        chords[i] = barEntry([...parts, {at: added, chord: here.chord}].sort((a, b) => a.at - b.at));
+    } else if (value === "remove") {
+        chords[i] = barEntry(parts.filter(part => part !== here));
+    } else if (value === "whole") {
+        chords[i] = here.chord;
+    } else {
+        here.chord = value === "" ? null : Number(value);
+        chords[i] = barEntry(parts);
+    }
+
+    if (name === "chords") {
+        change({chords});
+    } else {
+        changeTrack(name, {chords});
+    }
+
+    // Ready for the new chord to be chosen
+    if (added !== null) {
+        $(name).querySelector(`[data-s="${i * METERS[melody.meter].bar + added}"]`)?.focus();
+    }
 }
 
 // The notes of an arpeggio or a bass
@@ -4392,7 +4514,7 @@ function trySound() {
     const at = audio.currentTime + 0.03;
     const long = tickSeconds();
     const kind = kindOf(shownTrack);
-    const chord = kind === "melody" ? null : chordsOf(shownTrack).slice(0, melody.bars).find(c => c !== null) ?? 0;
+    const chord = kind === "melody" ? null : heardChords(shownTrack)[0]?.chord ?? 0;
     const {rate} = melody.tracks[shownTrack];
     out.gain.value = melody.tracks[shownTrack].volume / 100;
     out.connect(speaker);
@@ -4603,10 +4725,8 @@ function markSounding(tick) {
         e.classList.toggle("on", e.dataset.s <= tick && tick < e.dataset.end);
     }
 
-    const bar = Math.floor(tick / METERS[melody.meter].bar);
-
-    for (const lane of document.querySelectorAll(".chordLane")) {
-        [...lane.children].forEach((e, i) => e.classList.toggle("on", tick >= 0 && i === bar));
+    for (const e of document.querySelectorAll(".chordLane select")) {
+        e.classList.toggle("on", e.dataset.s <= tick && tick < e.dataset.end);
     }
 }
 
@@ -4736,7 +4856,7 @@ function keepTake() {
 
 // Whether there may be more to export than the melody on the grid
 function hasMore() {
-    return tracksOf("melody").length > 1 || hasDrums() || tracksOf("chords").some(name => chordsOf(name).slice(0, melody.bars).some(c => c !== null));
+    return tracksOf("melody").length > 1 || hasDrums() || tracksOf("chords").some(name => heardChords(name).length);
 }
 
 // What is exported: up to the last bar with something in it, as many times as chosen
@@ -5840,7 +5960,7 @@ function changeTrack(name, parts) {
 // A bass has nothing to play without chords, so offer some
 function tellIfSilent(name) {
 
-    if (kindOf(name) === "bass" && melody.tracks[name].on && chordsOf(name).slice(0, melody.bars).every(c => c === null)) {
+    if (kindOf(name) === "bass" && melody.tracks[name].on && !heardChords(name).length) {
         toast(trackName(name) + " plays the notes of the chords, and there are none yet.", "Inspire chords",
             () => $("inspireChords").click());
     }
@@ -5931,7 +6051,7 @@ function addTrack(kind) {
         toast(trackName(name) + " is on the grid. The notes of other melodies are seen behind it.");
         $("melodyTabs").scrollIntoView({block: "nearest"});
     } else {
-        toast("Added " + trackName(name) + (chordsOf(name).slice(0, melody.bars).some(c => c !== null) ? ""
+        toast("Added " + trackName(name) + (heardChords(name).length ? ""
             : ". It is silent until there are chords under the grid"));
         $(name + "Card").scrollIntoView({block: "nearest"});
     }
@@ -6074,11 +6194,15 @@ async function copyText(text) {
 }
 
 $("describe").onclick = async () => {
-    const chords = melody.chords.slice(0, melody.bars).filter(c => c !== null).map(c => chordName(c));
+    const bars = melody.chords.slice(0, melody.bars).map(entry => chordsInBar(entry).filter(({chord}) => chord !== null)
+        .map(({chord}) => chordName(chord)).join(" ")).filter(names => names);
+
+    // Lines between the bars tell which chords share one
+    const chords = bars.join(melody.chords.slice(0, melody.bars).some(Array.isArray) ? " | " : " ");
     const basses = [...new Set(tracksOf("bass").filter(name => melody.tracks[name].on)
         .map(name => (presetOf(synthOf(name)) ?? "bass").toLowerCase().replace(/^(?!.*bass$)(.*)$/, "$1 bass")))];
     const text = `${keyName()}, ${melody.tempo} BPM, ${melody.meter} time`
-        + (chords.length && melody.tracks.chords.on ? ", chords " + chords.join(" ") : "")
+        + (chords.length && melody.tracks.chords.on ? ", chords " + chords : "")
         + (chords.length && basses.length ? ", " + basses.join(" and ") : "")
         + (melody.drums.on && templateOf() ? `, ${templateOf().toLowerCase()} drums` : "");
 

@@ -105,9 +105,12 @@ With Loop on you can add more each time round. One Undo removes the whole record
   and added ninths, all from the notes of the key. If there is a melody, it picks one that suits it.
 - Or choose a chord for each bar under the grid, or let **Suggest chords** find plain ones that fit the
   melody. They follow along when the key is changed.
+- To change chord before the next bar, open the list of a chord and choose **Change chord on beat 2**, **3** or **4**.
+  The bar then has two chords, and each can be changed or divided again. In 6/8 the change is on beat 4.
+  **Remove this change** or **One chord for the whole bar** in the same list takes it back.
 - **Arpeggio** plays the notes of the chords one by one, in four patterns and three speeds.
   Its length is how many notes the pattern has before it repeats, from 2 to 8. A longer one reaches into the
-  octaves above. The pattern starts again at each bar.
+  octaves above. The pattern starts again at each bar and each new chord.
 - Each track has an on/off button and a volume.
 
 ## Bass
