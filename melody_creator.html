@@ -522,6 +522,26 @@ input[type="range"] {
 /* The tracks that can be on the grid */
 #gridTabs {
     position: relative;
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+#gridLine {
+    flex-wrap: nowrap;
+}
+
+/* A line between the tracks to choose and what is done with the chosen one */
+#gridLine::before {
+    content: "";
+    order: 1;
+    align-self: stretch;
+    width: 1px;
+    background: var(--line-strong);
+}
+
+#gridSolo {
+    flex: none;
+    order: 2;
 }
 
 /* Pressed to put the track on the grid */
@@ -1212,7 +1232,12 @@ input[type="range"] {
     }
 
     /* One line above the grid, that scrolls sideways when there are many tracks */
+    #gridLine {
+        gap: 8px;
+    }
+
     #gridTabs {
+        flex: 1;
         flex-wrap: nowrap;
         gap: 6px;
         overflow-x: auto;
@@ -1821,7 +1846,10 @@ input[type="range"] {
             </div>
         </div>
 
-        <div class="line" id="gridTabs" role="group" aria-label="The track on the grid"></div>
+        <div class="line" id="gridLine">
+            <div class="line" id="gridTabs" role="group" aria-label="The track on the grid"></div>
+            <button class="btn solo" id="gridSolo" title="Hear only the track on the grid (O). Goes along when you put another track there">Solo</button>
+        </div>
 
         <div class="line" id="own" hidden>
             <span class="dim" id="ownText"></span>
@@ -4572,8 +4600,15 @@ function showOnGrid(name) {
         stop();
     }
 
-    changeSettings({grid: name});
+    // When only the track on the grid was heard, it is now the new one
+    const solo = marked("solo");
+    const along = name !== gridTrack() && solo.length === 1 && solo[0] === gridTrack();
+    changeSettings({grid: name, ...along ? {solo: [name]} : {}});
     draw();
+
+    if (along) {
+        tellIfOff(name);
+    }
 }
 
 // The card and the lane of an added track, made after those of the track before it
@@ -9358,6 +9393,9 @@ function drawMarks() {
             $(lane).classList.toggle("muted", !isHeard(name));
         }
     }
+
+    $("gridSolo").setAttribute("aria-pressed", marked("solo").includes(gridTrack()));
+    $("gridSolo").setAttribute("aria-label", "Solo " + soundName(gridTrack()) + ", the track on the grid");
 }
 
 function changeMarks(parts) {
@@ -9366,15 +9404,24 @@ function changeMarks(parts) {
     setVolumes();
 }
 
-// Mute or Solo on or off. A track has only one of them on, as the two are opposites
+// Mute or Solo on or off. Turning one of them on turns the other off, as the two are
+// opposites. A muted track that got Solo by being put on the grid is muted again after it
 function toggleMark(which, name) {
     const {mute, solo} = melody.settings;
     const without = list => list.filter(other => other !== name);
     const on = !melody.settings[which].includes(name);
-    changeMarks({mute: without(mute), solo: without(solo), ...on ? {[which]: [...without(melody.settings[which]), name]} : {}});
+    changeMarks(on ? {mute: without(mute), solo: without(solo), [which]: [...melody.settings[which], name]}
+        : {[which]: without(melody.settings[which])});
 
-    // Solo does not turn a track on, and then nothing would be heard
-    if (on && which === "solo" && !(name === "drums" ? melody.drums : melody.tracks[name]).on) {
+    if (on && which === "solo") {
+        tellIfOff(name);
+    }
+}
+
+// Solo does not turn a track on, and then nothing would be heard
+function tellIfOff(name) {
+
+    if (!(name === "drums" ? melody.drums : melody.tracks[name]).on) {
         const {id} = melody;
         toast(soundName(name) + " is off" + (isSong() ? " in this section." : "."), "Turn it on", () => {
 
@@ -9400,6 +9447,8 @@ function letBeHeard(name) {
         changeMarks({mute: mute.filter(other => other !== name), solo: marked("solo").length ? [...solo, name] : solo});
     }
 }
+
+$("gridSolo").onclick = () => toggleMark("solo", gridTrack());
 
 function wireMarks(name) {
     $(name + "Mute").onclick = () => toggleMark("mute", name);
@@ -9774,6 +9823,8 @@ window.addEventListener("keydown", e => {
         $("loop").click();
     } else if (key === "m") {
         $("metronome").click();
+    } else if (key === "o") {
+        $("gridSolo").click();
     }
 });
 

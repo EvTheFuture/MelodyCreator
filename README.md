@@ -244,6 +244,8 @@ track has its own sound, volume and on/off button. **Remove** takes an added tra
 Every track, the drums too, has **Mute** and **Solo** beside its volume. They work while the music plays.
 
 - **Mute** silences the track. **Solo** plays only that track, and more tracks can have Solo on at the same time.
+- **Solo** above the grid, or the key O, is for the track on the grid. Put another track there, and Solo goes along, so you
+  can listen through the tracks one by one. With Solo on several tracks it stays where it is.
 - They are the same in every section, and are saved with the melody. Undo leaves them alone. The button with the name of
   the track is instead for whether it takes part in the open section.
 - The export follows them too. To get each track as a file of its own, press Solo on one, export, and go on with the next.
@@ -276,6 +278,7 @@ The sounds are saved in the project and are in the MP3. A MIDI file has only the
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 | M | Metronome on or off |
 | L | Loop on or off |
+| O | Solo for the track on the grid, on or off |
 | Arrow keys, on a note | Move it |
 | Shift + left or right, on a note | Change its length |
 | Shift + left or right, on a chord | Change its length |
