@@ -36,7 +36,7 @@ network you trust, and never open the port to the internet.
   make it longer. Swipe on empty squares to scroll.
 - **Record** is played on the names of the notes, to the left of the grid, and on the chord pads.
 - Tap a chord to hear it, press it long to change it, and drag its right end to change its length.
-- **Melodies** at the top opens the list of melodies.
+- **Melodies** at the top opens the list of melodies, where each can be duplicated or deleted.
 - **Edit song** has what changes the song: the name and length of the open section, the order, **+ Section**,
   **Inspire song** and **Auto arrange**.
 - Each track is one row with its volume, **M** for Mute and **S** for Solo. The arrow unfolds the rest, such as the sound
@@ -54,6 +54,8 @@ network you trust, and never open the port to the internet.
   long press on the line.
 - **More** has sixteenths, the octave and Clear all notes.
 - Every change is saved by itself.
+- To try another version of a song, hold the mouse over it in the list and press the two squares, **Duplicate**. The copy has
+  every section, track, sound and setting, and a project folder of its own. The steps for Undo and the exported files are not copied.
 
 ## Sections and a whole song
 

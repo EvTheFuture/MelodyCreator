@@ -218,7 +218,7 @@ input[type="range"] {
     font-size: 12px;
 }
 
-#list .drop {
+#list .drop, #list .copy {
     position: absolute;
     right: 4px;
     top: 50%;
@@ -232,8 +232,33 @@ input[type="range"] {
     opacity: 0;
 }
 
-#list li:hover .drop, #list .drop:focus-visible {
+#list .copy {
+    right: 32px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+}
+
+#list .copy svg {
+    width: 16px;
+    height: 16px;
+    background: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+}
+
+#list li:hover :is(.drop, .copy), #list :is(.drop, .copy):focus-visible {
     opacity: 1;
+}
+
+#list li:is(:hover, :focus-within) .open {
+    padding-right: 64px;
+}
+
+#list .copy:hover {
+    color: var(--text);
 }
 
 #list .drop:hover {
@@ -1113,14 +1138,18 @@ input[type="range"] {
         right: 6px;
     }
 
-    #list .open {
-        padding-right: 48px;
+    #list li .open, #list li:is(:hover, :focus-within) .open {
+        padding-right: 84px;
     }
 
-    #list .drop {
-        width: 44px;
+    #list .drop, #list .copy {
+        width: 40px;
         height: 44px;
         margin-top: -22px;
+    }
+
+    #list .copy {
+        right: 44px;
     }
 
     #toast button {
@@ -1140,7 +1169,7 @@ input[type="range"] {
 }
 
 @media (hover: none) {
-    #list .drop {
+    #list .drop, #list .copy {
         opacity: 1;
     }
 }
@@ -4201,6 +4230,46 @@ function openMelody(next) {
     $("scroll").scrollLeft = 0;
 }
 
+// The name for a copy: "Rain copy", then "Rain copy 2", also when the copy is copied
+function copyTitle(title) {
+    const plain = title.replace(/ copy( \d+)?$/, "");
+    let number = 1;
+    let name;
+
+    do {
+        const ending = " copy" + (number > 1 ? " " + number : "");
+
+        // No longer than the box for the name allows
+        name = plain.slice(0, 100 - ending.length) + ending;
+        number++;
+    } while (melodies.some(m => m.title === name));
+
+    return name;
+}
+
+// A new melody with everything that is in another: every section, track, sound and setting. It
+// has a project folder of its own, and begins with no steps to undo
+function duplicateMelody(from) {
+
+    // What is being recorded belongs to both
+    if (from.id === melody.id) {
+        stop();
+        from = melody;
+    }
+
+    const copy = {...clone(from), id: freshMelody().id, title: copyTitle(from.title), updated: Date.now()};
+
+    // Before it is in the list, as there is no history on the disk to wait for
+    loadHistory(copy);
+    melodies.push(copy);
+    waiting.set(copy.id, copy);
+    showList(false);
+    openMelody(copy);
+    showSaved("Saving");
+    saveNow();
+    toast(copy.title + " is open now. " + from.title + " stays as it is.");
+}
+
 async function deleteMelody(gone) {
 
     if (gone.id === melody.id) {
@@ -5075,7 +5144,14 @@ function drawList() {
             drop.title = "Delete";
             drop.setAttribute("aria-label", "Delete " + m.title);
             drop.onclick = () => deleteMelody(m);
-            li.append(drop);
+
+            const copy = document.createElement("button");
+            copy.className = "copy";
+            copy.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 7h10v10H7zM13 7V3H3v10h4"/></svg>';
+            copy.title = "Duplicate";
+            copy.setAttribute("aria-label", "Duplicate " + m.title);
+            copy.onclick = () => duplicateMelody(m);
+            li.append(copy, drop);
         }
 
         return li;
