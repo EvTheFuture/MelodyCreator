@@ -63,7 +63,7 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 **Inspire me** makes a random melody in the key you have picked and plays it. Press it again for another.
 
 - It follows the chords under the grid and keeps them. A progression shorter than the melody is repeated.
-- Without chords it makes a progression too. **Inspire chords** gives another one.
+- Without chords it makes a progression too, in the chord style. **Inspire chords** gives another one.
 - It uses the beat, the length and the squares (eighths or sixteenths) that are set.
 - It keeps the notes that are there and goes on after them, with their rhythm and shape. Press again for
   another way to go on, or choose **All new instead** in the message.
@@ -101,10 +101,14 @@ With Loop on you can add more each time round. One Undo removes the whole record
 
 ## Chords and arpeggio
 
-- **Inspire chords** makes a random progression and plays it. It mixes plain chords with sevenths, sus chords
+- **Inspire chords** makes a random progression and plays it. Most styles mix plain chords with sevenths, sus chords
   and added ninths, all from the notes of the key. If there is a melody, it picks one that suits it.
-- Or choose a chord for each bar under the grid, or let **Suggest chords** find plain ones that fit the
+- Or choose a chord for each bar under the grid, or let **Suggest chords** find those that fit the
   melody. They follow along when the key is changed.
+- The list beside them is the **chord style**, for both. **Simplest** has plain chords that last whole bars. In the
+  others some bars have several chords: now and then in Pop, Rock and Folk, and in most bars in Jazz. Choosing a style
+  does not change the chords until you press one of the buttons. **Any chord style** takes a style by chance for
+  Inspire chords, and lets Suggest chords change plain chords where the melody asks for it.
 - To change chord before the next bar, open the list of a chord and choose **Change chord on beat 2**, **3** or **4**.
   The bar then has two chords, and each can be changed or divided again. In 6/8 the change is on beat 4.
   **Remove this change** or **One chord for the whole bar** in the same list takes it back.

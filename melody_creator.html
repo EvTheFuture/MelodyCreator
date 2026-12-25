@@ -1231,8 +1231,9 @@ input[type="range"] {
                     <option value="-1">Octave down</option>
                 </select>
                 <select class="field" id="chordsFollows" title="Which chords this track plays" hidden></select>
-                <button class="btn" id="suggest" data-only title="Plain chords that fit the melody, bar by bar">Suggest chords</button>
-                <button class="btn" id="inspireChords" data-only title="A random progression with richer chords, one that suits the melody if there is one. Press again for another">Inspire chords</button>
+                <select class="field" id="chordStyle" data-only aria-label="Chord style" title="The kind of chords that Inspire chords and Suggest chords make, and how often they change"></select>
+                <button class="btn" id="suggest" data-only title="The chords of this style that fit the melody best">Suggest chords</button>
+                <button class="btn" id="inspireChords" data-only title="A random progression in this style, one that suits the melody if there is one. Press again for another">Inspire chords</button>
                 <button class="btn" id="noChords" data-only>Clear</button>
                 <button class="btn" id="chordsRemove" hidden>Remove</button>
             </div>
@@ -1509,6 +1510,59 @@ const FOLLOWS = {
         {2: 4, 6: 4, 3: 3, 4: 1, 1: 0.7},
         {0: 3, 2: 3, 5: 3, 3: 1},
     ],
+};
+
+// Where the chords of a bar begin, in ticks, by a letter: whole, half, late (the
+// second one near the end), turn (three of them) and each beat. A beat with
+// fewer places to change on has fewer chords
+const CHORD_BARS = {
+    w: {"4/4": [0], "3/4": [0], "6/8": [0]},
+    h: {"4/4": [0, 8], "3/4": [0, 8], "6/8": [0, 6]},
+    l: {"4/4": [0, 12], "3/4": [0, 8], "6/8": [0, 6]},
+    t: {"4/4": [0, 8, 12], "3/4": [0, 4, 8], "6/8": [0, 6]},
+    e: {"4/4": [0, 4, 8, 12], "3/4": [0, 4, 8], "6/8": [0, 6]},
+};
+
+// The styles that chords can have. All but phrases may be left out:
+// phrases: when the chords change, as four bars by the letters above
+// kinds: how likely each of the kinds of chords is
+// likes: how welcome each step of the key is, in major and in minor
+// flat: only sevenths a whole step below the octave, as in G7 but not Cmaj7
+const ANY_CHORDS = {
+    phrases: ["wwww", "wwwh", "wwhw", "whww", "hwww", "whwh", "hwhw", "wwhh", "hhww", "hhhh"],
+    kinds: [4, 3, 1.2, 0.5, 1.5],
+    likes: {major: [1, 1, 1, 1, 1, 1, 1], minor: [1, 1, 1, 1, 1, 1, 1]},
+    flat: false,
+};
+const CHORD_STYLES = {
+    "Simplest": {phrases: ["wwww"], kinds: [1, 0, 0, 0, 0]},
+    "Pop": {phrases: ["wwww", "wwwh", "wwhw", "hwhw"], kinds: [6, 1, 0.7, 0.5, 1.5],
+        likes: {major: [2, 0.7, 0.4, 2, 2, 2, 0.1], minor: [2, 0.1, 1.5, 1, 0.7, 2, 2]}},
+    "Ballad": {phrases: ["wwwh", "whwh", "wwhh", "hhwh"], kinds: [4, 1.5, 0.7, 0.7, 2]},
+    "Rock": {phrases: ["wwww", "wwwh", "wwwl", "hwhw"], kinds: [8, 0.3, 0.7, 1, 0.3],
+        likes: {major: [2, 0.4, 0.4, 2, 2, 1, 0.1], minor: [2, 0.1, 1, 1.5, 1, 1.5, 2]}},
+    "Soul": {phrases: ["hhwh", "whwh", "hwhh", "whwt"], kinds: [1.5, 6, 0.2, 0.7, 2]},
+    "Blues": {phrases: ["wwwh", "wwhw", "wwwt", "wwww"], kinds: [2, 5, 0, 0.2, 0], flat: true,
+        likes: {major: [4, 0.5, 0.1, 4, 4, 0.4, 0.1], minor: [4, 0.2, 0.1, 4, 4, 0.7, 0.3]}},
+    "Jazz": {phrases: ["hhhh", "hhwh", "hwhh", "hhht", "hhhw"], kinds: [0.4, 8, 0, 0.3, 0.5],
+        likes: {major: [2, 4, 1, 0.7, 4, 2, 0.5], minor: [2, 3, 1, 1.5, 4, 1, 0.7]}},
+    "Funk": {phrases: ["wwwl", "wlwl", "wwlt"], kinds: [2, 5, 0, 1.5, 1],
+        likes: {major: [2, 2, 0.4, 2, 1.5, 0.7, 0.1], minor: [3, 0.1, 0.7, 3, 1, 0.7, 2]}},
+    "Hip hop": {phrases: ["wwww", "wwwh", "wwwl"], kinds: [3, 4, 0.3, 0.2, 1]},
+    "Trap": {phrases: ["wwww", "hwhw", "wwwh"], kinds: [6, 1, 0.5, 0.2, 0.7]},
+    "Lo-fi": {phrases: ["wwwh", "hwhw", "hhww", "wwww"], kinds: [0.5, 7, 0.4, 0.3, 2]},
+    "House": {phrases: ["wlwl", "wwwl", "wwww", "lwlw"], kinds: [3, 4, 0.5, 0.5, 1]},
+    "Reggae": {phrases: ["wwww", "hhhh", "hwhw", "wwwh"], kinds: [8, 1, 0, 0.2, 0],
+        likes: {major: [2, 1, 0.4, 2, 2, 1, 0.1], minor: [3, 0.1, 0.5, 2, 1, 1, 2]}},
+    "Latin": {phrases: ["whwh", "wwwh", "hhww", "hhwh"], kinds: [4, 3, 0, 0.5, 0.5],
+        likes: {major: [1.5, 2, 0.5, 1.5, 2, 1, 0.2], minor: [2, 0.7, 0.7, 2, 2, 1.5, 1.5]}},
+    "Folk": {phrases: ["wwwh", "whwh", "wwhw", "wwww"], kinds: [10, 0.5, 0.3, 0.7, 0.3],
+        likes: {major: [2.5, 0.6, 0.3, 2, 2, 1, 0.1], minor: [2.5, 0.1, 1, 1, 0.7, 1, 2]}},
+    "Classical": {phrases: ["hhhw", "whwh", "wwht", "hhtw", "hhew"], kinds: [8, 1.5, 0, 0.5, 0], flat: true,
+        likes: {major: [2, 1.5, 0.3, 1.5, 2.5, 1.2, 0.6], minor: [2, 1, 0.7, 1.5, 2.5, 1.2, 0.8]}},
+    "Cinematic": {phrases: ["wwww", "wwwh"], kinds: [5, 0.4, 1.5, 0.7, 1.5],
+        likes: {major: [1.5, 0.5, 1, 2, 1, 2, 0.1], minor: [2, 0.1, 1.5, 1, 0.5, 2, 1.5]}},
+    "Ambient": {phrases: ["wwww"], kinds: [0.7, 2, 3, 0.7, 4]},
 };
 
 // Rhythms for a random melody, as the lengths of its notes in ticks, by how
@@ -1980,6 +2034,7 @@ function freshSettings() {
         exportTimes: 1,
         grid: "melody",
         style: "",
+        chordStyle: "",
     };
 }
 
@@ -2091,6 +2146,7 @@ function readMelody(raw) {
     settings.exportWhat = ["heard", "melody"].includes(saved.exportWhat) ? saved.exportWhat : settings.exportWhat;
     settings.exportTimes = [1, 2, 4].includes(saved.exportTimes) ? saved.exportTimes : settings.exportTimes;
     settings.style = saved.style === "" || Object.hasOwn(MELODY_STYLES, saved.style) ? saved.style : "";
+    settings.chordStyle = Object.hasOwn(CHORD_STYLES, saved.chordStyle) ? saved.chordStyle : "";
     settings.grid = Object.hasOwn(tracks, saved.grid) ? saved.grid : "melody";
 
     return {
@@ -2288,53 +2344,98 @@ function allParts(m = melody) {
     });
 }
 
-// The melody of a bar, as steps of the key with how much each says about the chord
-function barWeights(notes, i, m) {
-    const {bar, beat} = METERS[m.meter];
+// The melody from one tick to another, as steps of the key with how much each
+// says about the chord
+function stepWeights(notes, start, end, m) {
+    const {beat} = METERS[m.meter];
 
     return notes.map(n => {
-        const from = Math.max(n.s, i * bar);
-        const long = Math.min(n.s + n.l, (i + 1) * bar) - from;
+        const from = Math.max(n.s, start);
+        const long = Math.min(n.s + n.l, end) - from;
 
         // A note on the beat says more than one between
         return {step: n.d % 7, weight: long * (from % beat === 0 ? 1.5 : 1)};
     }).filter(n => n.weight > 0);
 }
 
-// A chord for each bar, by how much of the bar's melody is in the chord
+// The style chosen for chords, or one that can be anything
+function chordStyleOf(m = melody) {
+    return {...ANY_CHORDS, ...CHORD_STYLES[m.settings.chordStyle]};
+}
+
+// The chords of a bar as they are kept, from the places where they begin. The
+// same chord twice in a row is one
+function barOf(starts, chords) {
+    return barEntry(starts.map((at, i) => ({at, chord: chords[i]})).filter((_, i) => !i || chords[i] !== chords[i - 1]));
+}
+
+// Chords by how much of the melody is in them, and changes within a bar where
+// the style has them. Of its phrases, the one that fits best is taken
 function suggestChords(m = melody) {
     const {bar} = METERS[m.meter];
     const notes = allNotes(m);
     const used = Math.ceil(Math.max(0, ...notes.map(n => n.s + n.l)) / bar);
     const chords = Array(16).fill(null);
+    const style = chordStyleOf(m);
+    let before = null;
 
-    for (let i = 0; i < used; i++) {
-        const before = i ? chords[i - 1] : null;
-        const heard = barWeights(notes, i, m);
+    for (let first = 0; first < used; first += 4) {
+        const letters = phrase => [...phrase].slice(0, used - first);
+        const tries = style.phrases.map(phrase => {
+            let last = before;
+            let score = 0;
+            const bars = letters(phrase).map((letter, j) => {
+                const starts = CHORD_BARS[letter][m.meter];
+                const found = starts.map((at, k) => {
+                    const end = starts[k + 1] ?? bar;
+                    const start = (first + j) * bar;
+                    const home = first + j === used - 1 && k === starts.length - 1;
+                    const best = bestChord(stepWeights(notes, start + at, start + end, m), last, home, m);
+                    last = best.chord;
+                    score += best.score * (end - at) / bar;
+                    return best.chord;
+                });
 
-        // A silent bar keeps the chord before it
-        if (!heard.length) {
-            chords[i] = before ?? 0;
-            continue;
-        }
+                // A change has to be worth it
+                score -= 0.15 * (starts.length - 1);
+                return {starts, found};
+            });
 
-        const whole = heard.reduce((sum, n) => sum + n.weight, 0);
-        let best = -Infinity;
+            return {bars, last, score};
+        });
+        const best = tries.reduce((a, b) => b.score > a.score ? b : a);
 
-        for (let chord = 0; chord < 7; chord++) {
-            const inside = [chord, (chord + 2) % 7, (chord + 4) % 7];
-            const fits = heard.reduce((sum, n) => sum + (inside.includes(n.step) ? n.weight : -n.weight / 2), 0);
-            const score = fits / whole + LIKED[m.scale][chord] - (chord === before ? 0.15 : 0)
-                + (i === used - 1 && chord === 0 ? 0.2 : 0);
-
-            if (score > best) {
-                best = score;
-                chords[i] = chord;
-            }
-        }
+        best.bars.forEach(({starts, found}, j) => {
+            chords[first + j] = barOf(starts, found.map(step => usualKind(step, m, style)));
+        });
+        before = best.last;
     }
 
     return chords;
+}
+
+// The plain chord that suits a part of the melody, and how well it does
+function bestChord(heard, before, home, m) {
+
+    // Where the melody is silent, the chord before goes on
+    if (!heard.length) {
+        return {chord: before ?? 0, score: 0};
+    }
+
+    const whole = heard.reduce((sum, n) => sum + n.weight, 0);
+    let best = {chord: 0, score: -Infinity};
+
+    for (let chord = 0; chord < 7; chord++) {
+        const inside = [chord, (chord + 2) % 7, (chord + 4) % 7];
+        const fits = heard.reduce((sum, n) => sum + (inside.includes(n.step) ? n.weight : -n.weight / 2), 0);
+        const score = fits / whole + LIKED[m.scale][chord] - (chord === before ? 0.15 : 0) + (home && chord === 0 ? 0.2 : 0);
+
+        if (score > best.score) {
+            best = {chord, score};
+        }
+    }
+
+    return best;
 }
 
 function pick(list) {
@@ -2354,74 +2455,115 @@ function inChord(row, chord, m = melody) {
     return KINDS[kind].steps.includes((row - step + 7) % 7);
 }
 
-// Four random chords that lead on from one another, and from the last back to
-// the first. Between two other chords, they lead on from one and to the other
-function randomPhrase(m, after = null, to = null) {
+// Some random steps of the key for chords that lead on from one another, and from
+// the last back to the first. Between two other chords, they lead on from one and
+// to the other. There may be none that do
+function randomSteps(count, m, style, after = null, to = null) {
     const follows = FOLLOWS[m.scale];
-    const from = weights => Number(pickWeighted(Object.keys(weights), step => weights[step]));
-    let steps = [];
+    const likes = style.likes[m.scale];
+    const from = weights => Number(pickWeighted(Object.keys(weights), step => weights[step] * likes[step]));
 
-    while (new Set(steps).size < 3 || !((to === null ? steps[0] : to % 7) in follows[steps[3]])) {
-        steps = [from(after === null ? STARTS[m.scale] : follows[after % 7])];
+    for (let tries = 0; tries < 200; tries++) {
+        const steps = [from(after === null ? STARTS[m.scale] : follows[after])];
 
-        while (steps.length < 4) {
+        while (steps.length < count) {
             steps.push(from(follows[steps[steps.length - 1]]));
         }
-    }
 
-    return steps.map(step => randomKind(step, m));
-}
-
-// A chord on a step of the key, of a random kind that can be made there
-function randomKind(step, m) {
-    const weights = [4, 3, 1.2, step === 4 ? 1.5 : 0.5, 1.5];
-    const kinds = KINDS.map((_, kind) => kind).filter(kind => readChord(step + 7 * kind, m).kind === kind);
-
-    return step + 7 * pickWeighted(kinds, kind => weights[kind]);
-}
-
-// A random progression as long as the melody. Four chords come back with a new
-// turn at the end, and sixteen bars have other chords in the third phrase
-function randomProgression(m) {
-    const first = randomPhrase(m);
-    const follows = FOLLOWS[m.scale];
-
-    // The same beginning, but with two other chords on the way back
-    const turns = [];
-
-    for (const a of Object.keys(follows[first[1] % 7]).map(Number)) {
-
-        for (const b of Object.keys(follows[a]).map(Number)) {
-
-            if (first[0] % 7 in follows[b] && b !== first[1] % 7 && (a !== first[2] % 7 || b !== first[3] % 7)) {
-                turns.push([a, b]);
-            }
+        if (new Set(steps).size >= Math.min(3, count) && (to ?? steps[0]) in follows[steps[count - 1]]) {
+            return steps;
         }
     }
 
-    const turn = turns.length ? pick(turns).map(step => randomKind(step, m)) : first.slice(2);
-    const second = [first[0], first[1], ...turn];
+    return null;
+}
 
-    return [...first, ...second, ...randomPhrase(m, second[3], first[0]), ...second].slice(0, m.bars);
+// The kinds of chord that can be made on a step of the key in a style
+function kindsOn(step, m, style) {
+    return KINDS.map((_, kind) => kind).filter(kind => readChord(step + 7 * kind, m).kind === kind && style.kinds[kind] > 0
+        && (kind !== 1 || !style.flat || readChord(step, m).seventh === 10));
+}
+
+// A chord on a step of the key, of a random kind
+function randomKind(step, m, style) {
+    const kinds = kindsOn(step, m, style);
+
+    return step + 7 * (kinds.length ? pickWeighted(kinds, kind => style.kinds[kind] * (kind === 3 && step === 4 ? 3 : 1)) : 0);
+}
+
+// A chord on a step of the key, of the kind that is most usual in a style
+function usualKind(step, m, style) {
+    return step + 7 * kindsOn(step, m, style).reduce((best, kind) => style.kinds[kind] > style.kinds[best] ? kind : best, 0);
+}
+
+// A random progression as long as the melody. The first phrase comes back with a
+// new turn at the end, and sixteen bars have other chords in the third phrase
+function randomProgression(m, style) {
+    const phrase = pick(style.phrases);
+    const count = letters => [...letters].reduce((sum, letter) => sum + CHORD_BARS[letter][m.meter].length, 0);
+    const kinds = steps => steps.map(step => randomKind(step, m, style));
+
+    // The chords one after the other, as the bars of a phrase
+    const inBars = (letters, chords) => {
+        let used = 0;
+
+        return [...letters].map(letter => {
+            const starts = CHORD_BARS[letter][m.meter];
+            return barOf(starts, chords.slice(used, used += starts.length));
+        });
+    };
+
+    // Without any that lead back, such as in a style with few chords, those that
+    // are at home in every key
+    const first = randomSteps(count(phrase), m, style) ?? Array.from({length: count(phrase)}, (_, i) => [0, 3, 4][i % 3]);
+    const kept = count(phrase.slice(0, 2));
+    const old = first.slice(kept);
+    const chords = kinds(first);
+    let turn = null;
+
+    // The same beginning, but with other chords on the way back
+    for (let tries = 0; tries < 10 && !turn; tries++) {
+        const steps = randomSteps(old.length, m, style, first[kept - 1], first[0]);
+        turn = steps && steps.join() !== old.join() ? steps : null;
+    }
+
+    const second = [...chords.slice(0, kept), ...turn ? kinds(turn) : chords.slice(kept)];
+    const other = pick(style.phrases);
+    const third = randomSteps(count(other), m, style, (turn ?? old).at(-1), first[0]);
+    const again = inBars(phrase, second);
+
+    return [...inBars(phrase, chords), ...again, ...third ? inBars(other, kinds(third)) : inBars(phrase, chords), ...again].slice(0, m.bars);
 }
 
 // A random progression for the melody there is: one of those that fit it best
-// out of many. Without notes any will do
+// out of many. Without notes any will do. When any style will do too, it is
+// another one each time
 function progressionFor(m = melody) {
     const notes = allNotes(m);
+    const style = {...chordStyleOf(m), ...m.settings.chordStyle ? {} : pick(Object.values(CHORD_STYLES))};
 
     if (!notes.length) {
-        return randomProgression(m);
+        return randomProgression(m, style);
     }
 
-    const heard = Array.from({length: m.bars}, (_, i) => barWeights(notes, i, m));
-    const fit = chords => heard.reduce((sum, bar, i) => bar.reduce((part, n) =>
-        part + (inChord(n.step, chords[i], m) ? n.weight : -n.weight / 2), sum), 0);
-    const tries = Array.from({length: 300}, () => randomProgression(m))
-        .filter(chords => chords.some((chord, i) => chord !== m.chords[i]))
+    const heard = new Map();
+    const heardIn = ({s, l}) => {
+        const key = s + " " + l;
+
+        if (!heard.has(key)) {
+            heard.set(key, stepWeights(notes, s, s + l, m));
+        }
+
+        return heard.get(key);
+    };
+    const fit = chords => chordParts(chords, m).reduce((sum, part) => heardIn(part).reduce((all, n) =>
+        all + (inChord(n.step, part.chord, m) ? n.weight : -n.weight / 2), sum), 0);
+    const now = JSON.stringify(m.chords.slice(0, m.bars));
+    const tries = Array.from({length: 300}, () => randomProgression(m, style))
+        .filter(chords => JSON.stringify(chords) !== now)
         .map(chords => ({chords, fits: fit(chords)}));
 
-    return pick(tries.sort((a, b) => b.fits - a.fits).slice(0, 6)).chords;
+    return tries.length ? pick(tries.sort((a, b) => b.fits - a.fits).slice(0, 6)).chords : randomProgression(m, style);
 }
 
 // The chords for a random melody. Those chosen are kept, and a progression
@@ -5959,6 +6101,8 @@ $("inspireChords").onclick = () => {
 $("noChords").onclick = () => change({chords: Array(16).fill(null)});
 $("style").append(new Option("Any style", ""), ...Object.keys(MELODY_STYLES).map(name => new Option(name, name)));
 $("style").onchange = () => changeSettings({style: $("style").value});
+$("chordStyle").append(new Option("Any chord style", ""), ...Object.keys(CHORD_STYLES).map(name => new Option(name, name)));
+$("chordStyle").onchange = () => changeSettings({chordStyle: $("chordStyle").value});
 $("quantize").onchange = () => changeSettings({quantize: Number($("quantize").value)});
 
 $("quantizeNow").onclick = () => {
@@ -6166,6 +6310,7 @@ function drawSettings() {
     $("volume").disabled = !settings.click;
     $("quantize").value = settings.quantize;
     $("style").value = settings.style;
+    $("chordStyle").value = settings.chordStyle;
     $("quantizeNow").hidden = !settings.quantize;
     $("what").value = settings.exportWhat;
     $("times").value = settings.exportTimes;
