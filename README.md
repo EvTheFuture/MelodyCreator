@@ -52,7 +52,8 @@ network you trust, and never open the port to the internet.
 - Changing the key moves the melody along and keeps its shape.
 - Click the line with the bar numbers to play from there. The arrow beside a number plays only that bar, and so does a
   long press on the line.
-- **More** has sixteenths, the octave and Clear all notes.
+- **More** has the octave, Clear all notes and **Squares**, how short a note a square is: eighths, sixteenths or
+  thirty-seconds. The drums have sixteenths or thirty-seconds.
 - Every change is saved by itself.
 - To try another version of a song, hold the mouse over it in the list and press the two squares, **Duplicate**. The copy has
   every section, track, sound and setting, and a project folder of its own. The steps for Undo and the exported files are not copied.
@@ -164,7 +165,7 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 
 - It follows the chords under the grid and keeps them. A progression shorter than the melody is repeated.
 - Without chords it makes a progression too, in the chord style. **Inspire chords** gives another one.
-- It uses the beat, the length and the squares (eighths or sixteenths) that are set.
+- It uses the beat, the length and the squares that are set. Its shortest notes are sixteenths.
 - It keeps the notes that are there and goes on after them, with their rhythm and shape. Press again for
   another way to go on, or choose **All new instead** in the message.
 - When the melody already goes on to the end, it asks whether to make it longer or replace it.
@@ -197,7 +198,7 @@ beside the notes show which key plays which note: the A row for the low octave, 
 With Loop on you can add more each time round. One Undo removes the whole recording.
 Chords are recorded at the same time, from the chord pads below.
 
-**Quantize** moves what you record to the nearest quarter, eighth or sixteenth. Off keeps your own timing.
+**Quantize** moves what you record to the nearest quarter, eighth, sixteenth or thirty-second. Off keeps your own timing.
 **Apply to all notes** quantizes the notes already there.
 
 ## Chords and arpeggio
@@ -257,7 +258,7 @@ melody plays, when they are heard instead of the chords that are there.
   has notes, the kick is more likely. Press it again for others.
 - **Edit drums** puts them on the grid, and so do the **Drums** button above it and a press on their lane. Press a square for
   a hit, again for a soft one, and once more to remove it. With a mouse, drag a hit to move it, or drag over empty squares
-  to fill them.
+  to fill them. For fast rolls, choose thirty-seconds as Squares under **More**.
 - The pattern is 1, 2, 4, 8 or 16 bars long and is repeated through the section. The repeats are seen a little weaker, and a change in
   one of them is made in all. For drums that differ from bar to bar, choose a longer pattern above the grid.
 - **Record** with the drums on the grid lets you play them with the letters beside their names, or by pressing the names.
