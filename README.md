@@ -43,6 +43,8 @@ network you trust, and never open the port to the internet.
 - Each track is one row with its volume, **M** for Mute and **S** for Solo. The arrow unfolds the rest, such as the sound
   and the Inspire buttons.
 - **More** also has Quantize and the volume of the metronome.
+- An iPhone can turn off the sound of the browser as a whole, so that a reload does not help. Press **Play** again. If it is still
+  silent, play something in another app for a moment and come back.
 - The melodies are the same as on the computer. Do not change one in both places at once, as the last change
   replaces the other. Reload the page to see what was changed elsewhere.
 

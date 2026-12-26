@@ -7015,6 +7015,9 @@ const SAFARI = navigator.vendor.startsWith("Apple");
 let audio = null;
 let speaker = null;
 
+// The sound file that wakes the sound of an iPhone
+let faint = null;
+
 // When the output was made, was last used and was last seen to move its own
 // clock, all by the clock on the wall, and where its own clock was then
 let audioMade = 0;
@@ -7104,6 +7107,49 @@ function makeAudio() {
     }
 }
 
+// A sound file that is too weak to be heard, one second of the smallest steps there are
+function faintFile() {
+    const rate = 8000;
+    const bytes = new DataView(new ArrayBuffer(44 + 2 * rate));
+    const words = {0: "RIFF", 8: "WAVE", 12: "fmt ", 36: "data"};
+
+    for (const [at, word] of Object.entries(words)) {
+        [...word].forEach((letter, i) => bytes.setUint8(Number(at) + i, letter.charCodeAt(0)));
+    }
+
+    bytes.setUint32(4, 36 + 2 * rate, true);
+
+    // The rest of the head: its length, plain numbers, one channel, the rate, bytes a second,
+    // bytes a sample and bits a sample
+    [[16, 16, 4], [20, 1, 2], [22, 1, 2], [24, rate, 4], [28, 2 * rate, 4], [32, 2, 2], [34, 16, 2], [40, 2 * rate, 4]]
+        .forEach(([at, value, size]) => size === 4 ? bytes.setUint32(at, value, true) : bytes.setUint16(at, value, true));
+
+    for (let i = 0; i < rate; i++) {
+        bytes.setInt16(44 + 2 * i, i % 2 ? 1 : -1, true);
+    }
+
+    return URL.createObjectURL(new Blob([bytes], {type: "audio/wav"}));
+}
+
+// An iPhone can turn off the sound of the browser as a whole. The output then goes on without being
+// heard, and a new one or a reload does not help, but a sound that begins in another app does. So
+// each Play begins a sound file too, which asks for the sound of the phone in the same way as a video
+function rousePhone() {
+
+    if (!SAFARI) {
+        return;
+    }
+
+    if (!faint) {
+        faint = new Audio(faintFile());
+        faint.loop = true;
+    }
+
+    // From the start, as one that plays already asks for nothing
+    faint.pause();
+    faint.play().catch(() => {});
+}
+
 // Call this before each sound. It makes a new output if the one there is may
 // be silent, but not under something that sounds, or when the browser would
 // not let a new one start as nothing was pressed. With "fresh" only one made
@@ -7124,6 +7170,10 @@ function wakeAudio(fresh = false) {
 
     if (audio.state !== "running") {
         audio.resume().catch(() => {});
+    }
+
+    if (fresh && pressed && !playing && !openMic && !humAsking) {
+        rousePhone();
     }
 
     audioUsed = performance.now();
@@ -7195,6 +7245,7 @@ document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
         letGo();
         letGoChord();
+        faint?.pause();
 
         // Nobody shall wonder why the microphone is on, out of view
         if (SAFARI && hum) {
@@ -7936,7 +7987,7 @@ function play(from = startTick, recording = false, until = null, place = -1) {
     const lead = recording ? bar : 0;
     from = recording ? from - from % bar : from;
     playing = {out, mixer: makeMixer(audio, out), from, lead, until, tick: from, first: true, place,
-        at: audio.currentTime + (SAFARI ? 0.08 : 0.15), marks: []};
+        at: audio.currentTime + 0.15, marks: []};
 
     for (const [name, gain] of Object.entries(playing.mixer)) {
         gain.gain.value = trackLevel(name);
@@ -8957,6 +9008,7 @@ async function startHum() {
     const asked = ++humTry;
     stop();
     wakeAudio(true);
+    faint?.pause();
     humAsking = true;
     drawHumButton();
     tellHum("Allow the microphone when the browser asks.");
