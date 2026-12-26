@@ -1444,6 +1444,19 @@ input[type="range"] {
         padding-inline: 4px;
     }
 
+    /* The loop and the button share a line, with the words under them */
+    #own:has(#startEmpty:not([hidden]), #followChords:not([hidden])) {
+
+        > span {
+            flex-basis: 100%;
+            order: 1;
+        }
+
+        > select, > .btn {
+            flex: 1 1 0;
+        }
+    }
+
     /* Three equal columns under the words */
     #own:has(#drumTools:not([hidden])) > span {
         flex-basis: 100%;
@@ -2078,7 +2091,8 @@ input[type="range"] {
             </div>
         </div>
 
-        <div class="line" id="own" hidden>
+        <div class="line" id="own">
+            <select class="field" id="loopBars" aria-label="Loop a part of the track" title="Play the first bars of this track again and again through the section, while the other tracks go on. A change in one of the repeats is made in all of them"></select>
             <span class="dim" id="ownText"></span>
             <button class="btn" id="startEmpty" title="Take away the notes made from the chords, to draw this track from nothing">Start empty</button>
             <button class="btn" id="followChords" title="Let this track make its notes from the chords again">Follow the chords</button>
@@ -2901,12 +2915,12 @@ function clamp(value, low, high) {
 
 function freshTracks() {
     return {
-        melody: {on: true, volume: 90, synth: clone(PRESETS["Voice"]), name: ""},
-        chords: {on: true, volume: 60, synth: clone(PRESETS["Soft pad"]), name: "", octave: 0, drawn: null},
+        melody: {on: true, volume: 90, synth: clone(PRESETS["Voice"]), name: "", loop: 0},
+        chords: {on: true, volume: 60, synth: clone(PRESETS["Soft pad"]), name: "", octave: 0, drawn: null, loop: 0},
         arp: {on: false, volume: 60, pattern: "up", rate: 2, length: 0, synth: clone(PRESETS["Pluck"]), name: "",
-            octave: 0, follows: "chords", drawn: null},
+            octave: 0, follows: "chords", drawn: null, loop: 0},
         bass: {on: false, volume: 80, pattern: "Pop", synth: clone(PRESETS["Finger bass"]), name: "", octave: 0, follows: "chords",
-            drawn: null},
+            drawn: null, loop: 0},
     };
 }
 
@@ -3130,6 +3144,186 @@ function heardChords(name, m = melody) {
     return chordParts(chordsOf(name, m), m).filter(part => part.chord !== null);
 }
 
+/* ------------------------------------------------------------ the loop of a track */
+
+// How many bars of a track can be played again and again through the section. With 0 it has
+// all bars of its own. The notes and chords are kept for every bar, as in any other track,
+// and each change is made in all the repeats. So all that plays, shows, copies or exports
+// notes need not know of loops
+const LOOP_LENGTHS = [0, 1, 2, 4, 8];
+
+// The bars that a track loops, or 0 when the section is no longer than that
+function loopOf(name, m = melody) {
+    const loop = m.tracks[name]?.loop ?? 0;
+    return loop < m.bars ? loop : 0;
+}
+
+// The melody as if it were only as long as the loop of a track
+function loopView(name, m = melody) {
+    const loop = loopOf(name, m);
+    return loop ? {...m, bars: loop} : m;
+}
+
+// The notes of the first bars again and again, up to the end of the section
+function repeated(notes, loop, m = melody) {
+    const long = loop * METERS[m.meter].bar;
+    const end = totalTicks(m);
+
+    if (!loop || long >= end) {
+        return notes;
+    }
+
+    const first = notes.filter(n => n.s < long).map(n => ({...n, l: Math.min(n.l, long - n.s)}));
+    return Array.from({length: Math.ceil(end / long)}, (_, i) => first.map(n => ({...n, s: n.s + i * long}))).flat()
+        .filter(n => n.s < end).map(n => ({...n, l: Math.min(n.l, end - n.s)}));
+}
+
+function repeatedChords(chords, loop, m = melody) {
+    return loop && loop < m.bars ? chords.map((entry, i) => i < m.bars ? chords[i % loop] : entry) : chords;
+}
+
+// Whether notes are the same in every repeat of a loop
+function isRepeated(notes, loop, m = melody) {
+    const plain = list => JSON.stringify(list.map(({d, s, l}) => [s, d, l]).sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+    return plain(heardNotes(m, notes)) === plain(repeated(notes, loop, m));
+}
+
+function isRepeatedChords(chords, loop, m = melody) {
+    return JSON.stringify(chords) === JSON.stringify(repeatedChords(chords, loop, m));
+}
+
+// The notes of a looped track after some were changed in any of its repeats: what was taken
+// away or put there is so in all of them. A note ends with the loop at the latest
+function loopedNotes(before, after, loop, m = melody) {
+    const long = loop * METERS[m.meter].bar;
+
+    if (!loop || loop >= m.bars || isRepeated(after, loop, m)) {
+        return repeated(after, loop, m);
+    }
+
+    const key = n => [n.d, n.s, n.l].join();
+    const [old, now] = [before, after].map(notes => new Set(notes.map(key)));
+    const gone = before.filter(n => !now.has(key(n)));
+    const first = repeated(before, loop, m).filter(n => n.s < long && !gone.some(g => g.d === n.d && g.s % long === n.s));
+    const pattern = after.filter(n => !old.has(key(n))).sort(byPlace).map(n => ({...n, s: n.s % long, l: Math.min(n.l, long - n.s % long)}))
+        .reduce((all, n) => withTrackNote(all, n), first);
+    return repeated(pattern, loop, m);
+}
+
+// The same for chords. The first repeat that was changed is what all of them become. A
+// chord that was only made longer than the loop still ends with it
+function loopedChords(before, after, loop, m = melody) {
+
+    if (!loop || loop >= m.bars || isRepeatedChords(after, loop, m)) {
+        return after;
+    }
+
+    const held = after.map((entry, i) => i % loop === 0 && Array.isArray(entry) && entry[0].tied);
+    const differs = i => JSON.stringify(after[i]) !== JSON.stringify(before[i]);
+    const at = Array.from({length: m.bars}, (_, i) => i).find(i => differs(i) && !held[i]);
+
+    if (at === undefined) {
+        return repeatedChords(before, loop, m);
+    }
+
+    const from = Math.floor(at / loop) * loop;
+    const pattern = Array.from({length: loop}, (_, i) => after[from + i] ?? null);
+
+    // What was held over from the repeat before is as it was
+    if (held[from]) {
+        pattern[0] = before[from];
+    }
+
+    return repeatedChords(after.map((entry, i) => i < loop ? pattern[i] : entry), loop, m);
+}
+
+// The chords a track has of its own under the grid, or null
+function ownChords(name, m = melody) {
+
+    if (kindOf(name) !== "chords") {
+        return null;
+    }
+
+    return name === "chords" ? m.chords : m.tracks[name].chords;
+}
+
+// The notes a track has of its own, or null for one that makes them from the chords
+function ownNotes(name, m = melody) {
+    return isDrawn(name, m) || kindOf(name) === "melody" ? notesOf(name, m) : null;
+}
+
+// The melody with other notes, chords or loop in a track, whatever kind it is
+function withOwn(m, name, {notes, chords, ...track}) {
+    const first = name === "melody" && notes ? {notes} : name === "chords" && chords ? {chords} : {};
+    const inTrack = {...notes && name !== "melody" ? {[kindOf(name) === "melody" ? "notes" : "drawn"]: notes} : {},
+        ...chords && name !== "chords" ? {chords} : {}, ...track};
+    return {...m, ...first, tracks: {...m.tracks, [name]: {...m.tracks[name], ...inTrack}}};
+}
+
+// The melody after a change, with the chords of looped tracks the same in every repeat
+function withLoopedChords(before, after) {
+
+    for (const name of tracksOf("chords", after).filter(name => loopOf(name, after))) {
+        const {loop} = after.tracks[name];
+        const chords = ownChords(name, after);
+        const old = before.tracks[name] && ownChords(name, before);
+        const same = old && before.bars === after.bars && before.tracks[name].loop === loop;
+
+        if (chords && !isRepeatedChords(chords, loop, after)) {
+            after = withOwn(after, name, {chords: same ? loopedChords(old, chords, loop, after) : repeatedChords(chords, loop, after)});
+        }
+    }
+
+    return after;
+}
+
+// And their notes. What was changed is told from how they were asked to be, as they
+// may have followed a chord since
+function withLoopedNotes(before, asked, after) {
+
+    for (const name of Object.keys(after.tracks).filter(name => loopOf(name, after))) {
+        const {loop} = after.tracks[name];
+        const notes = ownNotes(name, after);
+        const same = before.tracks[name]?.loop === loop && before.bars === after.bars && before.meter === after.meter;
+        const old = same ? notesOf(name, before) : null;
+
+        if (!notes || isRepeated(notes, loop, after) && notes.every(n => n.s < totalTicks(after))) {
+            continue;
+        }
+
+        const edited = old && JSON.stringify(ownNotes(name, before)) !== JSON.stringify(ownNotes(name, asked));
+        after = withOwn(after, name, {notes: edited ? loopedNotes(old, notes, loop, after) : repeated(notes, loop, after)});
+    }
+
+    return after;
+}
+
+// A section that was made in another way, such as by Auto arrange, may not have its loops
+// all the way. Those tracks go on without one
+function trueLoops(m) {
+
+    for (const name of Object.keys(m.tracks).filter(name => loopOf(name, m))) {
+        const {loop} = m.tracks[name];
+        const notes = ownNotes(name, m);
+        const chords = ownChords(name, m);
+
+        if (notes && !isRepeated(notes, loop, m) || chords && !isRepeatedChords(chords, loop, m)) {
+            m = withOwn(m, name, {loop: 0});
+        }
+    }
+
+    return m;
+}
+
+// The melody with a loop that is as long as it needs to be for the notes and chords there,
+// or none. For a change that is to be heard in one place only
+function withRoomyLoop(m, name) {
+    const {loop} = m.tracks[name];
+    const [notes, chords] = [ownNotes(name, m), ownChords(name, m)];
+    const fits = bars => bars >= loop && bars < m.bars && (!notes || isRepeated(notes, bars, m)) && (!chords || isRepeatedChords(chords, bars, m));
+    return loopOf(name, m) ? withOwn(m, name, {loop: LOOP_LENGTHS.find(bars => bars && fits(bars)) ?? 0}) : m;
+}
+
 /* ------------------------------------------------------------ the sections of a song */
 
 // A melody has sections, such as a verse and a chorus. The open one is the melody
@@ -3144,8 +3338,8 @@ const MOST_PLACES = 40;
 const FIRST_SECTION = "1";
 
 // What each section has of its own in a track of each kind
-const OWN_IN_TRACK = {melody: ["on", "notes", "octave"], chords: ["on", "chords", "drawn"],
-    arp: ["on", "pattern", "rate", "length", "drawn"], bass: ["on", "pattern", "drawn"]};
+const OWN_IN_TRACK = {melody: ["on", "notes", "octave", "loop"], chords: ["on", "chords", "drawn", "loop"],
+    arp: ["on", "pattern", "rate", "length", "drawn", "loop"], bass: ["on", "pattern", "drawn", "loop"]};
 
 function contentOf(m) {
     const {bars, step, octave, notes, chords, drums, rise} = m;
@@ -3162,8 +3356,8 @@ function withContent(m, content) {
     const {bars = 8, step = 2, octave = 0, notes = [], chords = Array(16).fill(null), rise = false, drums, tracks} = content ?? {};
     const nothing = {melody: {on: true, notes: [], octave: 0}, chords: {on: true, chords: null}, arp: {on: true}, bass: {on: true}};
 
-    // A section from before tracks could have notes of their own has none
-    const inTrack = name => ({...kindOf(name) === "melody" ? {} : {drawn: null},
+    // A section from before tracks could have notes of their own, or a loop, has none
+    const inTrack = name => ({loop: 0, ...kindOf(name) === "melody" ? {} : {drawn: null},
         ...tracks?.[name] ?? (ADDED.test(name) ? nothing[kindOf(name)] : {on: true})});
 
     return {...m, bars, step, octave, notes, chords, rise, drums: {...m.drums, ...drums},
@@ -3328,6 +3522,7 @@ function readMelody(raw) {
         track.volume = whole(saved.volume, 5, 100, track.volume);
         track.synth = readSynth(saved.synth, track.synth);
         track.name = typeof saved.name === "string" ? saved.name.trim().slice(0, 30) : "";
+        track.loop = LOOP_LENGTHS.includes(saved.loop) ? saved.loop : 0;
 
         if (kind === "arp") {
             track.pattern = Object.hasOwn(PATTERNS, saved.pattern) ? saved.pattern : track.pattern;
@@ -3403,7 +3598,7 @@ function readMelody(raw) {
         updated: whole(raw.updated, 0, Number.MAX_SAFE_INTEGER, 0),
     };
 
-    return {...m, ...readSections(raw, m)};
+    return trueLoops({...m, ...readSections(raw, m)});
 }
 
 function totalTicks(m = melody) {
@@ -3566,9 +3761,14 @@ function bassPitches(name, i, chord, m) {
 }
 
 // What a track makes from the chords, as pitches: the chords with a low note under
-// them, and the arpeggios and basses
+// them, and the arpeggios and basses. A loop is made from the chords of its own bars
 function madeParts(name, m = melody, basses = bassTimes(m)) {
     const kind = kindOf(name);
+    const loop = loopOf(name, m);
+
+    if (loop) {
+        return repeated(madeParts(name, loopView(name, m), basses), loop, m);
+    }
 
     if (kind === "bass") {
         return Array.from({length: m.bars}, (_, i) => bassLine(name, i, m)).flat();
@@ -3590,7 +3790,8 @@ function madeParts(name, m = melody, basses = bassTimes(m)) {
 // Where a bass is heard, as the chords leave the low notes to it there
 function bassTimes(m = melody) {
     return tracksOf("bass", m).filter(name => m.tracks[name].on)
-        .flatMap(name => isDrawn(name, m) ? heardNotes(m, m.tracks[name].drawn) : heardChords(name, m));
+        .flatMap(name => isDrawn(name, m) ? heardNotes(m, m.tracks[name].drawn)
+            : repeated(heardChords(name, loopView(name, m)), loopOf(name, m), m));
 }
 
 // The same as notes on the grid
@@ -3634,12 +3835,19 @@ function remade(name, notes, spans, m) {
 // their own. A chord that is another now has its notes made anew, and the rest of the
 // chords keep theirs. Bars that are added begin with what the track makes from the chords
 function followed(before, after) {
-    const end = Math.min(totalTicks(before), totalTicks(after));
-    const tracks = {...after.tracks};
 
     if (before.section !== after.section) {
-        return after;
+        const sections = after.sections.map(s => {
+            const view = s.content && withContent(after, s.content);
+            const sound = view && trueLoops(view);
+            return sound === view ? s : {...s, content: contentOf(sound)};
+        });
+        return trueLoops({...after, sections});
     }
+
+    after = withLoopedChords(before, after);
+    const end = Math.min(totalTicks(before), totalTicks(after));
+    const tracks = {...after.tracks};
 
     for (const name of Object.keys(tracks).filter(name => tracks[name].drawn && before.tracks[name])) {
         const {drawn} = tracks[name];
@@ -3667,7 +3875,7 @@ function followed(before, after) {
         tracks[name] = {...tracks[name], drawn: remade(name, drawn, spans, after)};
     }
 
-    return {...after, tracks};
+    return withLoopedNotes(before, after, {...after, tracks});
 }
 
 // The melody from one tick to another, as steps of the key with how much each
@@ -4084,7 +4292,7 @@ function restOfBar(from, m) {
 function inspiredNotes(chords, m = melody) {
     const {bar, beat} = METERS[m.meter];
     const from = goOnFrom(m);
-    const form = {4: "A", 8: "AA", 16: "AABA"}[m.bars];
+    const form = {8: "AA", 16: "AABA"}[m.bars] ?? "A";
     const style = styleOf(m);
     const {near, far, same, between} = style;
     const themes = {};
@@ -4791,7 +4999,7 @@ function stepName({section, was = FIRST_SECTION, ...parts}) {
 
     const words = {title: "name", root: "key", scale: "key", tempo: "tempo", meter: "beat", bars: "length",
         step: "squares", octave: "octave", notes: "notes", chords: "chords", drums: "drums", rise: "riser", sections: "sections", song: "song order"};
-    const inTrack = {on: "on or off", rate: "speed", synth: "sound", follows: "chords", drawn: "notes"};
+    const inTrack = {on: "on or off", rate: "speed", synth: "sound", follows: "chords", drawn: "notes", loop: "loop"};
 
     // That a section is one's own from now on is no change to tell about
     const told = s => s.map(({id, name}) => [id, name]).join();
@@ -5338,11 +5546,11 @@ function drawTabs() {
     const follows = !drums && kindOf(shown) !== "melody";
     const drawn = follows && isDrawn(shown);
     const any = follows && notesOf().length > 0;
-    $("own").hidden = !follows && !drums;
     $("drumTools").hidden = !drums;
     drawRefine(drums || follows);
     $("startEmpty").hidden = drawn || !any;
     $("followChords").hidden = !drawn;
+    $("loopBars").hidden = drums;
 
     if (drums) {
         const {bars} = melody.drums;
@@ -5358,13 +5566,19 @@ function drawTabs() {
         .map(([name, octaves]) => `${soundName(name)} ${Math.abs(octaves)} ${octaves > 0 ? "up" : "down"}`).join(", ");
     const moved = far && `Octaves moved to fit: ${far}.`;
 
+    // Longer than the section, it has no effect until the section is longer
+    const {loop} = melody.tracks[shown];
+    $("loopBars").replaceChildren(...LOOP_LENGTHS.filter(bars => bars < melody.bars || bars === loop)
+        .map(bars => new Option(bars ? `Loop ${bars} ${bars === 1 ? "bar" : "bars"}` : "No loop", bars)));
+    $("loopBars").value = loop;
+    const looped = loopOf(shown) ? "The repeats change together. " : "";
+
     if (!follows) {
-        $("own").hidden = !moved;
-        $("ownText").textContent = moved;
+        $("ownText").textContent = looped + moved;
         return;
     }
 
-    $("ownText").textContent = (moved && moved + " ") + (drawn ? "Your own notes." + (kindOf(shown) === "chords" ? " A chord you change gets new ones." : "")
+    $("ownText").textContent = looped + (moved && moved + " ") + (drawn ? "Your own notes." + (kindOf(shown) === "chords" ? " A chord you change gets new ones." : "")
         : any ? "Made from the chords. Change a note to make them your own." : "Draw notes here, or choose chords under the grid.");
 }
 
@@ -6183,6 +6397,7 @@ function drawNotes(notes) {
     const focused = document.activeElement.classList.contains("note") ? document.activeElement.dataset : null;
 
     const drums = gridTrack() === "drums";
+    const again = loopOf(gridTrack()) * METERS[melody.meter].bar || Infinity;
 
     $("notes").replaceChildren(...(drums ? notes : heardNotes(melody, notes)).map(n => {
         const e = document.createElement("div");
@@ -6205,6 +6420,7 @@ function drawNotes(notes) {
             e.classList.toggle("soft", n.soft);
             e.classList.toggle("again", n.again);
         } else {
+            e.classList.toggle("again", n.s >= again);
             e.append(document.createElement("i"));
         }
 
@@ -6322,6 +6538,11 @@ function placeOf(e) {
     };
 }
 
+// The notes of the track on the grid while one is dragged, with the change in every repeat
+function inEveryRepeat(notes) {
+    return loopedNotes(notesOf(), notes, loopOf(gridTrack()));
+}
+
 // The longest a note may be before it meets the next one on its row, or the end
 function room(others, start, row) {
     return Math.min(totalTicks(), ...others.filter(o => o.d === row && o.s > start).map(o => o.s)) - start;
@@ -6400,7 +6621,7 @@ $("grid").addEventListener("pointerdown", e => {
         const start = square * melody.step;
         const note = {d: row, s: start, l: Math.min(melody.step, room(notesOf(), start, row))};
         drag = {kind: "new", note, others: notesOf(), now: note};
-        drawNotes(withTrackNote(drag.others, note));
+        drawNotes(inEveryRepeat(withTrackNote(drag.others, note)));
         hearIfQuiet(row);
     }
 
@@ -6456,7 +6677,7 @@ $("grid").addEventListener("pointermove", e => {
     }
 
     if (JSON.stringify(before) !== JSON.stringify(drag.now)) {
-        drawNotes(withTrackNote(others, drag.now));
+        drawNotes(inEveryRepeat(withTrackNote(others, drag.now)));
 
         if (before.d !== drag.now.d) {
             hearIfQuiet(drag.now.d);
@@ -6696,16 +6917,6 @@ function isWholeBars(from, to) {
     return from % bar === 0 && to % bar === 0;
 }
 
-// The chords a track has of its own under the grid, or null
-function ownChords(name, m = melody) {
-
-    if (kindOf(name) !== "chords") {
-        return null;
-    }
-
-    return name === "chords" ? m.chords : m.tracks[name].chords;
-}
-
 // What is in an area, from where it begins. The chords under the grid come along with
 // the notes of their track, when the area has all of them and is made of whole beats
 function takenFrom(where) {
@@ -6782,26 +6993,23 @@ function rowIn(name, row) {
 }
 
 // The melody with other notes in a track. One that makes its notes from the chords
-// goes on with that if they come out the same
+// goes on with that if they come out the same. A loop becomes longer when it needs to be,
+// so that nothing else changes
 function withTrackNotes(m, name, notes) {
     const plain = list => JSON.stringify(list.map(({d, s, l}) => [s, d, l]).sort((a, b) => a[0] - b[0] || a[1] - b[1]));
 
-    if (name === "melody") {
-        return {...m, notes};
+    if (kindOf(name) === "melody") {
+        return withRoomyLoop(withOwn(m, name, {notes}), name);
     }
 
     const track = m.tracks[name];
-
-    if (kindOf(name) === "melody") {
-        return {...m, tracks: {...m.tracks, [name]: {...track, notes}}};
-    }
 
     if (!isDrawn(name, m) && plain(notes) === plain(notesOf(name, m))) {
         return m;
     }
 
     // Turned on with its first own notes, or they would not be heard
-    return {...m, tracks: {...m.tracks, [name]: {...track, drawn: notes, on: track.on || !isDrawn(name, m)}}};
+    return withRoomyLoop(withOwn(m, name, {notes, on: track.on || !isDrawn(name, m)}), name);
 }
 
 // The melody with other hits in an area. When that would be heard in more places, as the
@@ -6869,7 +7077,13 @@ function withPasted(copy, at) {
 // Make it a change, of only what can differ
 function changeArea({notes, chords, drums, tracks}) {
     const {bars} = melody.drums;
+    const loops = Object.keys(melody.tracks).filter(name => loopOf(name) && tracks[name].loop !== melody.tracks[name].loop);
     change({notes, chords, drums, tracks});
+
+    if (loops.length) {
+        toast(loops.map(name => trackName(name) + (loopOf(name) ? ` loops ${loopOf(name)} bars` : " has no loop")).join(" and ")
+            + " now, so that only this place changed.");
+    }
 
     if (drums.bars !== bars) {
         toast(`The drum pattern is ${drums.bars} bars long now, so that only this place changed.`);
@@ -8704,11 +8918,15 @@ function recordNote({row, start}) {
         s = 0;
     }
 
-    const l = Math.min(end - s, Math.max(quantizeTo || 0.5, quantized(long, to)));
+    // In a loop it is heard the next time round, and ends with the loop
+    const loop = loopOf(take.track);
+    const round = loop * METERS[melody.meter].bar || end;
+    const l = Math.min(end - s, round - s % round, Math.max(quantizeTo || 0.5, quantized(long, to)));
+    const old = notesOf(take.track);
     take.fresh.add(s + ":" + pitchOf(take.track, row));
-    const others = madeRoom(notesOf(take.track), begun, s, o => take.played.get(o.s + ":" + o.d));
+    const others = madeRoom(old, begun, s, o => take.played.get(o.s + ":" + o.d));
     take.played.set(s + ":" + row, {s: begun, end: begun + long});
-    melody = {...melody, ...trackParts({notes: withTrackNote(others, {d: row, s, l})}, take.track)};
+    melody = {...melody, ...trackParts({notes: loopedNotes(old, withTrackNote(others, {d: row, s, l}), loop)}, take.track)};
     drawNotes(notesOf(take.track));
 
     // More notes at a time may need more headroom
@@ -9485,7 +9703,20 @@ function finishHum({heard, wall}) {
         ...n.s < area.from ? [{...n, l: area.from - n.s}] : [],
         ...n.s + n.l > area.to ? [{...n, s: area.to, l: n.s + n.l - area.to}] : []]);
     const moved = Math.round(shift);
-    change(trackParts({notes: [...kept, ...placed].sort(byPlace)}, track));
+
+    // Longer than the loop of the track, it needs a longer one, or none
+    const {bar} = METERS[melody.meter];
+    const old = loopOf(track);
+    const loop = LOOP_LENGTHS.find(bars => bars >= old && bars < melody.bars && Math.floor(area.from / bars / bar) === Math.ceil(area.to / bars / bar) - 1) ?? 0;
+    const all = [...kept, ...placed].sort(byPlace);
+
+    if (old) {
+        const {on} = melody.tracks[track];
+        change(withOwn(melody, track, {notes: loopedNotes(notesOf(track), all, loop), loop, on: on || !ownNotes(track)}));
+    } else {
+        change(trackParts({notes: all}, track));
+    }
+
     toast(`${placed.length} ${placed.length === 1 ? "note" : "notes"} on ${trackName(track)}`
         + (moved ? `, moved ${Math.abs(moved)} ${Math.abs(moved) === 1 ? "semitone" : "semitones"} ${moved > 0 ? "up" : "down"} to fit ${keyName()}` : "")
         + ". Press Play to hear them" + (kindOf(track) === "melody" ? ", or Refine to make them more melodic." : "."));
@@ -9586,7 +9817,7 @@ function writeChord(rec, to) {
 
     const {name, chord, base, s} = rec;
     const track = {...melody.tracks[name], on: true};
-    const chords = entriesOf(withBlock(chordBlocks(base), {s, l: to - s, chord}), base);
+    const chords = loopedChords(base, entriesOf(withBlock(chordBlocks(base), {s, l: to - s, chord}), base), loopOf(name));
     rec.to = to;
     take.freshChords.add(s);
 
@@ -11030,7 +11261,7 @@ function emptyContent(m = melody) {
     const content = contentOf(m);
     const tracks = Object.fromEntries(Object.entries(content.tracks).map(([name, track]) =>
         [name, {...track, ...track.notes ? {notes: []} : {}, ...Object.hasOwn(track, "chords") ? {chords: null} : {},
-            ...Object.hasOwn(track, "drawn") ? {drawn: null} : {}}]));
+            ...Object.hasOwn(track, "drawn") ? {drawn: null} : {}, loop: 0}]));
 
     return {...content, notes: [], chords: Array(16).fill(null), rise: false, drums: {...content.drums, hits: {}}, tracks};
 }
@@ -11078,6 +11309,13 @@ function inspiredContent(kind, m = melody) {
         }
 
         const cut = withDrawn({...empty, bars, chords, drums: {...drums, on: false}}, m, /outro/i.test(kind));
+
+        // What loops goes on with that, but not when it is to come home
+        if (/intro/i.test(kind)) {
+            cut.tracks = Object.fromEntries(Object.entries(cut.tracks).map(([name, track]) =>
+                [name, kindOf(name) === "melody" ? track : {...track, loop: m.tracks[name].loop}]));
+        }
+
         return turn(cut, {melody: false, chords: true, arp: true, bass: false});
     }
 
@@ -11448,7 +11686,10 @@ function partContent(part, m) {
         }
 
         return [name, {...next, ...kind === "melody" ? {} : {drawn: null}, ...kind === "arp" ? part.arp : {},
-            ...kind === "bass" && part.bass ? {pattern: part.bass} : {}}];
+            ...kind === "bass" && part.bass ? {pattern: part.bass} : {},
+
+            // Where the chords are to lead on or come home, it follows them all the way
+            ...part.chords && kind !== "melody" ? {loop: 0} : {}}];
     }));
 
     // Notes of one's own are kept, but not where the part has one chord all the way or another pattern
@@ -11801,6 +12042,30 @@ $("followChords").onclick = () => {
     toast(trackName(gridTrack()) + " follows the chords again. Undo brings your notes back.");
 };
 
+// The notes and chords that a track had before it got a loop, by what it became. Another
+// length then begins from all of them, and not from what the first one left
+const unlooped = new Map();
+
+function unloopedKey(name) {
+    return JSON.stringify([melody.id, melody.section, melody.bars, melody.meter, name, ownNotes(name), ownChords(name)]);
+}
+
+// Loop the first bars of the track on the grid, or have all of its bars again
+$("loopBars").onchange = () => {
+    const loop = Number($("loopBars").value);
+    const name = gridTrack();
+
+    if (take) {
+        stop();
+    }
+
+    // What it has now, when it was changed since
+    const from = unlooped.get(unloopedKey(name)) ?? {notes: ownNotes(name), chords: ownChords(name)};
+    const {notes, chords, tracks} = withOwn(melody, name, {...from, loop});
+    change({notes, chords, tracks});
+    unlooped.set(unloopedKey(name), from);
+};
+
 // The notes that each random melody went on from, by the melody it became.
 // Pressing again then tries another way on from the same notes
 const inspired = new Map();
@@ -11810,21 +12075,24 @@ function inspiredKey(m = melody) {
 }
 
 // Go on from some notes with a random melody, or make a whole one from none
-function inspire(started, bars = melody.bars) {
+function inspire(started, bars = melody.bars, loop = melody.tracks[gridTrack()].loop) {
     const step = styleStep();
-    const m = {...melody, bars, step, ...trackParts({notes: started})};
-    const chords = inspiredChords(m);
     const {id} = melody;
     const track = gridTrack();
+    const whole = {...melody, bars, step, tracks: {...melody.tracks, [track]: {...melody.tracks[track], loop}}};
+    const all = withOwn(whole, track, {notes: started});
+
+    // Of a loop, only its own bars are made
+    const m = loopView(track, all);
+    const chords = hasChords(all.chords, all) ? inspiredChords(all) : repeatedChords(inspiredChords(m), loopOf(track, all), all);
 
     // Not worth a message when it was random from the first note
     const replaced = !started.length && notesOf().length > 0 && inspired.get(inspiredKey())?.length !== 0;
 
     // Turned on, or nothing new would be heard
-    const parts = trackParts({notes: inspiredNotes(chords, m)});
-    const tracks = parts.tracks ?? melody.tracks;
+    const {notes, tracks} = withOwn(all, track, {notes: repeated(inspiredNotes(chords, m), loop, all), on: true});
     letBeHeard(track);
-    change({bars, step, chords, ...parts, tracks: {...tracks, [track]: {...tracks[track], on: true}}});
+    change({bars, step, chords, notes, tracks});
     inspired.set(inspiredKey(), started);
     startTick = 0;
     play();
@@ -11918,7 +12186,10 @@ function refine() {
 
     // As with Inspire me, some styles have notes too short for an eighth
     const step = style && MELODY_STYLES[style].fine ? Math.min(1, melody.step) : melody.step;
-    const m = {...melody, step, ...trackParts({notes: from})};
+
+    // Of a loop, only its own bars are refined, and then heard in every repeat
+    const loop = loopOf(track);
+    const m = loopView(track, {...melody, step, ...trackParts({notes: from})});
 
     if (!heardNotes(m).length) {
         toast("There is no melody to refine yet. Draw one, hum it, or press Inspire.");
@@ -11929,7 +12200,8 @@ function refine() {
     const isNew = made => ![now, JSON.stringify([...from].sort(byPlace))].includes(JSON.stringify([...made.notes].sort(byPlace)));
 
     // Rather one that adds or takes away a note than one that only moves some
-    const others = Array.from({length: 30}, () => refinedNotes(m, {only, style})).filter(isNew);
+    const others = Array.from({length: 30}, () => refinedNotes(m, {only: loop && only !== null ? only % loop : only, style}))
+        .map(made => ({...made, notes: repeated(made.notes, loop)})).filter(isNew);
     const made = others.find(({added, removed}) => added || removed) ?? others[0];
 
     if (!made) {
@@ -11977,20 +12249,31 @@ $("inspire").onclick = () => {
 
     const started = inspired.get(inspiredKey()) ?? notesOf();
 
-    if (goOnFrom({...melody, ...trackParts({notes: started})}) < totalTicks()) {
+    const m = loopView(gridTrack(), {...melody, ...trackParts({notes: started})});
+
+    if (goOnFrom(m) < totalTicks(m)) {
         inspire(started);
         return;
     }
 
-    // No room to go on, so ask
-    $("askLonger").hidden = melody.bars >= 16;
-    $("askLonger").textContent = `Make it ${melody.bars * 2} bars and go on`;
+    // No room to go on, so ask. A loop becomes longer first, and not the section
+    $("askLonger").hidden = melody.bars >= 16 && m.bars === melody.bars;
+    $("askLonger").textContent = `Make ${m.bars < melody.bars ? "the loop" : "it"} ${m.bars * 2} bars and go on`;
     $("ask").showModal();
 };
 
 $("askLonger").onclick = () => {
     $("ask").close();
-    inspire(notesOf(), melody.bars * 2);
+    const loop = loopOf(gridTrack());
+
+    if (!loop) {
+        inspire(notesOf(), melody.bars * 2);
+        return;
+    }
+
+    // As long as the section it is no loop any more
+    const {bar} = METERS[melody.meter];
+    inspire(notesOf().filter(n => n.s < loop * bar), melody.bars, loop * 2 < melody.bars ? loop * 2 : 0);
 };
 
 $("askNew").onclick = () => {

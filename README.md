@@ -100,6 +100,20 @@ Chords, arpeggios, basses and drums can be drawn and changed on the grid, the sa
   Arpeggios and basses with notes of their own keep all of them.
 - Each section has its own notes on every track.
 
+## Loop a part of a track
+
+A track does not need music in every bar. **No loop**, above the grid, is a list where you choose how many bars the track on the
+grid has before it begins again: 1, 2, 4 or 8. The other tracks go on as they are, so a bass of one bar can go under a melody of eight.
+
+- The first bars are what is repeated. The repeats are seen a little weaker, and a change in one of them is made in all.
+- They are heard in **Play**, **Play song** and the export, and each section has its own loops.
+- **No loop** gives the track all its bars again. The notes that were there before come back, if you have not changed any since.
+- An arpeggio or a bass made from the chords plays the chords of its own first bars all the way. The **Chords** track loops the
+  chords under the grid too, so what follows them does the same.
+- **Record** in a loop adds to it each time round. **Inspire me** and **Refine** make only as many bars as the loop has.
+- What you do with **Select** changes only that place. The loop then becomes longer, or ends, and a message says so.
+- The drums have their own list for the same thing, the length of the pattern.
+
 ## Copy and paste an area
 
 **Select**, beside Solo above the grid, is for copying a part of the music to another place.
