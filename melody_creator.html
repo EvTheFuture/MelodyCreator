@@ -1119,6 +1119,8 @@ input[type="range"] {
 }
 
 #toast button {
+    flex: none;
+    white-space: nowrap;
     background: none;
     border: 0;
     color: var(--copper);
@@ -8338,8 +8340,9 @@ function drawHum() {
     $("humLevel").hidden = !hum;
 
     if (!hum) {
-        $("humText").textContent = !able ? "The browser gives the microphone only to pages on this computer and to https. "
-                + "Start the program with --https too, and open the https address it prints."
+        $("humText").textContent = !able && isSecureContext ? "This browser has no microphone for the page."
+            : !able ? "The microphone needs an https address, and this page is open with http. "
+                + "On the computer, start the program with --https added, and open the https address it prints."
             : drums ? "Choose a track with notes above the grid, as drums can't be hummed."
             : `Becomes notes in ${keyName()} on ${trackName(gridTrack())}, after one bar of clicks.`
                 + (melody.settings.humMusic ? " Use headphones, or the microphone hears the music too." : "");
@@ -10786,11 +10789,7 @@ $("record").onclick = () => {
 
     if (fingers.matches) {
         toast("After the clicks, play on the names of the notes, to the left of the grid"
-            + ($("padPanel").hidden ? ". Open Chord pads to play chords." : ", or on the chord pads."),
-        "Hum instead", () => {
-            stop();
-            showHum(true);
-        });
+            + ($("padPanel").hidden ? ". Open Chord pads to play chords." : ", or on the chord pads."));
     }
 };
 
