@@ -2029,8 +2029,6 @@ input[type="range"] {
         <div class="line" id="humPanel" role="group" aria-label="Humming" hidden>
             <strong id="humText" role="status"></strong>
             <meter id="humLevel" min="0" max="1" aria-label="How loud the microphone hears you" hidden></meter>
-            <button class="btn" id="humSecure" hidden>Open the https page</button>
-            <button class="btn" id="closeHum" hidden>Close</button>
         </div>
 
         <div id="board">
@@ -2070,7 +2068,7 @@ input[type="range"] {
                 <button class="btn main" id="play" title="Play or stop (Space)">Play</button>
                 <button class="btn" id="inspire" title="A random melody in this key that follows the chords. Goes on from the notes you have. Without chords it picks those too">Inspire<span class="large"> me</span></button>
                 <button class="btn" id="record" title="One bar of clicks, then play with the letters shown beside the notes, press the names of the notes, or play on the chord pads">Record</button>
-                <button class="btn" id="humButton" title="Hum a melody into the microphone after one bar of clicks, and get it as notes on the track above"><span class="large">Hum a melody</span><span class="small">Hum</span></button>
+                <button class="btn" id="humButton" title="Hum a melody into the microphone after one bar of clicks, and get it as notes on the track above"><span class="large">Hum a melody</span><span class="small" id="humWord">Hum</span></button>
                 <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
                 <div id="beats" aria-hidden="true"></div>
             </div>
@@ -6711,14 +6709,15 @@ function audioIsDoubtful() {
         return false;
     }
 
-    return audio.state !== "running" || audioLeft || still || now - audioUsed > 60000;
+    // One that is heard while the microphone is open is best left alone
+    return audio.state !== "running" || still || !openMic && (audioLeft || now - audioUsed > 60000);
 }
 
 function makeAudio() {
     const old = audio;
 
     // Heard on an iPhone also when its ringer is silenced, where Safari can do that
-    if (navigator.audioSession && !hum) {
+    if (navigator.audioSession && !openMic) {
         navigator.audioSession.type = "playback";
     }
 
@@ -6754,7 +6753,7 @@ function makeAudio() {
 // silence that can't be noticed here, and don't drag old notes along in Firefox
 function wakeAudio(fresh = false) {
     const pressed = navigator.userActivation?.isActive ?? true;
-    const old = fresh && performance.now() - audioMade > 5000;
+    const old = fresh && !openMic && performance.now() - audioMade > 5000;
 
     if (!audio || pressed && !playing && !held.size && !heldChord && (old || audioIsDoubtful())) {
         makeAudio();
@@ -6833,6 +6832,16 @@ document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
         letGo();
         letGoChord();
+
+        // Nobody shall wonder why the microphone is on, out of view
+        if (SAFARI && openMic) {
+
+            if (hum) {
+                stop();
+            }
+
+            dropMic();
+        }
     }
 });
 
@@ -7573,7 +7582,7 @@ function play(from = startTick, recording = false, until = null, place = -1) {
     schedule();
     playing.timer = setInterval(schedule, 25);
     playing.frame = requestAnimationFrame(follow);
-    $("play").textContent = "Stop";
+    $("play").textContent = hum ? "Play" : "Stop";
     $("playSong").textContent = place < 0 ? "Play song" : "Stop song";
 }
 
@@ -7980,6 +7989,9 @@ let humTry = 0;
 // Whether the browser is asking for the microphone
 let humAsking = false;
 
+// The microphone while it is open. In Safari it stays so between the times one hums
+let openMic = null;
+
 // How often the pitch is measured, in seconds, and the lowest and highest one looked for, in hertz
 const HUM_STEP = 0.01;
 const HUM_RANGE = [65, 1050];
@@ -8331,8 +8343,8 @@ function placedHum(notes, rows, marks, from, end) {
 }
 
 // What to do now is told in one line above the grid, from the press of the button until the
-// notes are there. A problem stays there until it is closed
-function tellHum(text, {problem = false, now = false, secure = null} = {}) {
+// notes are there
+function tellHum(text, now = false) {
     const fresh = $("humPanel").hidden && text;
 
     if ($("humText").textContent !== text) {
@@ -8342,23 +8354,24 @@ function tellHum(text, {problem = false, now = false, secure = null} = {}) {
     $("humPanel").hidden = !text;
     $("humPanel").classList.toggle("now", now);
     $("humLevel").hidden = !hum;
-    $("closeHum").hidden = !problem;
-    $("humSecure").hidden = !secure;
-    $("humSecure").onclick = () => location.href = secure;
 
     if (fresh) {
         $("humPanel").scrollIntoView({block: smallScreen.matches ? "center" : "nearest"});
     }
 }
 
+// While one hums there is only this button to press, which is then the one that stops
 function drawHumButton() {
     const on = Boolean(hum) || humAsking;
     $("humButton").firstElementChild.textContent = on ? "Stop humming" : "Hum a melody";
+    $("humWord").textContent = on ? "Stop" : "Hum";
     $("humButton").setAttribute("aria-pressed", on);
-    $("humHear").disabled = on;
+
+    for (const id of ["play", "inspire", "record", "humHear"]) {
+        $(id).disabled = on;
+    }
 }
 
-// The one button both begins and ends it
 function toggleHum() {
 
     if (hum) {
@@ -8385,10 +8398,67 @@ async function tellInsecure() {
         // An older program that still runs does not know of it
     }
 
-    tellHum(port ? "The microphone only works on the https page. The browser warns about it the first time: go on anyway."
-        : "The microphone only works on an https page. On the computer, install openssl (doas apk add openssl), "
-            + "stop the program and start it again. Then try again.",
-    {problem: true, secure: port && `https://${location.hostname}:${port}/`});
+    if (port) {
+        toast("The microphone only works on the https page. The browser warns about it the first time: go on anyway.",
+            "Open it", () => location.href = `https://${location.hostname}:${port}/`);
+    } else {
+        toast("The microphone only works on an https page. On the computer, install openssl (doas apk add openssl), "
+            + "stop the program and start it again. Then try again.", "OK", () => {});
+    }
+}
+
+// The microphone, ready to listen: its own output, the stream and what hands its sound over.
+// The one there is already is used again when it still works
+async function openedMic() {
+
+    if (openMic?.stream.getAudioTracks()[0].readyState === "live" && openMic.ctx.state !== "closed") {
+        await openMic.ctx.resume();
+        return openMic;
+    }
+
+    dropMic();
+
+    // Safari does not listen while the page is set to only play
+    if (navigator.audioSession) {
+        navigator.audioSession.type = "play-and-record";
+    }
+
+    // It has an output of its own that is never heard, as Firefox can only listen at the usual
+    // sample rate. It is made at once, while the press of the button still counts
+    const mic = {ctx: new AudioContext(), stream: null, node: null};
+
+    try {
+
+        // What makes speech clearer takes humming for noise
+        mic.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+        const address = URL.createObjectURL(new Blob([HUM_WORKLET], {type: "text/javascript"}));
+        await mic.ctx.audioWorklet.addModule(address);
+        URL.revokeObjectURL(address);
+        await mic.ctx.resume();
+        mic.node = new AudioWorkletNode(mic.ctx, "hum");
+
+        // Its output is silent, but without one some browsers do not run it. The source is kept
+        // with the rest, or it could be tidied away
+        mic.source = mic.ctx.createMediaStreamSource(mic.stream);
+        mic.source.connect(mic.node).connect(mic.ctx.destination);
+    } catch (e) {
+        closeMic(mic);
+        throw e;
+    }
+
+    // Unplugged or taken away
+    mic.stream.getAudioTracks()[0].onended = () => {
+
+        if (hum?.mic === mic) {
+            stop();
+        }
+
+        if (openMic === mic) {
+            dropMic();
+        }
+    };
+
+    return mic;
 }
 
 async function startHum() {
@@ -8396,7 +8466,7 @@ async function startHum() {
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
 
         if (isSecureContext) {
-            tellHum("This browser has no microphone for the page.", {problem: true});
+            toast("This browser has no microphone for the page.");
         } else {
             await tellInsecure();
         }
@@ -8405,89 +8475,74 @@ async function startHum() {
     }
 
     if (gridTrack() === "drums") {
-        tellHum("Drums can't be hummed. Choose Melody, or another track with notes, above the grid first.", {problem: true});
+        toast("Drums can't be hummed. Choose Melody, or another track with notes, above the grid first.");
         return;
     }
 
     const asked = ++humTry;
-    let ctx = null;
-    let stream = null;
-
-    // The microphone has an output of its own that is never heard, as Firefox can only listen
-    // at the usual sample rate. Both are made now, while the press still counts
     stop();
     wakeAudio(true);
     humAsking = true;
     drawHumButton();
     tellHum("Allow the microphone when the browser asks.");
+    let mic = null;
 
     try {
-
-        // Safari does not listen while the page is set to only play
-        if (navigator.audioSession) {
-            navigator.audioSession.type = "play-and-record";
-        }
-
-        // What makes speech clearer takes humming for noise
-        ctx = new AudioContext();
-        stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
-        const address = URL.createObjectURL(new Blob([HUM_WORKLET], {type: "text/javascript"}));
-        await ctx.audioWorklet.addModule(address);
-        URL.revokeObjectURL(address);
-        await ctx.resume();
-
-        if (asked !== humTry || gridTrack() === "drums") {
-            throw null;
-        }
-
-        const node = new AudioWorkletNode(ctx, "hum");
-        const listen = makeListener(ctx.sampleRate);
-        const mic = {ctx, stream};
-
-        // Something else may have begun to play while the browser asked
-        stop();
-        hum = {mic, track: gridTrack(), id: melody.id, section: melody.section, music: melody.settings.humMusic, frames: [],
-            marks: [], from: 0, begun: null, behind: Infinity, late: stream.getAudioTracks()[0].getSettings().latency ?? 0.02};
-        const mine = hum;
-        humAsking = false;
-
-        node.port.onmessage = ({data: {samples, end}}) => {
-
-            if (hum !== mine) {
-                return;
-            }
-
-            // Where the clock of the microphone is on the wall. A message can be late but never early
-            mine.behind = Math.min(mine.behind, performance.now() / 1000 - end);
-            mine.begun ??= end - samples.length / ctx.sampleRate;
-            mine.frames.push(...listen(samples));
-        };
-
-        // Its output is silent, but without one some browsers do not run it
-        ctx.createMediaStreamSource(stream).connect(node).connect(ctx.destination);
-
-        // The microphone was unplugged or taken away
-        stream.getAudioTracks()[0].onended = () => hum === mine && stop();
-        play(startTick, true, totalTicks());
-        drawHumButton();
-        tellHum("Get ready");
+        mic = await openedMic();
     } catch (e) {
 
-        if (hum && hum.mic.ctx === ctx) {
-            hum = null;
+        if (asked === humTry) {
+            humAsking = false;
+            drawHumButton();
+            tellHum("");
+            toast(e.name === "NotAllowedError" ? "The browser did not allow the microphone. Allow it for this page in the browser's settings, and try again."
+                : e.name === "NotFoundError" ? "No microphone was found." : "The microphone could not be used: " + e.message, "OK", () => {});
         }
 
-        closeMic({ctx, stream});
+        return;
+    }
 
-        if (asked !== humTry) {
+    // Stopped before it began, or another track was chosen meanwhile
+    if (asked !== humTry || gridTrack() === "drums") {
+
+        if (mic !== openMic) {
+            closeMic(mic);
+        }
+
+        if (asked === humTry) {
+            humAsking = false;
+            drawHumButton();
+            tellHum("");
+        }
+
+        return;
+    }
+
+    openMic = mic;
+
+    // Something else may have begun to play while the browser asked
+    stop();
+    const listen = makeListener(mic.ctx.sampleRate);
+    const mine = {mic, track: gridTrack(), id: melody.id, section: melody.section, music: melody.settings.humMusic, frames: [],
+        marks: [], from: 0, begun: null, behind: Infinity, late: mic.stream.getAudioTracks()[0].getSettings().latency ?? 0.02};
+    hum = mine;
+    humAsking = false;
+
+    mic.node.port.onmessage = ({data: {samples, end}}) => {
+
+        if (hum !== mine) {
             return;
         }
 
-        humAsking = false;
-        drawHumButton();
-        tellHum(!e ? "" : e.name === "NotAllowedError" ? "The browser did not allow the microphone. Allow it for this page in the browser's settings, and try again."
-            : e.name === "NotFoundError" ? "No microphone was found." : "The microphone could not be used: " + e.message, {problem: true});
-    }
+        // Where the clock of the microphone is on the wall. A message can be late but never early
+        mine.behind = Math.min(mine.behind, performance.now() / 1000 - end);
+        mine.begun ??= end - samples.length / mic.ctx.sampleRate;
+        mine.frames.push(...listen(samples));
+    };
+
+    play(startTick, true, totalTicks());
+    drawHumButton();
+    tellHum("Get ready");
 }
 
 function closeMic({ctx, stream}) {
@@ -8495,13 +8550,22 @@ function closeMic({ctx, stream}) {
         track.onended = null;
         track.stop();
     });
-    ctx?.close().catch(() => {});
+    ctx.close().catch(() => {});
 
+    // The sound of an iPhone was changed for the microphone. At the next press there is a new
+    // output, which also sets the page to only play again
     if (navigator.audioSession) {
-        navigator.audioSession.type = "playback";
-
-        // The sound of an iPhone was changed for the microphone, so the next is made anew
         audioLeft = true;
+    }
+}
+
+// Let go of the microphone that was kept
+function dropMic() {
+
+    if (openMic) {
+        const mic = openMic;
+        openMic = null;
+        closeMic(mic);
     }
 }
 
@@ -8523,16 +8587,22 @@ function drawHumming(counting, tick) {
 
     // The name of the nearest note of twelve, before it is moved into the key
     const name = pitch === null || level < 0.003 ? "" : pretty(ROOTS.major[(Math.round(pitch) % 12 + 12) % 12]);
-    tellHum("Hum now! Press Stop when you are done." + (name ? " Heard: " + name : ""), {now: true});
+    tellHum("Hum now! Press the red Stop when you are done." + (name ? " Heard: " + name : ""), true);
 }
 
 // Turn what was hummed into notes. It is given what was being played, as the clocks are in there
 function finishHum({heard, wall}) {
-    const {mic, track, id, section, music, frames, marks, from, begun, behind, late} = hum;
+    const {track, id, section, music, frames, marks, from, begun, behind, late} = hum;
     hum = null;
-    closeMic(mic);
     drawHumButton();
     tellHum("");
+    const deaf = !frames.some(f => f.level > 0.00001);
+
+    // An iPhone can lose all sound of the page when the microphone is let go and taken again. So
+    // there it is kept from the first humming until the page is left
+    if (!SAFARI || deaf) {
+        dropMic();
+    }
 
     // Left for another section or melody, or the track was removed
     if (melody.id !== id || melody.section !== section || track !== "melody" && !melody.tracks[track]) {
@@ -8554,7 +8624,7 @@ function finishHum({heard, wall}) {
     const placed = placedHum(notes, humRows(notes, track), marks, from, totalTicks());
 
     if (!placed.length) {
-        toast("No notes were heard. Hum a little louder, or nearer to the microphone.");
+        toast(deaf ? "The microphone gave no sound. Try again." : "No notes were heard. Hum a little louder, or nearer to the microphone.");
         return;
     }
 
@@ -8567,12 +8637,11 @@ function finishHum({heard, wall}) {
     const moved = Math.round(shift);
     change(trackParts({notes: [...kept, ...placed].sort(byPlace)}, track));
     toast(`${placed.length} ${placed.length === 1 ? "note" : "notes"} on ${trackName(track)}`
-        + (moved ? `, ${Math.abs(moved)} ${Math.abs(moved) === 1 ? "semitone" : "semitones"} ${moved > 0 ? "up" : "down"} to fit ${keyName()}.` : "."),
-    "Hear it", () => melody.id === id && melody.section === section && play(from));
+        + (moved ? `, moved ${Math.abs(moved)} ${Math.abs(moved) === 1 ? "semitone" : "semitones"} ${moved > 0 ? "up" : "down"} to fit ${keyName()}` : "")
+        + ". Press Play to hear them.");
 }
 
 $("humButton").onclick = toggleHum;
-$("closeHum").onclick = () => tellHum("");
 $("humHear").onchange = () => changeSettings({humMusic: $("humHear").value === "music"});
 
 /* ------------------------------------------------------------ playing chords on the pads */

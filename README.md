@@ -208,7 +208,7 @@ Chords are recorded at the same time, from the chord pads below.
 
 1. Choose the track above the grid and press **Hum a melody**. Allow the microphone when the browser asks.
 2. A line above the grid counts down with one bar of clicks, and then says **Hum now!** Hum in time with the clicks.
-3. Press **Stop** when you are done, or go on to the end of the section. The notes are then on the grid. **Hear it** plays them.
+3. Press the same button, now a red **Stop**, when you are done, or go on to the end of the section. The notes are then on the grid.
 
 - It begins at the bar where Play would.
 - All notes are in the key. You can hum in any key: the whole melody is moved by as few semitones as it takes to fit, and a
@@ -219,7 +219,8 @@ Chords are recorded at the same time, from the chord pads below.
 - **Quantize** decides how the notes are placed, as when you record. Choose Sixteenths for a fast melody.
 - To have the same note twice, hum "da da" or leave a small gap between them. One note at a time can be hummed.
 - The new notes take the place of those that were there, from the first to the last one you hummed. One Undo takes them back.
-- What you hum stays in the browser. The sound is not saved and is not sent anywhere.
+- What you hum stays in the browser. The sound is not saved and is not sent anywhere. On an iPhone
+  the microphone stays on, with its mark at the top of the screen, until you leave the page, as the sound could be lost otherwise.
 
 ### The microphone of a phone
 
@@ -232,7 +233,7 @@ doas apk add openssl
 python3 melody_creator.py --host 0.0.0.0
 ```
 
-Press **Hum** on the phone and then **Open the https page**, or open the https address the program prints. The browser warns the first time, as the certificate is made by your own computer. Choose to go on
+Press **Hum** on the phone and then **Open it**, or open the https address the program prints. The browser warns the first time, as the certificate is made by your own computer. Choose to go on
 to the page anyway. The certificate and its key are kept in the folder `certificate`, next to the program. The key is a secret, so do not share
 that folder.
 
