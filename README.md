@@ -204,7 +204,7 @@ Chords are recorded at the same time, from the chord pads below.
 
 ## Humming
 
-**Hum a melody**, beside Record, or under **More** on a phone, turns what you hum into notes on the track that is on the grid.
+**Hum a melody**, beside Record, or **Hum** on a phone, turns what you hum into notes on the track that is on the grid.
 
 1. Choose the track above the grid and press **Hum a melody**. Allow the microphone when the browser asks.
 2. A line above the grid counts down with one bar of clicks, and then says **Hum now!** Hum in time with the clicks.
@@ -232,7 +232,7 @@ doas apk add openssl
 python3 melody_creator.py --host 0.0.0.0
 ```
 
-Press **Hum a melody** on the phone and then **Open the https page**, or open the https address the program prints. The browser warns the first time, as the certificate is made by your own computer. Choose to go on
+Press **Hum** on the phone and then **Open the https page**, or open the https address the program prints. The browser warns the first time, as the certificate is made by your own computer. Choose to go on
 to the page anyway. The certificate and its key are kept in the folder `certificate`, next to the program. The key is a secret, so do not share
 that folder.
 

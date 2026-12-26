@@ -1804,6 +1804,11 @@ input[type="range"] {
         padding: 5px 8px;
     }
 
+    /* There is only room for one word on each button */
+    #transport .large {
+        display: none;
+    }
+
     #transport #steps {
         flex: none;
         flex-wrap: nowrap;
@@ -1845,7 +1850,7 @@ input[type="range"] {
     }
 }
 
-/* Six buttons in a row on the narrowest phones */
+/* Seven buttons in a row on the narrowest phones */
 @media (max-width: 380px) {
     #more #quantizing {
         flex-wrap: wrap;
@@ -2063,12 +2068,12 @@ input[type="range"] {
         <div class="line">
             <div id="transport">
                 <button class="btn main" id="play" title="Play or stop (Space)">Play</button>
-                <button class="btn" id="inspire" title="A random melody in this key that follows the chords. Goes on from the notes you have. Without chords it picks those too">Inspire me</button>
+                <button class="btn" id="inspire" title="A random melody in this key that follows the chords. Goes on from the notes you have. Without chords it picks those too">Inspire<span class="large"> me</span></button>
                 <button class="btn" id="record" title="One bar of clicks, then play with the letters shown beside the notes, press the names of the notes, or play on the chord pads">Record</button>
+                <button class="btn" id="humButton" title="Hum a melody into the microphone after one bar of clicks, and get it as notes on the track above"><span class="large">Hum a melody</span><span class="small">Hum</span></button>
                 <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
                 <div id="beats" aria-hidden="true"></div>
             </div>
-            <button class="btn" id="humButton" title="Hum a melody into the microphone after one bar of clicks, and get it as notes on the track above">Hum a melody</button>
             <div class="group" id="quantizing" title="Moves what you record to the nearest beat">
                 <label for="quantize">Quantize</label>
                 <select class="field" id="quantize">
@@ -8348,7 +8353,7 @@ function tellHum(text, {problem = false, now = false, secure = null} = {}) {
 
 function drawHumButton() {
     const on = Boolean(hum) || humAsking;
-    $("humButton").textContent = on ? "Stop humming" : "Hum a melody";
+    $("humButton").firstElementChild.textContent = on ? "Stop humming" : "Hum a melody";
     $("humButton").setAttribute("aria-pressed", on);
     $("humHear").disabled = on;
 }
@@ -8382,7 +8387,7 @@ async function tellInsecure() {
 
     tellHum(port ? "The microphone only works on the https page. The browser warns about it the first time: go on anyway."
         : "The microphone only works on an https page. On the computer, install openssl (doas apk add openssl), "
-            + "stop the program and start it again. Then press Hum a melody once more.",
+            + "stop the program and start it again. Then try again.",
     {problem: true, secure: port && `https://${location.hostname}:${port}/`});
 }
 
@@ -11487,7 +11492,7 @@ new ResizeObserver(() => melody && !drag && draw()).observe($("scroll"));
 // What has another place on a small screen: undo and redo are always in reach beside Play, and
 // what is seldom changed is under More. A mark is left where each belongs on a large one
 const smallScreen = matchMedia("(max-width: 800px), (max-height: 500px)");
-const moved = [["steps", "transport"], ["volume", "clickVolume"], ["quantizing", "more"], ["humButton", "more"]].map(([id, to]) => {
+const moved = [["steps", "transport"], ["volume", "clickVolume"], ["quantizing", "more"]].map(([id, to]) => {
     const mark = document.createComment(id);
     $(id).before(mark);
     return {mark, e: $(id), to: $(to)};
