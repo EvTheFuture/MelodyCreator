@@ -118,6 +118,18 @@ Chords, arpeggios, basses and drums can be drawn and changed on the grid, the sa
 - When drums are pasted, a short pattern becomes as long as it needs to be for only that place to change.
 - On a phone, hold the finger at the edge while you drag to go on further. To scroll, swipe on the bar numbers.
 
+### Move notes up or down together
+
+Choose an area with **Select**, and press **Step ↑** or **Step ↓** to move all its notes one step, or **Octave ↑** and
+**Octave ↓** to move them an octave. The arrow keys do the same, with Shift for an octave.
+
+- The notes stay in the key and keep their shape, so a phrase can be copied and then moved to begin on another note.
+- The notes of all chosen tracks in the area are moved, but not the drums. For everything in a section, press the first
+  bar number and then the last.
+- Presses after each other are one move. One Undo takes all of it back.
+- Nothing is moved when one of the notes would leave the grid.
+- Moved chords, arpeggios and basses become notes of the track's own. The names of the chords under the grid stay.
+
 ## Sections and a whole song
 
 A melody begins with one section, the verse. Above the grid you can add more, to make a song.
@@ -373,6 +385,7 @@ The sounds are saved in the project and are in the MP3. A MIDI file has only the
 | L | Loop on or off |
 | O | Solo for the tracks chosen above the grid, on or off |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut and paste the area chosen with Select |
+| Up and down, Shift + up and down | Move the notes in the chosen area a step or an octave |
 | Delete, Escape | Empty the chosen area, or leave Select |
 | Arrow keys, on a note | Move it |
 | Shift + left or right, on a note | Change its length |
