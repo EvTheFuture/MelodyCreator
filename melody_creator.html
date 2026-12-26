@@ -619,6 +619,20 @@ input[type="range"] {
     font-weight: 600;
 }
 
+/* ------------------------------------------------------------ humming */
+
+#humPanel {
+    gap: 8px 12px;
+}
+
+#humText {
+    flex: 1 1 260px;
+}
+
+#humLevel {
+    width: 90px;
+}
+
 /* ------------------------------------------------------------ the chord pads */
 
 #padPanel {
@@ -792,7 +806,7 @@ input[type="range"] {
     margin-bottom: 4px;
 }
 
-#record[aria-pressed="true"] {
+#record[aria-pressed="true"], #humStart[aria-pressed="true"] {
     background: var(--bad);
     border-color: var(--bad);
     color: var(--copper-ink);
@@ -1588,6 +1602,24 @@ input[type="range"] {
         gap: 8px;
     }
 
+    /* Two equal columns, and the words with Close under them */
+    #humPanel {
+        gap: 8px;
+    }
+
+    #humStart, #humHear {
+        flex: 1 1 40%;
+        min-width: 0;
+    }
+
+    #humText {
+        flex: 1 1 40%;
+    }
+
+    #closeHum {
+        order: 1;
+    }
+
     #synth #trackName {
         flex: 1 1 100%;
         min-width: 0;
@@ -1984,6 +2016,17 @@ input[type="range"] {
             </div>
         </div>
 
+        <div class="line" id="humPanel" role="group" aria-label="Humming" hidden>
+            <button class="btn" id="humStart">Start humming</button>
+            <select class="field" id="humHear" aria-label="What you hear while you hum" title="What you hear while you hum">
+                <option value="clicks">Hear clicks</option>
+                <option value="music">Hear the music</option>
+            </select>
+            <button class="btn" id="closeHum">Close</button>
+            <meter id="humLevel" min="0" max="1" aria-label="How loud the microphone hears you" hidden></meter>
+            <span class="dim" id="humText"></span>
+        </div>
+
         <div id="board">
             <div id="names"></div>
             <div id="scroll">
@@ -2024,6 +2067,7 @@ input[type="range"] {
                 <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
                 <div id="beats" aria-hidden="true"></div>
             </div>
+            <button class="btn" id="openHum" aria-expanded="false" aria-controls="humPanel" title="Hum a melody into the microphone, and get it as notes on the track above">Hum a melody</button>
             <div class="group" id="quantizing" title="Moves what you record to the nearest beat">
                 <label for="quantize">Quantize</label>
                 <select class="field" id="quantize">
@@ -3142,6 +3186,7 @@ function freshSettings() {
         padKind: 0,
         padHold: false,
         padTrack: "chords",
+        humMusic: false,
         mute: [],
         solo: [],
     };
@@ -3263,6 +3308,7 @@ function readMelody(raw) {
     settings.grid = saved.grid === "drums" || Object.hasOwn(tracks, saved.grid) ? saved.grid : "melody";
     settings.padKind = Object.hasOwn(KINDS, saved.padKind) ? Number(saved.padKind) : 0;
     settings.padHold = saved.padHold === true;
+    settings.humMusic = saved.humMusic === true;
     settings.padTrack = Object.hasOwn(tracks, saved.padTrack) ? saved.padTrack : "chords";
 
     // The names of the tracks that are chosen above the grid, muted, and heard alone
@@ -4399,7 +4445,7 @@ function step(from, to) {
     }
 
     // What is being recorded becomes one change first, and is then undone
-    if (take) {
+    if (take || hum) {
         stop();
     }
 
@@ -4819,7 +4865,7 @@ function putOnGrid(name, chosen) {
     }
 
     // What is recorded belongs to the melody that was there
-    if (take && name !== gridTrack()) {
+    if ((take || hum) && name !== gridTrack()) {
         stop();
     }
 
@@ -6666,7 +6712,7 @@ function makeAudio() {
     const old = audio;
 
     // Heard on an iPhone also when its ringer is silenced, where Safari can do that
-    if (navigator.audioSession) {
+    if (navigator.audioSession && !hum) {
         navigator.audioSession.type = "playback";
     }
 
@@ -6755,7 +6801,7 @@ function watchAudio() {
         // Safari may need both. They may never be done, so they are not waited for
         audio.suspend().catch(() => {});
         audio.resume().catch(() => {});
-    } else if (cures === 2 && !take) {
+    } else if (cures === 2 && !take && !hum) {
         const tick = Math.floor(shownTick);
         const {until, place} = playing;
         stop();
@@ -7510,7 +7556,9 @@ function play(from = startTick, recording = false, until = null, place = -1) {
         gain.gain.value = trackLevel(name);
     }
 
-    if (recording) {
+    if (hum) {
+        hum.from = from;
+    } else if (recording) {
         take = {track: gridTrack(), before: recorded(), fresh: new Set(), freshChords: new Set()};
         $("record").setAttribute("aria-pressed", "true");
         $("names").classList.add("recording");
@@ -7529,7 +7577,7 @@ function stop() {
         return;
     }
 
-    const {out, timer, frame} = playing;
+    const {out, timer, frame, heard, wall} = playing;
 
     letGo();
     letGoChord();
@@ -7550,6 +7598,10 @@ function stop() {
     lightBeat(-1);
     markSounding(-1);
     drawHead(startTick);
+
+    if (hum) {
+        finishHum({heard, wall});
+    }
 }
 
 // The melody as it is at a place in the song
@@ -7612,9 +7664,12 @@ function schedule() {
         const joined = name => parts && playing.parts && !playing.parts.has(name);
         [...parts && playing.parts || []].filter(name => !parts.has(name)).forEach(cutTrack);
 
-        for (const p of lead ? [] : allParts(view)) {
+        // Only the clicks are heard while one hums, or the music without the track that is hummed
+        const silent = lead || hum && !hum.music;
 
-            if (parts && !parts.has(p.track)) {
+        for (const p of silent ? [] : allParts(view)) {
+
+            if (parts && !parts.has(p.track) || p.track === hum?.track) {
                 continue;
             }
 
@@ -7639,7 +7694,7 @@ function schedule() {
             }
         }
 
-        for (const p of lead || !takesPart("drums", view) ? [] : drumsAt(tick, view)) {
+        for (const p of silent || !takesPart("drums", view) ? [] : drumsAt(tick, view)) {
 
             // Heard already, as it was just recorded
             if (!take?.fresh.has(p.s + ":" + p.drum)) {
@@ -7647,9 +7702,10 @@ function schedule() {
             }
         }
 
-        // The clicks before a recording are heard with the metronome off too
+        // The clicks before a recording are heard with the metronome off too, and
+        // so are those that are all there is to hum to
         const {click: clicking, clickVolume} = melody.settings;
-        const loud = lead ? clickVolume || 60 : clicking ? clickVolume : 0;
+        const loud = silent ? clickVolume || 60 : clicking ? clickVolume : 0;
         const inBar = (tick % meter.bar + meter.bar) % meter.bar;
 
         if (loud && inBar % meter.click === 0) {
@@ -7660,6 +7716,7 @@ function schedule() {
 
         playing.parts = parts;
         playing.marks.push({tick, at, long, inBar, counting: lead > 0, place: playing.place});
+        hum?.marks.push({tick, at, long});
         playing.at += long;
 
         if (lead) {
@@ -7903,6 +7960,570 @@ function recorded() {
     const {notes, chords, tracks, drums} = melody;
     return {notes, chords, tracks, drums};
 }
+
+/* ------------------------------------------------------------ humming into the microphone */
+
+// The humming under way: the track and section it is for, whether the music is heard
+// along with it, the microphone, the pitches found so far and when each tick was
+let hum = null;
+
+// Counts each try, so that an answer about the microphone that comes too late is left alone
+let humTry = 0;
+
+// How often the pitch is measured, in seconds, and the lowest and highest one looked for, in hertz
+const HUM_STEP = 0.01;
+const HUM_RANGE = [65, 1050];
+
+// The keys that are looked through for the notes hummed, as MIDI pitches
+const HUM_PITCHES = [34, 86];
+
+// How much worse than a perfect hit silence is, and how much it takes to go to another note.
+// A lower change gives more and shorter notes
+const HUM_SILENCE = 0.6;
+const HUM_CHANGE = 4;
+
+// Hands the sound of the microphone over to the page, a piece at a time, with its place in time
+const HUM_WORKLET = `registerProcessor("hum", class extends AudioWorkletProcessor {
+    constructor() {
+        super();
+        this.kept = [];
+    }
+
+    process([input]) {
+
+        if (input[0]) {
+            this.kept.push(input[0].slice());
+        }
+
+        if (this.kept.length >= 8) {
+            const all = new Float32Array(this.kept.reduce((sum, part) => sum + part.length, 0));
+            let at = 0;
+
+            for (const part of this.kept) {
+                all.set(part, at);
+                at += part.length;
+            }
+
+            this.port.postMessage({samples: all, end: currentTime + 128 / sampleRate}, [all.buffer]);
+            this.kept = [];
+        }
+
+        return true;
+    }
+});`;
+
+// Listens to samples as they come, and gives a frame for each hundredth of a second: how loud it
+// is, and its pitch as a MIDI number with decimals, or null where there is no clear pitch
+function makeListener(rate) {
+
+    // Far fewer samples a second are enough for a voice, after what is too high is taken away
+    const every = Math.max(1, Math.round(rate / 11000));
+    const slow = rate / every;
+    const reach = 4 * every;
+    const filter = Float32Array.from({length: 2 * reach + 1}, (_, i) => {
+        const x = Math.PI * (i - reach) * 0.6 / every;
+        return (x ? Math.sin(x) / x : 1) * (0.5 + 0.5 * Math.cos(Math.PI * (i - reach) / (reach + 1)));
+    });
+    const sum = filter.reduce((a, b) => a + b);
+    const longest = Math.ceil(slow / HUM_RANGE[0]);
+    const shortest = Math.floor(slow / HUM_RANGE[1]);
+    const width = Math.round(slow * 0.032);
+    const size = width + longest + 1;
+    const differs = new Float32Array(longest + 2);
+    let raw = new Float32Array(2 * reach);
+    let small = [];
+
+    // The next place to take a slow sample from in raw, and how many slow samples are gone
+    let next = reach;
+    let gone = 0;
+    let count = 0;
+
+    // The YIN method: the shortest shift in time after which the sound is much like itself
+    const frame = from => {
+        let energy = 0;
+
+        for (let i = 0; i < size; i++) {
+            energy += small[from + i] ** 2;
+        }
+
+        const level = Math.sqrt(energy / size);
+        let running = 0;
+        let found = 0;
+        differs[0] = 1;
+
+        for (let lag = 1; lag <= longest + 1; lag++) {
+            let difference = 0;
+
+            for (let i = 0; i < width; i++) {
+                const d = small[from + i] - small[from + i + lag];
+                difference += d * d;
+            }
+
+            running += difference;
+            differs[lag] = running ? difference * lag / running : 1;
+        }
+
+        for (let lag = shortest + 1; lag <= longest; lag++) {
+
+            if (differs[lag] <= differs[lag - 1] && differs[lag] < differs[lag + 1]) {
+
+                if (differs[lag] < 0.12) {
+                    found = lag;
+                    break;
+                }
+
+                if (!found || differs[lag] < differs[found]) {
+                    found = lag;
+                }
+            }
+        }
+
+        if (!found || differs[found] > 0.25) {
+            return {level, pitch: null};
+        }
+
+        // The lowest point is most often between two samples
+        const [a, b, c] = [differs[found - 1], differs[found], differs[found + 1]];
+        const lag = found + (a - c) / (2 * (a - 2 * b + c) || 1);
+        return {level, pitch: 69 + 12 * Math.log2(slow / lag / 440)};
+    };
+
+    return samples => {
+        const all = new Float32Array(raw.length + samples.length);
+        all.set(raw);
+        all.set(samples, raw.length);
+
+        for (; next + reach < all.length; next += every) {
+            let value = 0;
+
+            for (let i = 0; i < filter.length; i++) {
+                value += filter[i] * all[next - reach + i];
+            }
+
+            small.push(value / sum);
+        }
+
+        const used = next - reach;
+        raw = all.slice(used);
+        next = reach;
+
+        // The time of a frame is that of its middle, counted from the first sample
+        const frames = [];
+
+        while (true) {
+            const from = Math.round(count * HUM_STEP * slow) - gone;
+
+            if (from + size > small.length) {
+                break;
+            }
+
+            // The filter begins with silence that is as long as its reach on both sides
+            frames.push({at: (gone + from + size / 2) / slow - reach / rate, ...frame(from)});
+            count++;
+        }
+
+        const drop = Math.max(0, Math.min(small.length, Math.round(count * HUM_STEP * slow) - gone));
+        small = small.slice(drop);
+        gone += drop;
+        return frames;
+    };
+}
+
+// The frames that are quiet have no pitch, however clear, as they are the room or the
+// clicks. How quiet that is goes by the humming itself
+function heardFrames(frames) {
+    const levels = frames.filter(f => f.pitch !== null).map(f => f.level).sort((a, b) => a - b);
+    const least = Math.max(0.0008, (levels[Math.floor(levels.length * 0.9)] ?? 0) * 0.1);
+
+    return frames.map(f => f.pitch === null || f.level < least ? {...f, pitch: null} : f);
+}
+
+// How far the humming has to be moved for its notes to be in the key, in semitones. Nobody
+// hums in just the right key without hearing it. The smallest move that fits is the best
+function humShift(frames, inKey, most) {
+    const pitches = frames.filter(f => f.pitch !== null).map(f => f.pitch);
+    let best = {cost: Infinity, shift: 0};
+
+    for (let i = 0; i <= most * 10; i++) {
+
+        for (const shift of i ? [i / 10, -i / 10] : [0]) {
+            const cost = pitches.reduce((sum, pitch) => {
+                const low = Math.floor(pitch + shift);
+                let off = 1;
+
+                for (let near = low - 1; near <= low + 2; near++) {
+
+                    if (inKey(near)) {
+                        off = Math.min(off, Math.abs(pitch + shift - near));
+                    }
+                }
+
+                return sum + off * off;
+            }, 0) / (pitches.length || 1) + 0.01 * i / 10;
+
+            if (cost < best.cost - 1e-9) {
+                best = {cost, shift};
+            }
+        }
+    }
+
+    return best.shift;
+}
+
+// The notes in the frames, each with its pitch and when it begins and ends. Of all ways to go
+// from note to note it is the one that is nearest to what was hummed, without changing more
+// often than needed. So a voice that slides or trembles does not become many notes
+function humNotes(frames, inKey, shift) {
+    const pitches = [null];
+
+    for (let pitch = HUM_PITCHES[0]; pitch <= HUM_PITCHES[1]; pitch++) {
+
+        if (inKey(pitch)) {
+            pitches.push(pitch);
+        }
+    }
+
+    let costs = pitches.map((_, i) => i ? HUM_CHANGE : 0);
+    const ways = frames.map(f => {
+        const cheapest = costs.indexOf(Math.min(...costs));
+        const from = costs.map((cost, i) => cost <= costs[cheapest] + HUM_CHANGE ? i : cheapest);
+        costs = pitches.map((pitch, i) => {
+            const before = from[i] === i ? costs[i] : costs[cheapest] + HUM_CHANGE;
+            const off = f.pitch === null ? pitch === null ? 0 : HUM_SILENCE
+                : pitch === null ? HUM_SILENCE : Math.min(1, (f.pitch + shift - pitch) ** 2);
+            return before + off;
+        });
+        return from;
+    });
+
+    // Back from the end, along the cheapest way
+    const path = Array(frames.length);
+    let at = costs.indexOf(Math.min(...costs));
+
+    for (let i = frames.length - 1; i >= 0; i--) {
+        path[i] = at;
+        at = ways[i][at];
+    }
+
+    const notes = [];
+
+    for (let i = 0, from = 0; i < frames.length; i++) {
+
+        if (i + 1 < frames.length && path[i + 1] === path[i]) {
+            continue;
+        }
+
+        if (path[i]) {
+            notes.push(...splitHum(frames, from, i + 1).map(([a, b]) => ({pitch: pitches[path[i]], from: frames[a].at, to: frames[b - 1].at + HUM_STEP})));
+        }
+
+        from = i + 1;
+    }
+
+    return notes.filter(n => n.to - n.from >= 0.07);
+}
+
+// The same note hummed twice is only told by the voice being weaker between them
+function splitHum(frames, from, to) {
+    const levels = frames.slice(from, to).map((_, i) => {
+        const near = frames.slice(Math.max(from, from + i - 1), Math.min(to, from + i + 2));
+        return near.reduce((sum, f) => sum + f.level, 0) / near.length;
+    });
+    const parts = [];
+    const least = 6;
+    let begun = 0;
+    let loudest = 0;
+
+    for (let i = 1; i < levels.length - 1; i++) {
+        loudest = Math.max(loudest, levels[i - 1]);
+
+        // The bottom of a dip, with the next note rising out of it
+        if (i - begun < least || levels.length - i < least || levels[i] > levels[i - 1] || levels[i] > levels[i + 1]) {
+            continue;
+        }
+
+        let after = 0;
+
+        for (let j = i + 1; j < levels.length && levels[j] >= levels[i]; j++) {
+            after = Math.max(after, levels[j]);
+        }
+
+        if (levels[i] < 0.5 * Math.min(loudest, after)) {
+            parts.push([from + begun, from + i]);
+            begun = i;
+            loudest = 0;
+        }
+    }
+
+    return [...parts, [from + begun, to]];
+}
+
+// The rows of a track for hummed pitches. All are moved by as few octaves as it takes to
+// have them on the two octaves a track begins with, and a single one that still is outside comes in
+function humRows(notes, name) {
+    const low = firstKeyRow(name);
+    const high = low + ROWS - 1;
+    const rows = notes.map(n => rowOf(name, n.pitch));
+    const outside = octaves => rows.filter(row => row + 7 * octaves < low || row + 7 * octaves > high).length;
+    const octaves = [0, 1, -1, 2, -2, 3, -3, 4, -4].reduce((best, each) => outside(each) < outside(best) ? each : best);
+
+    return rows.map(row => {
+        row += 7 * octaves;
+        return row < low ? low + ((row - low) % 7 + 7) % 7 : row > high ? high - 6 + ((row - high + 6) % 7 + 7) % 7 : row;
+    });
+}
+
+// The tick at a time of the output, from when the ticks around it were played
+function tickAt(marks, time) {
+    const mark = marks.findLast(m => m.at <= time) ?? marks[0];
+    return mark.tick + (time - mark.at) / mark.long;
+}
+
+// Hummed notes on the squares, with their lengths and one at a time
+function placedHum(notes, rows, marks, from, end) {
+    const to = melody.settings.quantize || 1 / 16;
+    const placed = [];
+
+    notes.forEach((n, i) => {
+        const begun = tickAt(marks, n.from);
+
+        // As when a key is pressed, what comes a little before the first beat is meant for it
+        if (begun < from - 1) {
+            return;
+        }
+
+        const s = Math.max(from, quantized(begun, to));
+        const l = Math.min(end - s, Math.max(to, quantized(tickAt(marks, n.to), to) - s));
+        const last = placed.at(-1);
+
+        if (s >= end) {
+            return;
+        }
+
+        // Two on the same square: the longer one is meant
+        if (last && last.s >= s) {
+
+            if (last.long < n.to - n.from) {
+                placed[placed.length - 1] = {d: rows[i], s: last.s, l: Math.max(to, s + l - last.s), long: n.to - n.from};
+            }
+
+            return;
+        }
+
+        if (last) {
+            last.l = Math.min(last.l, s - last.s);
+        }
+
+        placed.push({d: rows[i], s, l, long: n.to - n.from});
+    });
+
+    return placed.map(({d, s, l}) => ({d, s, l}));
+}
+
+function drawHum() {
+    const able = Boolean(navigator.mediaDevices?.getUserMedia && window.AudioWorkletNode);
+    const drums = gridTrack() === "drums";
+    const open = !$("humPanel").hidden;
+    $("openHum").setAttribute("aria-expanded", open);
+
+    if (!open) {
+        return;
+    }
+
+    $("humHear").value = melody.settings.humMusic ? "music" : "clicks";
+    $("humHear").disabled = Boolean(hum);
+    $("humStart").disabled = !hum && (!able || drums);
+    $("humStart").textContent = hum ? "Stop humming" : "Start humming";
+    $("humStart").setAttribute("aria-pressed", Boolean(hum));
+    $("humLevel").hidden = !hum;
+
+    if (!hum) {
+        $("humText").textContent = !able ? "The browser gives the microphone only to pages on this computer and to https. "
+                + "Start the program with --https too, and open the https address it prints."
+            : drums ? "Choose a track with notes above the grid, as drums can't be hummed."
+            : `Becomes notes in ${keyName()} on ${trackName(gridTrack())}, after one bar of clicks.`
+                + (melody.settings.humMusic ? " Use headphones, or the microphone hears the music too." : "");
+    }
+}
+
+function showHum(open) {
+
+    if (!open && hum) {
+        stop();
+    }
+
+    // An answer about the microphone is no longer waited for
+    if (!open) {
+        humTry++;
+    }
+
+    $("humPanel").hidden = !open;
+    drawHum();
+
+    if (open) {
+        $("humPanel").scrollIntoView({block: smallScreen.matches ? "center" : "nearest"});
+        $("humStart").focus({preventScroll: true});
+    }
+}
+
+async function startHum() {
+    const asked = ++humTry;
+    let ctx = null;
+    let stream = null;
+
+    // The microphone has an output of its own that is never heard, as Firefox can only listen
+    // at the usual sample rate. Both are made now, while the press still counts
+    stop();
+    wakeAudio(true);
+    $("humStart").disabled = true;
+    $("humText").textContent = "Allow the microphone when the browser asks.";
+
+    try {
+
+        // Safari does not listen while the page is set to only play
+        if (navigator.audioSession) {
+            navigator.audioSession.type = "play-and-record";
+        }
+
+        // What makes speech clearer takes humming for noise
+        ctx = new AudioContext();
+        stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+        const address = URL.createObjectURL(new Blob([HUM_WORKLET], {type: "text/javascript"}));
+        await ctx.audioWorklet.addModule(address);
+        URL.revokeObjectURL(address);
+        await ctx.resume();
+
+        if (asked !== humTry || gridTrack() === "drums") {
+            throw null;
+        }
+
+        const node = new AudioWorkletNode(ctx, "hum");
+        const listen = makeListener(ctx.sampleRate);
+        const mic = {ctx, stream};
+
+        // Something else may have begun to play while the browser asked
+        stop();
+        hum = {mic, track: gridTrack(), id: melody.id, section: melody.section, music: melody.settings.humMusic, frames: [],
+            marks: [], from: 0, begun: null, behind: Infinity, late: stream.getAudioTracks()[0].getSettings().latency ?? 0.02};
+        const mine = hum;
+
+        node.port.onmessage = ({data: {samples, end}}) => {
+
+            if (hum !== mine) {
+                return;
+            }
+
+            // Where the clock of the microphone is on the wall. A message can be late but never early
+            mine.behind = Math.min(mine.behind, performance.now() / 1000 - end);
+            mine.begun ??= end - samples.length / ctx.sampleRate;
+            mine.frames.push(...listen(samples));
+            showHeard();
+        };
+
+        // Its output is silent, but without one some browsers do not run it
+        ctx.createMediaStreamSource(stream).connect(node).connect(ctx.destination);
+
+        // The microphone was unplugged or taken away
+        stream.getAudioTracks()[0].onended = () => hum === mine && stop();
+        play(startTick, true, totalTicks());
+        drawHum();
+    } catch (e) {
+        hum = null;
+        closeMic({ctx, stream});
+
+        if (asked !== humTry) {
+            return;
+        }
+
+        drawHum();
+
+        if (e) {
+            $("humText").textContent = e.name === "NotAllowedError" ? "The browser did not allow the microphone. Allow it for this page in the browser's settings, and try again."
+                : e.name === "NotFoundError" ? "No microphone was found." : "The microphone could not be used: " + e.message;
+        }
+    }
+}
+
+function closeMic({ctx, stream}) {
+    stream?.getTracks().forEach(track => {
+        track.onended = null;
+        track.stop();
+    });
+    ctx?.close().catch(() => {});
+
+    if (navigator.audioSession) {
+        navigator.audioSession.type = "playback";
+
+        // The sound of an iPhone was changed for the microphone, so the next is made anew
+        audioLeft = true;
+    }
+}
+
+// What is heard now, so that it is seen that the microphone works
+function showHeard() {
+    const {level, pitch} = hum.frames.at(-1) ?? {level: 0, pitch: null};
+    const counting = playing?.lead > 0;
+    $("humLevel").value = clamp(1 + Math.log10(Math.max(level, 0.0001)) / 3, 0, 1);
+
+    // The name of the nearest note of twelve, before it is moved into the key
+    const name = pitch === null || level < 0.003 ? "" : pretty(ROOTS.major[(Math.round(pitch) % 12 + 12) % 12]);
+    $("humText").textContent = counting ? "Hum after the clicks." : name ? "Heard: " + name : "Listening.";
+}
+
+// Turn what was hummed into notes. It is given what was being played, as the clocks are in there
+function finishHum({heard, wall}) {
+    const {mic, track, id, section, music, frames, marks, from, begun, behind, late} = hum;
+    hum = null;
+    closeMic(mic);
+    drawHum();
+
+    // Left for another section or melody, or the track was removed
+    if (melody.id !== id || melody.section !== section || track !== "melody" && !melody.tracks[track]) {
+        return;
+    }
+
+    // From the clock of the microphone, by the one on the wall, to when the music was heard
+    const move = begun + behind - late + heard - wall;
+    const known = marks.length && Number.isFinite(move) ? heardFrames(frames).map(f => ({...f, at: f.at + move})) : [];
+
+    // What was before the first beat does not count for the key
+    const within = known.filter(f => tickAt(marks, f.at) >= from - 1);
+    const steps = SCALES[melody.scale];
+    const inKey = pitch => steps.includes(((pitch - melody.root) % 12 + 12) % 12);
+
+    // With the music in the ears it is hummed in its key, and only a little out of tune
+    const shift = humShift(within, inKey, music ? 0.5 : 6);
+    const notes = humNotes(within, inKey, shift);
+    const placed = placedHum(notes, humRows(notes, track), marks, from, totalTicks());
+
+    if (!placed.length) {
+        toast("No notes were heard. Hum a little louder, or nearer to the microphone.");
+        return;
+    }
+
+    // They take the place of what was there, from the first to the last of them
+    const last = placed.at(-1);
+    const area = {from: placed[0].s, to: last.s + last.l};
+    const kept = notesOf(track).flatMap(n => n.s >= area.to || n.s + n.l <= area.from ? [n] : [
+        ...n.s < area.from ? [{...n, l: area.from - n.s}] : [],
+        ...n.s + n.l > area.to ? [{...n, s: area.to, l: n.s + n.l - area.to}] : []]);
+    const moved = Math.round(shift);
+    change(trackParts({notes: [...kept, ...placed].sort(byPlace)}, track));
+    toast(`${placed.length} ${placed.length === 1 ? "note" : "notes"} on ${trackName(track)}`
+        + (moved ? `, ${Math.abs(moved)} ${Math.abs(moved) === 1 ? "semitone" : "semitones"} ${moved > 0 ? "up" : "down"} to fit ${keyName()}.` : "."),
+    "Hear it", () => melody.id === id && melody.section === section && play(from));
+}
+
+$("openHum").onclick = () => showHum($("humPanel").hidden);
+$("closeHum").onclick = () => {
+    showHum(false);
+    $("openHum").focus();
+};
+$("humStart").onclick = () => hum ? stop() : startHum();
+$("humHear").onchange = () => {
+    changeSettings({humMusic: $("humHear").value === "music"});
+    drawHum();
+};
 
 /* ------------------------------------------------------------ playing chords on the pads */
 
@@ -9364,7 +9985,7 @@ function openSection(id) {
         return;
     }
 
-    const goOn = playing && playing.place < 0 && !take;
+    const goOn = playing && playing.place < 0 && !take && !hum;
     stop();
     showSection(id);
 
@@ -10165,7 +10786,11 @@ $("record").onclick = () => {
 
     if (fingers.matches) {
         toast("After the clicks, play on the names of the notes, to the left of the grid"
-            + ($("padPanel").hidden ? ". Open Chord pads to play chords." : ", or on the chord pads."));
+            + ($("padPanel").hidden ? ". Open Chord pads to play chords." : ", or on the chord pads."),
+        "Hum instead", () => {
+            stop();
+            showHum(true);
+        });
     }
 };
 
@@ -10678,6 +11303,7 @@ function drawSettings() {
     $("style").value = settings.style;
     $("chordStyle").value = settings.chordStyle;
     $("quantizeNow").hidden = !settings.quantize;
+    drawHum();
     $("what").value = settings.exportWhat;
     $("times").value = settings.exportTimes;
 }
@@ -10820,7 +11446,7 @@ new ResizeObserver(() => melody && !drag && draw()).observe($("scroll"));
 // What has another place on a small screen: undo and redo are always in reach beside Play, and
 // what is seldom changed is under More. A mark is left where each belongs on a large one
 const smallScreen = matchMedia("(max-width: 800px), (max-height: 500px)");
-const moved = [["steps", "transport"], ["volume", "clickVolume"], ["quantizing", "more"]].map(([id, to]) => {
+const moved = [["steps", "transport"], ["volume", "clickVolume"], ["quantizing", "more"], ["openHum", "more"]].map(([id, to]) => {
     const mark = document.createComment(id);
     $(id).before(mark);
     return {mark, e: $(id), to: $(to)};

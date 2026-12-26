@@ -3,7 +3,8 @@
 
 Serves melody_creator.html, on this computer only unless told otherwise, keeps
 each melody with its settings in a project folder of its own, and turns the
-sound made in the browser into MP3 with ffmpeg. Needs nothing but Python's standard library and ffmpeg.
+sound made in the browser into MP3 with ffmpeg. Needs nothing but Python's standard library and ffmpeg,
+and openssl to make a certificate for --https.
 """
 
 import argparse
@@ -15,6 +16,7 @@ import re
 import shutil
 import signal
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -24,7 +26,7 @@ import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.6.34"
+VERSION = "0.6.35"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "melody_creator.html")
 
@@ -486,6 +488,65 @@ class Server(ThreadingHTTPServer):
 
     daemon_threads = True
 
+    def handle_error(self, request, client_address):
+        """Leave out browsers that hang up, as they do until the certificate is accepted."""
+
+        if not isinstance(sys.exc_info()[1], (ssl.SSLError, ConnectionError)):
+            super().handle_error(request, client_address)
+
+
+def make_certificate(folder, address):
+    """The path of a certificate for an address of this computer, with its key. Made when there is none that lasts."""
+
+    path = os.path.join(folder, address + ".pem")
+
+    # One that ends within a day is made anew
+    if os.path.exists(path) and not subprocess.run(
+            ["openssl", "x509", "-in", path, "-noout", "-checkend", "86400"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        return path
+
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+
+    # The settings are in a file, as older versions of openssl have no option for the names
+    with tempfile.TemporaryDirectory(prefix="melody-") as work:
+        settings, key, certificate = (os.path.join(work, name) for name in ("settings", "key", "certificate"))
+
+        with open(settings, "w", encoding="ascii") as f:
+            f.write("[req]\ndistinguished_name = who\nx509_extensions = more\nprompt = no\n"
+                    "[who]\nCN = Melody creator\n"
+                    "[more]\nbasicConstraints = critical, CA:FALSE\nextendedKeyUsage = serverAuth\n"
+                    "subjectAltName = IP:%s, IP:127.0.0.1, DNS:localhost\n" % address)
+
+        # An iPhone takes none that lasts longer than 825 days
+        done = subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", "800",
+             "-config", settings, "-keyout", key, "-out", certificate],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+        if done.returncode:
+            sys.exit("openssl could not make a certificate:\n" + done.stderr.decode("utf-8", "replace"))
+
+        # Nobody else on this computer may read the key
+        with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="ascii") as f:
+
+            for part in (key, certificate):
+
+                with open(part, encoding="ascii") as g:
+                    f.write(g.read())
+
+    return path
+
+
+def with_https(server, certificate):
+    """Make a server answer https only."""
+
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(certificate)
+
+    # The greeting is left to the thread of each request, so that a slow one does not hold up the others
+    server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+
 
 def open_server(host, first_port):
     """A server on the first free port from the wanted one."""
@@ -518,11 +579,17 @@ def main():
                         "other computers on the network in, without a password")
     p.add_argument("--port", type=int, default=8775,
                    help="port to serve on (default 8775, the next free one if taken)")
+    p.add_argument("--https", action="store_true",
+                   help="answer https too, on a port of its own, as phones give the microphone only to https. "
+                        "The certificate is made with openssl, and the browser warns about it once")
     p.add_argument("--no-browser", action="store_true", help="only print the address, open no browser")
     args = p.parse_args()
 
     if not shutil.which("ffmpeg"):
         sys.exit("ffmpeg is needed. On Alpine: doas apk add ffmpeg")
+
+    if args.https and not shutil.which("openssl"):
+        sys.exit("openssl is needed for --https. On Alpine: doas apk add openssl")
 
     if not os.path.exists(PAGE):
         sys.exit("melody_creator.html must be next to melody_creator.py")
@@ -536,8 +603,18 @@ def main():
     print("Melody creator is at %s\nprojects in %s\nCtrl+C here stops it" % (url, Handler.library.folder),
           file=sys.stderr)
 
+    reached = network_address() if everywhere else host
+
+    if args.https:
+        address = reached or "127.0.0.1"
+        secure = open_server(args.host, port + 1)
+        with_https(secure, make_certificate(os.path.join(HERE, "certificate"), address))
+        threading.Thread(target=secure.serve_forever, daemon=True).start()
+        print("To hum into the microphone of a phone or another computer, open https://%s:%d/ there\n"
+              "Its browser warns the first time, as the certificate is made by this computer" %
+              (address, secure.server_address[1]), file=sys.stderr)
+
     if not is_loopback(host):
-        reached = network_address() if everywhere else host
         print("On a phone in the same network, open http://%s:%d/\n"
               "There is no password: anyone on the network can open, change and delete the melodies"
               % (reached or "<the address of this computer>", port), file=sys.stderr)
