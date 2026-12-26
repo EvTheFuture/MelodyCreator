@@ -193,13 +193,21 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 ## Refine melody
 
 **Refine melody**, or **Refine** on a phone, is above the grid when a melody is there. It makes the melody you have more
-melodic but keeps its feel, whether you drew it, hummed it or got it from Inspire me.
+melodic but keeps its feel, whether you drew it, hummed it or got it from Inspire me. Press it to open its choices, and then
+**Refine it**.
 
-- Most notes stay where they are. It adds some between others, and takes away or joins some, about one change in each bar.
+- The first list is what to refine: the **whole melody** or a single bar. Only notes that begin in that bar are changed, and
+  only that bar is played afterwards.
+- The second list is the **genre**. **Its own style** makes the small changes below. A genre, such as Jazz, House or Ballad,
+  gives each bar a rhythm of that genre, the one that is near to its own. Your notes keep their order and pitch as far as they
+  fit, so this changes more. Genres with short notes change the squares to sixteenths.
+- When notes sound together, the highest ones are the melody and the others are left alone.
+- In its own style, most notes stay where they are. It adds some between others, and takes away or joins some, about one change in each bar.
   Bars with the same rhythm are changed in the same way.
 - Long notes and notes on a beat that clash with the chord move one step. Without chords it goes by those that would suit
   the melody, and does not add them. The last note comes home to the key when that is near.
-- Press it again for another way. It always begins from your own notes, so they are not lost bit by bit. When you
+- Press it again for another way. It always begins from your own notes, so they are not lost bit by bit. Another bar
+  goes on from the melody as it is, so you can refine one bar after the other. When you
   change a note yourself, it begins from the melody as it is then. **Undo** goes back.
 - The notes it adds are never shorter than a square, so sixteenths as **Squares** under **More** give it more to work with.
 

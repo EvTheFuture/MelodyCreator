@@ -1421,6 +1421,12 @@ input[type="range"] {
         min-width: 0;
     }
 
+    #refinePanel:not([hidden]) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+        gap: 6px;
+    }
+
     /* Equal columns under the words, as many as there are buttons */
     #area > span {
         flex-basis: 100%;
@@ -2043,8 +2049,14 @@ input[type="range"] {
         <div class="line" id="gridLine">
             <div class="line" id="gridTabs" role="group" aria-label="The tracks on the grid"></div>
             <button class="btn solo" id="gridSolo" title="Hear only the tracks that are chosen here (O). Goes along when you choose others">Solo</button>
-            <button class="btn" id="refine" title="Makes the melody more melodic but keeps its feel: adds, takes away or moves a few notes. Press again for another way">Refine<span class="large"> melody</span></button>
+            <button class="btn" id="refine" aria-expanded="false" aria-controls="refinePanel" title="Makes the melody more melodic, the whole or a single bar, also in a genre">Refine<span class="large"> melody</span></button>
             <button class="btn" id="gridSelect" title="Choose an area on the grid, to move its notes up or down or copy it somewhere else">Select</button>
+        </div>
+
+        <div class="line" id="refinePanel" role="group" aria-label="Refine melody" hidden>
+            <select class="field" id="refineBar" aria-label="What to refine" title="The whole melody, or only the notes that begin in one bar"></select>
+            <select class="field" id="refineStyle" aria-label="Genre" title="Gives the melody the rhythms of a genre, and keeps its notes as far as they fit"></select>
+            <button class="btn main" id="refineNow" title="Adds, takes away or moves a few notes. Press again for another way">Refine it</button>
         </div>
 
         <div class="line" id="area" role="group" aria-label="The chosen area" hidden>
@@ -3235,6 +3247,7 @@ function freshSettings() {
         grid: "melody",
         shown: [],
         style: "",
+        refineStyle: "",
         chordStyle: "",
         form: "",
         padKind: 0,
@@ -3357,6 +3370,7 @@ function readMelody(raw) {
     settings.exportTimes = [1, 2, 4].includes(saved.exportTimes) ? saved.exportTimes : settings.exportTimes;
     settings.exportPart = ["song", "section"].includes(saved.exportPart) ? saved.exportPart : settings.exportPart;
     settings.style = saved.style === "" || Object.hasOwn(MELODY_STYLES, saved.style) ? saved.style : "";
+    settings.refineStyle = Object.hasOwn(MELODY_STYLES, saved.refineStyle) ? saved.refineStyle : "";
     settings.chordStyle = Object.hasOwn(CHORD_STYLES, saved.chordStyle) ? saved.chordStyle : "";
     settings.form = Object.hasOwn(FORMS, saved.form) ? saved.form : "";
     settings.grid = saved.grid === "drums" || Object.hasOwn(tracks, saved.grid) ? saved.grid : "melody";
@@ -3909,14 +3923,24 @@ function styleStep(m = melody) {
     return styleOf(m).fine ? Math.min(1, m.step) : m.step;
 }
 
+// The notes of a bar in a style, from their lengths. Those below zero are rests
+function placedRhythm(lengths) {
+    let at = 0;
+
+    return lengths.map(l => ({s: (at += Math.abs(l)) - Math.abs(l), l})).filter(n => n.l > 0);
+}
+
+// The two steps that the pentatonic scale leaves out, in a style that is mostly without them
+function spareSteps(style, m) {
+    return !style.five ? [] : m.scale === "major" ? [3, 6] : [1, 5];
+}
+
 // A bar of notes without pitches: where each starts, and how long it is
 function inspiredRhythm(m) {
     const {bars} = styleOf(m);
 
     if (bars) {
-        let at = 0;
-
-        return pick(bars[m.meter]).map(l => ({s: (at += Math.abs(l)) - Math.abs(l), l})).filter(n => n.l > 0);
+        return placedRhythm(pick(bars[m.meter]));
     }
 
     const fill = ticks => pick(RHYTHMS[ticks].filter(r => r.every(l => l % m.step === 0)));
@@ -4065,9 +4089,7 @@ function inspiredNotes(chords, m = melody) {
     const {near, far, same, between} = style;
     const themes = {};
     const notes = [];
-
-    // The two steps that the pentatonic scale leaves out
-    const spare = !style.five ? [] : m.scale === "major" ? [3, 6] : [1, 5];
+    const spare = spareSteps(style, m);
 
     // Where there is no chord, the one before it goes on
     const heard = chordParts(chords, m).filter(part => part.chord !== null);
@@ -4162,18 +4184,25 @@ function refineChords(m = melody) {
 // only a few are changed: strays go, long notes that clash with the chord move a
 // step, and now and then a note is added between two others or taken away. Bars with
 // the same rhythm get the same change, so that what comes back still does.
+// With a style, the bars get a rhythm of that style instead, one near to their own.
+// With a bar in "only", just the notes that begin in that bar are changed.
 // Also tells how many notes were added, taken away and moved
-function refinedNotes(m = melody) {
+function refinedNotes(m = melody, {only = null, style = ""} = {}) {
     const all = notesOf(melodyTrack(m), m);
     const end = totalTicks(m);
-    const old = heardNotes(m).sort((a, b) => a.s - b.s);
+    const heard = heardNotes(m).sort(byPlace);
+    const old = topLine(heard);
     const {chords, given} = refineChords(m);
+    const {bar} = METERS[m.meter];
+    const may = n => only === null || Math.floor(n.s / bar) === only;
+    const styled = {...m, settings: {...m.settings, style}};
 
     // Each remembers which one it was, to be counted and compared
-    let notes = withoutStrays(old.map((n, was) => ({...n, was})), m);
-    notes = withFewerClashes(notes, chords, m);
-    notes = withHomeEnding(notes, chords, given, m);
-    notes = withOrnaments(notes, chords, m);
+    let notes = withoutStrays(old.map((n, was) => ({...n, was})), may, m);
+    notes = style ? withStyle(notes, chords, only, styled) : notes;
+    notes = withFewerClashes(notes, chords, may, style ? spareSteps(styleOf(styled), m) : [], m);
+    notes = withHomeEnding(notes, chords, given, may, m);
+    notes = style ? notes : withOrnaments(notes, chords, only, m);
 
     // The end of a note that goes on past the melody is kept, though it is silent
     const last = notes.at(-1);
@@ -4185,12 +4214,159 @@ function refinedNotes(m = melody) {
 
     const kept = notes.filter(n => n.was !== undefined);
 
+    // Notes under the melody stay, but not where the melody has the same note now
+    const under = heard.filter(n => !old.includes(n));
+    const still = under.filter(n => !notes.some(o => o.d === n.d && o.s < n.s + n.l && n.s < o.s + o.l));
+
     return {
-        notes: [...notes.map(({d, s, l}) => ({d, s, l})), ...all.filter(n => n.s >= end)],
+        notes: [...notes.map(({d, s, l}) => ({d, s, l})), ...still, ...all.filter(n => n.s >= end)].sort(byPlace),
         added: notes.length - kept.length,
-        removed: old.length - kept.length,
-        moved: kept.filter(n => n.d !== old[n.was].d).length,
+        removed: old.length - kept.length + under.length - still.length,
+        moved: kept.filter(n => n.d !== old[n.was].d || Math.abs(n.s - old[n.was].s) >= 0.5).length,
     };
+}
+
+// The melody among notes that sound together: the highest ones. Two that only
+// overlap a little, as when they are played, are one after the other
+function topLine(notes) {
+    const top = [];
+
+    for (const n of [...notes].sort((a, b) => b.d - a.d)) {
+        const covered = o => Math.min(n.s + n.l, o.s + o.l) - Math.max(n.s, o.s) > Math.min(n.l, o.l) / 2;
+
+        if (!top.some(covered)) {
+            top.push(n);
+        }
+    }
+
+    return notes.filter(n => top.includes(n));
+}
+
+// How the notes of a bar become those of another rhythm, with as little change as
+// possible: which note each one of the rhythm comes from, or null for a new one, and what
+// the change costs. The notes keep their order
+function rhythmMatch(own, rhythm, m) {
+    const {beat} = METERS[m.meter];
+    const without = n => 0.4 + Math.min(n.l, beat) / beat * 0.3 + (isOnBeat(n.s, m) ? 0.3 : 0);
+    const table = [[{cost: 0, from: []}]];
+
+    for (let i = 0; i <= own.length; i++) {
+        table[i] ??= [];
+
+        for (let j = 0; j <= rhythm.length; j++) {
+            const ways = [];
+
+            if (i) {
+                const {cost, from} = table[i - 1][j];
+                ways.push({cost: cost + without(own[i - 1]), from});
+            }
+
+            if (j) {
+                const {cost, from} = table[i][j - 1];
+                ways.push({cost: cost + 0.5, from: [...from, null]});
+            }
+
+            if (i && j) {
+                const {cost, from} = table[i - 1][j - 1];
+                ways.push({cost: cost + Math.abs(own[i - 1].s - rhythm[j - 1].s) / beat * 0.8, from: [...from, i - 1]});
+            }
+
+            if (ways.length) {
+                table[i][j] = ways.reduce((a, b) => b.cost < a.cost ? b : a);
+            }
+        }
+    }
+
+    return table[own.length][rhythm.length];
+}
+
+// The melody in the rhythms of a style. Each bar gets one that is near to its own, and bars
+// that were alike still are. The notes keep their pitches and their order. What the new
+// rhythm has no room for goes, and new notes lie between their neighbours
+function withStyle(notes, chords, only, m) {
+    const {bar} = METERS[m.meter];
+    const style = styleOf(m);
+    const spare = spareSteps(style, m);
+    const chordAt = chordFinder(chords, m);
+    const rhythms = style.bars[m.meter].map(placedRhythm);
+    const picked = new Map();
+    const made = new Map();
+    const result = [];
+
+    for (let i = 0; i < m.bars; i++) {
+        const start = i * bar;
+        const inBar = notes.filter(n => Math.floor(n.s / bar) === i);
+        const last = inBar.at(-1);
+        const at = notes.indexOf(last);
+        const breath = last && endsPhrase(notes, at, m);
+
+        // The long note that ends a phrase does so in every style
+        const rests = only === null && inBar.length === 1 && breath && last.l >= bar / 2;
+
+        if (!last || only !== null && i !== only || rests) {
+            result.push(...inBar);
+            continue;
+        }
+
+        // From where the note before has ended, to where the melody takes a breath
+        const from = result.length ? result.at(-1).s + result.at(-1).l - start - 0.5 : 0;
+        const until = breath ? Math.min(bar, last.s + last.l - start) : bar;
+        const own = inBar.map(n => ({...n, s: n.s - start}));
+        const cut = rhythm => rhythm.filter(n => n.s >= from && n.s < until).map(n => ({s: n.s, l: Math.min(n.l, until - n.s)}));
+        const key = JSON.stringify(own.map(n => [quantized(n.s, 1), quantized(n.l, 1)]));
+
+        if (!picked.has(key)) {
+            picked.set(key, pickWeighted(rhythms, rhythm => Math.exp(-1.5 * rhythmMatch(own, cut(rhythm), m).cost)));
+        }
+
+        const rhythm = cut(picked.get(key));
+
+        if (!rhythm.length) {
+            result.push(...inBar);
+            continue;
+        }
+
+        const match = rhythmMatch(own, rhythm, m).from;
+
+        // New notes are the same in bars that were the same
+        const same = JSON.stringify([key, own.map(n => n.d), rhythm, rhythm.map(n => chordAt(start + n.s))]);
+        const rows = made.get(same) ?? [];
+        made.set(same, rows);
+
+        rhythm.forEach(({s, l}, k) => {
+            const source = inBar[match[k]];
+
+            if (source) {
+                rows[k] = source.d;
+            } else if (rows[k] === undefined) {
+                const before = k ? rows[k - 1] : result.at(-1)?.d;
+                const after = inBar[match.slice(k).find(n => n !== null)]?.d ?? notes[at + 1]?.d ?? before ?? last.d;
+                const near = before ?? after;
+                const chord = chordAt(start + s);
+                const strong = isOnBeat(s, m) || l > 2;
+                rows[k] = pickWeighted(Array.from({length: ROWS}, (_, row) => row), row =>
+                    Math.exp(-0.9 * Math.abs(row - (near + after) / 2)) * (row === near ? style.same : 1)
+                    * (chord === null || inChord(row, chord, m) ? 1 : strong ? 0.02 : 0.5 * style.between)
+                    * (spare.includes(row % 7) ? 0.15 : 1));
+            }
+
+            // A note that is held into the next bar still is
+            const held = k === rhythm.length - 1 && source === last ? Math.max(l, last.s + last.l - start - s) : l;
+            result.push({...source ? {was: source.was} : {}, d: rows[k], s: start + s, l: s + held > bar ? held : l});
+        });
+    }
+
+    // A note ends where the next one begins. Before a bar that is the only one to be changed, it
+    // is the first note of that bar that waits instead
+    return result.map((n, i) => {
+        const mine = only === null || Math.floor(n.s / bar) === only;
+        const [before, next] = [result[i - 1], result[i + 1]];
+        const late = mine && only !== null && before ? Math.max(0, before.s + before.l - n.s) : 0;
+        const s = before && Math.floor(before.s / bar) !== only ? n.s + late : n.s;
+        const l = n.l - (s - n.s);
+
+        return mine ? {...n, s, l: next ? Math.min(l, Math.max(0.5, next.s - s)) : l} : n;
+    });
 }
 
 // The chord that is heard at a tick, or null. Where there is none, the one before goes on
@@ -4218,11 +4394,11 @@ function endsPhrase(notes, i, m) {
 
 // Without slips, such as from humming: a very short note far from both of its neighbours, and
 // one more than an octave away. When there are many they are meant, and are left alone
-function withoutStrays(notes, m) {
+function withoutStrays(notes, may, m) {
     const few = list => list.length <= Math.ceil(notes.length / 8);
     const away = (n, other) => Math.abs(n.d - other.d);
     const inside = (n, i) => i > 0 && i < notes.length - 1;
-    const strays = notes.filter((n, i) => inside(n, i) && n.l <= 1 && !isOnBeat(n.s, m)
+    const strays = notes.filter((n, i) => may(n) && inside(n, i) && n.l <= 1 && !isOnBeat(n.s, m)
         && away(n, notes[i - 1]) >= 5 && away(n, notes[i + 1]) >= 5);
     let kept = notes;
 
@@ -4239,22 +4415,30 @@ function withoutStrays(notes, m) {
         const d = [n.d - 7, n.d + 7].filter(isMelodyRow).reduce((a, b) => leaps(b) < leaps(a) ? b : a, n.d);
         return others.some(o => away(n, o) > 7) && leaps(d) < leaps(n.d) ? d : n.d;
     };
-    const far = kept.filter((n, i) => nearer(n, i) !== n.d);
+    const far = kept.filter((n, i) => may(n) && nearer(n, i) !== n.d);
 
-    return few(far) ? kept.map((n, i) => ({...n, d: nearer(n, i)})) : kept;
+    return few(far) ? kept.map((n, i) => may(n) ? {...n, d: nearer(n, i)} : n) : kept;
 }
 
 // Notes that stand out and are not in their chord go to the nearest one that is, always a single
 // step away. Not more than a third of all notes, those that are heard the most, or it
-// would be another melody
-function withFewerClashes(notes, chords, m) {
+// would be another melody. In a style without some steps of the key, those go too
+function withFewerClashes(notes, chords, may, spare, m) {
     const {beat} = METERS[m.meter];
     const chordAt = chordFinder(chords, m);
     const clashes = notes.filter((n, i) => {
         const chord = chordAt(n.s);
         const next = notes[i + 1];
 
-        if (chord === null || inChord(n.d, chord, m) || !(isOnBeat(n.s, m) || n.l > 2 || endsPhrase(notes, i, m))) {
+        if (!may(n) || chord === null || inChord(n.d, chord, m)) {
+            return false;
+        }
+
+        if (spare.includes(n.d % 7)) {
+            return true;
+        }
+
+        if (!(isOnBeat(n.s, m) || n.l > 2 || endsPhrase(notes, i, m))) {
             return false;
         }
 
@@ -4262,7 +4446,7 @@ function withFewerClashes(notes, chords, m) {
         return !(n.l <= beat && next && !endsPhrase(notes, i, m) && Math.abs(next.d - n.d) === 1 && inChord(next.d, chordAt(next.s), m));
     });
     const loud = n => n.l * (isOnBeat(n.s, m) ? 1.5 : 1);
-    const worst = clashes.sort((a, b) => loud(b) - loud(a)).slice(0, Math.ceil(notes.length / 3));
+    const worst = clashes.sort((a, b) => loud(b) - loud(a)).slice(0, Math.ceil(notes.filter(may).length / 3));
     const result = [];
 
     notes.forEach((n, i) => {
@@ -4281,10 +4465,10 @@ function withFewerClashes(notes, chords, m) {
 
 // The last note comes home to the key's own note when that is near and in the chord, and is
 // not cut short
-function withHomeEnding(notes, chords, given, m) {
+function withHomeEnding(notes, chords, given, may, m) {
     const last = notes.at(-1);
 
-    if (!last) {
+    if (!last || !may(last)) {
         return notes;
     }
 
@@ -4388,11 +4572,15 @@ function ornamentsAt(notes, i, chordAt, m) {
 }
 
 // About one small change in each bar, and two where there are many notes. Bars with the same rhythm
-// are changed in the same places
-function withOrnaments(notes, chords, m) {
+// are changed in the same places. A bar that is the only one always gets a change
+function withOrnaments(notes, chords, only, m) {
     const {bar} = METERS[m.meter];
     const chordAt = chordFinder(chords, m);
-    const ways = notes.map((_, i) => ornamentsAt(notes, i, chordAt, m));
+
+    // Nothing outside of the only bar, also when a note goes on into the next one
+    const inOnly = n => only === null || Math.floor(n.s / bar) === only;
+    const ways = notes.map((_, i) => ornamentsAt(notes, i, chordAt, m)
+        .filter(way => notes.slice(i, i + way.size).every(inOnly) && way.notes.every(inOnly)));
     const alike = new Map();
 
     // The bars by their rhythm, each as the numbers of its notes
@@ -4411,7 +4599,7 @@ function withOrnaments(notes, chords, m) {
     const free = i => ![i - 1, i, i + 1].some(k => chosen.has(k));
 
     for (const bars of alike.values()) {
-        const count = bars[0].length > 6 ? 2 : pickWeighted([1, 0], n => n ? 5 : 1);
+        const count = bars[0].length > 6 ? 2 : only !== null ? pick([1, 2]) : pickWeighted([1, 0], n => n ? 5 : 1);
 
         for (let n = 0; n < count; n++) {
             // The places in these bars, with what could be done there in any of them
@@ -5152,7 +5340,7 @@ function drawTabs() {
     const any = follows && notesOf().length > 0;
     $("own").hidden = !follows && !drums;
     $("drumTools").hidden = !drums;
-    $("refine").hidden = drums || follows;
+    drawRefine(drums || follows);
     $("startEmpty").hidden = drawn || !any;
     $("followChords").hidden = !drawn;
 
@@ -9033,7 +9221,7 @@ function drawHumButton() {
     $("humWord").textContent = on ? "Stop" : "Hum";
     $("humButton").setAttribute("aria-pressed", on);
 
-    for (const id of ["play", "inspire", "refine", "record", "humHear"]) {
+    for (const id of ["play", "inspire", "refineNow", "record", "humHear"]) {
         $(id).disabled = on;
     }
 }
@@ -11657,9 +11845,56 @@ function inspire(started, bars = melody.bars) {
     }
 }
 
-// The notes that each refined melody was made from, by the melody it became. Pressing
-// again then tries another way with the same notes, and never drifts away from them
+// The notes that each refined melody was made from and which bar of it was refined, by the
+// melody it became. Pressing again then tries another way with the same notes, and never
+// drifts away from them. Another bar goes on from the melody as it is
 const refined = new Map();
+
+// Whether the choices for Refine are open, and the only bar to refine in the section
+// and track they are open for
+let refineOpen = false;
+let refineOnly = {at: "", bar: null};
+
+function drawRefine(hidden) {
+    const {bar} = METERS[melody.meter];
+    const at = JSON.stringify([melody.id, melody.section, gridTrack()]);
+    const open = refineOpen && !hidden;
+    $("refine").hidden = hidden;
+    $("refine").setAttribute("aria-expanded", open);
+    $("refinePanel").hidden = !open;
+
+    if (!open) {
+        return;
+    }
+
+    if (refineOnly.at !== at || refineOnly.bar >= melody.bars) {
+        refineOnly = {at, bar: null};
+    }
+
+    // Those without notes can't be chosen. Not made anew without need, as that would close an open list
+    const empty = Array.from({length: melody.bars}, (_, i) => !heardNotes().some(n => Math.floor(n.s / bar) === i));
+    const known = empty.join();
+
+    if ($("refineBar").dataset.known !== known) {
+        $("refineBar").dataset.known = known;
+        $("refineBar").replaceChildren(new Option("Whole melody", ""), ...empty.map((none, i) => {
+            const option = new Option(`Bar ${i + 1}${none ? ", empty" : ""}`, i);
+            option.disabled = none;
+            return option;
+        }));
+    }
+
+    $("refineBar").value = refineOnly.bar ?? "";
+}
+
+$("refine").onclick = () => {
+    refineOpen = !refineOpen;
+    draw();
+};
+
+$("refineBar").onchange = () => refineOnly.bar = $("refineBar").value === "" ? null : Number($("refineBar").value);
+$("refineStyle").append(new Option("Its own style", ""), ...Object.keys(MELODY_STYLES).map(name => new Option(name, name)));
+$("refineStyle").onchange = () => changeSettings({refineStyle: $("refineStyle").value});
 
 // Another way to have the melody on the grid, near to the one there is
 function refine() {
@@ -11676,8 +11911,14 @@ function refine() {
         return;
     }
 
-    const from = refined.get(inspiredKey()) ?? notesOf();
-    const m = {...melody, ...trackParts({notes: from})};
+    const only = refineOnly.bar;
+    const style = melody.settings.refineStyle;
+    const before = refined.get(inspiredKey());
+    const from = before?.only === only ? before.from : notesOf();
+
+    // As with Inspire me, some styles have notes too short for an eighth
+    const step = style && MELODY_STYLES[style].fine ? Math.min(1, melody.step) : melody.step;
+    const m = {...melody, step, ...trackParts({notes: from})};
 
     if (!heardNotes(m).length) {
         toast("There is no melody to refine yet. Draw one, hum it, or press Inspire.");
@@ -11688,11 +11929,12 @@ function refine() {
     const isNew = made => ![now, JSON.stringify([...from].sort(byPlace))].includes(JSON.stringify([...made.notes].sort(byPlace)));
 
     // Rather one that adds or takes away a note than one that only moves some
-    const others = Array.from({length: 30}, () => refinedNotes(m)).filter(isNew);
+    const others = Array.from({length: 30}, () => refinedNotes(m, {only, style})).filter(isNew);
     const made = others.find(({added, removed}) => added || removed) ?? others[0];
 
     if (!made) {
-        toast("Found nothing more to refine here. It needs a few more notes, or smaller Squares under More.");
+        toast("Found nothing more to refine " + (only === null ? "here" : "in bar " + (only + 1))
+            + ". Try a genre, or smaller Squares under More.");
         return;
     }
 
@@ -11700,18 +11942,24 @@ function refine() {
     const parts = trackParts({notes: made.notes});
     const tracks = parts.tracks ?? melody.tracks;
     letBeHeard(track);
-    change({...parts, tracks: {...tracks, [track]: {...tracks[track], on: true}}});
-    refined.set(inspiredKey(), from);
-    startTick = 0;
-    play();
+    change({step, ...parts, tracks: {...tracks, [track]: {...tracks[track], on: true}}});
+    refined.set(inspiredKey(), {from, only});
+
+    if (only === null) {
+        startTick = 0;
+        play();
+    } else {
+        playBar(only);
+    }
 
     const {added, removed, moved} = made;
     const counts = [[added, "added"], [removed, "taken away"], [moved, "moved"]].filter(([count]) => count)
         .map(([count, what], i) => `${count} ${i ? "" : count === 1 ? "note " : "notes "}${what}`);
-    toast(`Refined: ${counts.join(", ") || "the last note is longer"}. Press again for another way, or Undo.`);
+    const what = (only === null ? "Refined" : `Bar ${only + 1} refined`) + (style ? " as " + style : "");
+    toast(`${what}: ${counts.join(", ") || "the last note is longer"}. Press again for another way, or Undo.`);
 }
 
-$("refine").onclick = refine;
+$("refineNow").onclick = refine;
 
 $("inspire").onclick = () => {
 
@@ -12151,6 +12399,7 @@ function drawSettings() {
     $("volume").disabled = !settings.click;
     $("quantize").value = settings.quantize;
     $("style").value = settings.style;
+    $("refineStyle").value = settings.refineStyle;
     $("chordStyle").value = settings.chordStyle;
     $("quantizeNow").hidden = !settings.quantize;
     $("humHear").value = settings.humMusic ? "music" : "clicks";
