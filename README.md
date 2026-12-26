@@ -216,7 +216,8 @@ Chords are recorded at the same time, from the chord pads below.
 - To hear the music while you hum, choose it as **Hum to** under **More**, and use headphones, or the microphone hears the
   music too. You then hum in the key you hear, and each note goes to the nearest one.
 - The octave is moved so that the notes are on the grid, so a low voice can hum a high melody, and the other way round.
-- **Quantize** decides how the notes are placed, as when you record. Choose Sixteenths for a fast melody.
+- The notes are placed on the squares of the grid. For a fast melody, choose Sixteenths as **Squares** under **More**. A finer
+  **Quantize** gives shorter notes too, and with Quantize off they keep your own timing.
 - To have the same note twice, hum "da da" or leave a small gap between them. One note at a time can be hummed.
 - The new notes take the place of those that were there, from the first to the last one you hummed. One Undo takes them back.
 - What you hum stays in the browser. The sound is not saved and is not sent anywhere. On an iPhone

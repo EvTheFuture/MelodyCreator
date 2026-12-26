@@ -7266,6 +7266,19 @@ function click(out, at, pitch, level) {
     tone.stop(at + 0.06);
 }
 
+// A hiss that is too weak to be heard. Between the clicks there is nothing else while one hums, and
+// a phone or headphones may turn a silent output off and then miss sounds as short as a click
+function keepAwake(out) {
+    const hiss = audio.createBufferSource();
+    const gain = audio.createGain();
+    hiss.buffer = bufferOf("noise");
+    hiss.loop = true;
+    gain.gain.value = 0.0005;
+    hiss.connect(gain).connect(out);
+    hiss.start();
+    playing.awake = hiss;
+}
+
 // A number for a note, so that random movements differ between notes but not
 // between playing and exporting
 function seedOf(part) {
@@ -7581,6 +7594,7 @@ function play(from = startTick, recording = false, until = null, place = -1) {
 
     if (hum) {
         hum.from = from;
+        keepAwake(out);
     } else if (recording) {
         take = {track: gridTrack(), before: recorded(), fresh: new Set(), freshChords: new Set()};
         $("record").setAttribute("aria-pressed", "true");
@@ -7600,7 +7614,7 @@ function stop() {
         return;
     }
 
-    const {out, timer, frame, heard, wall} = playing;
+    const {out, timer, frame, heard, wall, awake} = playing;
 
     letGo();
     letGoChord();
@@ -7615,6 +7629,7 @@ function stop() {
     // Fade quickly, as cutting it off would crack
     out.gain.setTargetAtTime(0, audio.currentTime, 0.015);
     setTimeout(() => out.disconnect(), 150);
+    awake?.stop(audio.currentTime + 0.15);
     $("play").textContent = "Play";
     $("playSong").textContent = "Play song";
     markPlace(-1);
@@ -8009,9 +8024,13 @@ const HUM_RANGE = [65, 1050];
 const HUM_GAP = 12;
 const HUM_APART = 0.7;
 
-// The clicks while one hums, the first of a bar and the others, in hertz. They are far above what
-// the microphone is listened to for, as the speaker of a phone is close to it
-const HUM_CLICKS = [4000, 3000];
+// The clicks while one hums, the first of a bar and the others, in hertz. They are above what the
+// microphone is listened to for, as the speaker of a phone is close to it. But not much higher, as
+// wireless headphones lose the highest tones while a microphone is open. An iPhone lost clicks at 3000
+const HUM_CLICKS = [2000, 1600];
+
+// What is higher than this is taken away from what the microphone hears, in hertz
+const HUM_HIGHEST = 950;
 
 // Hands the sound of the microphone over to the page, a piece at a time, with its place in time
 const HUM_WORKLET = `registerProcessor("hum", class extends AudioWorkletProcessor {
@@ -8050,9 +8069,9 @@ function makeListener(rate) {
     // Far fewer samples a second are enough for a voice, after what is too high is taken away
     const every = Math.max(1, Math.round(rate / 11000));
     const slow = rate / every;
-    const reach = 16 * every;
+    const reach = 24 * every;
     const filter = Float32Array.from({length: 2 * reach + 1}, (_, i) => {
-        const x = 2 * Math.PI * (i - reach) * 1500 / rate;
+        const x = 2 * Math.PI * (i - reach) * HUM_HIGHEST / rate;
         return (x ? Math.sin(x) / x : 1) * (0.5 + 0.5 * Math.cos(Math.PI * (i - reach) / (reach + 1)));
     });
     const sum = filter.reduce((a, b) => a + b);
@@ -8073,11 +8092,15 @@ function makeListener(rate) {
     const frame = from => {
         let energy = 0;
 
-        for (let i = 0; i < size; i++) {
-            energy += small[from + i] ** 2;
+        // From the middle only, so that a short gap between two notes is seen
+        const part = Math.round(slow * 0.016);
+        const start = from + Math.round((size - part) / 2);
+
+        for (let i = start; i < start + part; i++) {
+            energy += small[i] ** 2;
         }
 
-        const level = Math.sqrt(energy / size);
+        const level = Math.sqrt(energy / part);
         let running = 0;
         let found = 0;
         differs[0] = 1;
@@ -8405,9 +8428,15 @@ function tickAt(marks, time) {
     return mark.tick + (time - mark.at) / mark.long;
 }
 
+// The shortest note that is wanted, in ticks: a square of the grid, or less when Quantize is finer
+function shortestHum() {
+    return Math.min(melody.step, melody.settings.quantize || Infinity);
+}
+
 // Hummed notes on the squares, with their lengths and one at a time
 function placedHum(notes, rows, marks, from, end) {
-    const to = melody.settings.quantize || 1 / 16;
+    const {quantize} = melody.settings;
+    const to = quantize ? shortestHum() : 1 / 16;
     const placed = [];
 
     notes.forEach((n, i) => {
@@ -8516,7 +8545,12 @@ async function tellInsecure() {
 async function openedMic() {
 
     if (openMic?.stream.getAudioTracks()[0].readyState === "live" && openMic.ctx.state !== "closed") {
-        await openMic.ctx.resume();
+
+        // One that goes on already is not touched, as that could disturb the sound of the page
+        if (openMic.ctx.state !== "running") {
+            await openMic.ctx.resume();
+        }
+
         return openMic;
     }
 
@@ -8723,7 +8757,7 @@ function finishHum({heard, wall}) {
     const inKey = pitch => steps.includes(((pitch - melody.root) % 12 + 12) % 12);
 
     // With the music in the ears it is hummed in its key, and only a little out of tune
-    const held = heldPitches(within, (melody.settings.quantize || 0.5) * marks.at(-1)?.long);
+    const held = heldPitches(within, shortestHum() * marks.at(-1)?.long);
     const shift = humShift(held, inKey, music ? 0.5 : 6);
     const notes = humNotes(within, held, inKey, shift);
     const placed = placedHum(notes, humRows(notes, track), marks, from, totalTicks());
