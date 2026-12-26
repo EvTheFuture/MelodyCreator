@@ -336,6 +336,9 @@ input[type="range"] {
     border: 1px solid var(--line);
     border-radius: var(--radius);
     overflow: hidden;
+    /* Unlike hidden, this lets the bar numbers stay at the top of the screen */
+    overflow: clip;
+    isolation: isolate;
     margin-bottom: 14px;
 }
 
@@ -345,7 +348,6 @@ input[type="range"] {
 }
 
 #names {
-    padding-top: var(--ruler);
     background: var(--desk);
     border-right: 1px solid var(--line-strong);
 }
@@ -477,8 +479,6 @@ input[type="range"] {
 
 /* Plays only the bar it stands in */
 #ruler button {
-    position: absolute;
-    top: 3px;
     height: calc(var(--ruler) - 6px);
     padding: 0 7px;
     background: var(--raised);
@@ -838,20 +838,60 @@ input[type="range"] {
     overscroll-behavior-x: contain;
 }
 
+/* The bar numbers stay in sight when the page is scrolled down a high grid */
+#rulerLine {
+    position: sticky;
+    z-index: 3;
+    /* Over the space at the top of the page, where the grid would show above it */
+    top: -14px;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: inherit;
+    background: var(--desk);
+    box-shadow: 0 1px 0 var(--line-strong);
+}
+
+/* Scrolls sideways together with the grid */
+#rulerView {
+    grid-column: 2;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-left: 1px solid var(--line-strong);
+    margin-left: -1px;
+    scrollbar-width: none;
+}
+
+#rulerView::-webkit-scrollbar {
+    display: none;
+}
+
 #ruler {
     position: relative;
     height: var(--ruler);
-    background: var(--desk);
     cursor: pointer;
 }
 
-#ruler span {
+#ruler .bar {
     position: absolute;
-    top: 3px;
+    top: 0;
+    height: 100%;
+}
+
+/* The number and the button stay in sight for as long as any of the bar is */
+#ruler .bar div {
+    position: sticky;
+    left: 0;
+    display: flex;
+    align-items: center;
+    width: max-content;
+    height: 100%;
+}
+
+#ruler span {
+    min-width: 24px;
     padding-left: 5px;
     color: var(--dim);
     font-size: 12px;
-    pointer-events: none;
 }
 
 #grid {
@@ -1191,10 +1231,6 @@ input[type="range"] {
         min-height: 44px;
     }
 
-    #ruler span {
-        top: 7px;
-    }
-
     #ruler button {
         padding: 0 14px;
         font-size: 11px;
@@ -1336,6 +1372,10 @@ input[type="range"] {
         overflow: visible;
         padding: 12px calc(12px + env(safe-area-inset-right)) calc(92px + env(safe-area-inset-bottom))
             calc(12px + env(safe-area-inset-left));
+    }
+
+    #rulerLine {
+        top: env(safe-area-inset-top);
     }
 
     .line {
@@ -2032,9 +2072,13 @@ input[type="range"] {
         </div>
 
         <div id="board">
+            <div id="rulerLine">
+                <div id="rulerView">
+                    <div id="ruler" title="Click to play from here, or press long to play only that bar"></div>
+                </div>
+            </div>
             <div id="names"></div>
             <div id="scroll">
-                <div id="ruler" title="Click to play from here, or press long to play only that bar"></div>
                 <div id="grid"></div>
                 <div id="chords" class="chordLane"></div>
                 <div id="arp" class="arpLane"></div>
@@ -5158,19 +5202,23 @@ function drawBoard() {
     $("hint").hidden = notesOf().length > 0;
 
     $("ruler").replaceChildren(...Array.from({length: melody.bars}, (_, i) => {
-        const s = document.createElement("span");
+        const place = document.createElement("div");
+        const label = document.createElement("div");
+        const number = document.createElement("span");
         const only = document.createElement("button");
-        const left = i * meter.bar * tickWidth();
-        s.textContent = i + 1;
-        s.style.left = left + "px";
+        place.className = "bar";
+        place.style.left = i * meter.bar * tickWidth() + "px";
+        place.style.width = meter.bar * tickWidth() + "px";
+        number.textContent = i + 1;
         only.textContent = "▶\ufe0e";
         only.title = "Play only bar " + (i + 1);
         only.setAttribute("aria-label", only.title);
         only.tabIndex = -1;
-        only.style.left = left + 24 + "px";
         only.onclick = () => playBar(i);
-        return [s, only];
-    }).flat());
+        label.append(number, only);
+        place.append(label);
+        return place;
+    }));
 
     drawLanes();
     $("beats").replaceChildren(...Array.from({length: meter.bar / meter.click}, () => document.createElement("i")));
@@ -11503,6 +11551,20 @@ $("editSong").onclick = () => {
     const open = $("song").classList.toggle("editing");
     $("editSong").setAttribute("aria-expanded", open);
 };
+
+// The bar numbers and the grid scroll sideways as one, whichever of them is scrolled.
+// A move that came from the other one is not sent back, as that would stop a swipe
+let sideways = 0;
+
+for (const [from, to] of [["scroll", "rulerView"], ["rulerView", "scroll"]]) {
+    $(from).addEventListener("scroll", () => {
+
+        if (Math.abs($(from).scrollLeft - sideways) >= 1) {
+            $(to).scrollLeft = $(from).scrollLeft;
+            sideways = $(to).scrollLeft;
+        }
+    });
+}
 
 // A long press plays only the bar that is pressed. On an iPhone the first sound can
 // only begin when the finger is lifted

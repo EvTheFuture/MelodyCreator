@@ -52,7 +52,7 @@ network you trust, and never open the port to the internet.
   to make it longer. One note sounds at a time.
 - Changing the key moves the melody along and keeps its shape.
 - Click the line with the bar numbers to play from there. The arrow beside a number plays only that bar, and so does a
-  long press on the line.
+  long press on the line. The number and the arrow stay in sight while you scroll in the bar.
 - **More** has the octave, Clear all notes and **Squares**, how short a note a square is: eighths, sixteenths or
   thirty-seconds. The drums have sixteenths or thirty-seconds.
 - Every change is saved by itself.
