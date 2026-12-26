@@ -51,7 +51,7 @@ network you trust, and never open the port to the internet.
 ## Using it
 
 - Click a square to add a note, and click the note to remove it. Drag a note to move it, or drag its end
-  to make it longer. One note sounds at a time.
+  to make it longer. Notes on different rows can overlap, to sound together.
 - Changing the key moves the melody along and keeps its shape.
 - Click the line with the bar numbers to play from there. The arrow beside a number plays only that bar, and so does a
   long press on the line. The number and the arrow stay in sight while you scroll in the bar.
@@ -91,10 +91,11 @@ Chords, arpeggios, basses and drums can be drawn and changed on the grid, the sa
   The track is turned on if it was off.
 - **Start empty** takes those notes away, to draw everything from nothing. **Follow the chords** goes back to the notes made
   from the chords, and so does choosing a pattern. Undo brings your notes back.
-- Chords and arpeggios can have several notes at the same time. A bass plays one at a time, as a melody does.
+- Every track can have several notes at the same time, the melodies and basses too. Notes on the same row do not
+  overlap: a new one takes the place of what it covers.
 - The grid gets more rows when the notes need them. Put a note on the outermost row, and there is another octave.
-- **Record**, Quantize, the octave and Clear all notes are for the track on the grid. With chords or an arpeggio there,
-  you can hold several keys at once.
+- **Record**, Quantize, the octave and Clear all notes are for the track on the grid. You can hold several keys
+  at once on every track.
 - When you change a chord under the grid, the **Chords** track gets new notes for that chord and keeps yours in the others.
   Arpeggios and basses with notes of their own keep all of them.
 - Each section has its own notes on every track.

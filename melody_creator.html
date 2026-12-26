@@ -2989,11 +2989,6 @@ function isDrawn(name, m = melody) {
     return name === "drums" || Boolean(m.tracks[name].drawn);
 }
 
-// Whether several notes can sound at a time on a track
-function hasChordNotes(name) {
-    return ["chords", "arp", "drums"].includes(kindOf(name));
-}
-
 // Other notes or another octave for a track, as a change
 function trackParts(parts, name = gridTrack()) {
 
@@ -4463,16 +4458,16 @@ function keyName(m = melody) {
     return pretty(ROOTS[m.scale][m.root]) + " " + m.scale;
 }
 
-// Put a note among others. One note sounds at a time: what the new one covers
-// of the others is cut away
-function withNote(others, note) {
+// Put a note among others on a track. Notes on other rows sound together with it. On
+// its own row, what it covers of the others is cut away
+function withTrackNote(others, note) {
     const end = note.s + note.l;
     const kept = [];
 
     for (const o of others) {
         const last = o.s + o.l;
 
-        if (last <= note.s || o.s >= end) {
+        if (o.d !== note.d || last <= note.s || o.s >= end) {
             kept.push(o);
         } else if (o.s < note.s) {
             kept.push({...o, l: note.s - o.s});
@@ -4481,18 +4476,26 @@ function withNote(others, note) {
         }
     }
 
-    return [...kept, note].sort((a, b) => a.s - b.s);
+    return [...kept, note].sort(byPlace);
 }
 
-// Put a note among others on a track. Where several can sound at a time, only
-// those on the same row give way
-function withTrackNote(others, note, name = gridTrack()) {
+// How far into the next note a key may still be held by a finger on its way there, in ticks
+const LATE_FINGER = 0.5;
 
-    if (!hasChordNotes(name)) {
-        return withNote(others, note);
-    }
+// Notes before a new one is put on the squares at a place. Those that were played one after the
+// other do not overlap because of where the squares are, so the ones before end where the new one
+// begins, and give way when that is where they begin too. "ended" tells when a note was let go of,
+// before it was put on the squares, or nothing when that is not known
+function madeRoom(notes, begun, s, ended) {
+    return notes.flatMap(o => {
+        const was = ended(o);
 
-    return [...others.filter(o => o.d !== note.d), ...withNote(others.filter(o => o.d === note.d), note)].sort(byPlace);
+        if (!was || o.s + o.l <= s || was.s >= begun || was.end - begun > Math.min(LATE_FINGER, (was.end - was.s) / 2)) {
+            return [o];
+        }
+
+        return o.s < s ? [{...o, l: s - o.s}] : [];
+    });
 }
 
 /* ------------------------------------------------------------ changes, undo, saving */
@@ -6131,11 +6134,9 @@ function placeOf(e) {
     };
 }
 
-// The longest a note on a row may be before it meets the next one or the end. Where
-// several can sound at a time, only those on the same row are in the way
+// The longest a note may be before it meets the next one on its row, or the end
 function room(others, start, row) {
-    const near = hasChordNotes(gridTrack()) ? others.filter(o => o.d === row) : others;
-    return Math.min(totalTicks(), ...near.filter(o => o.s > start).map(o => o.s)) - start;
+    return Math.min(totalTicks(), ...others.filter(o => o.d === row && o.s > start).map(o => o.s)) - start;
 }
 
 // The row and the tick that a press on the drums is for. A hit between two sixteenths
@@ -6671,7 +6672,7 @@ function withPasted(copy, at) {
         }
 
         next = withTrackNotes(next, name, notes.map(n => ({d: rowIn(name, n.d + shift), s: n.s, l: n.l})).sort(byPlace)
-            .reduce((all, n) => withTrackNote(all, n, name), divided(notesOf(name, next), where).outside));
+            .reduce((all, n) => withTrackNote(all, n), divided(notesOf(name, next), where).outside));
     }
 
     return {next, tracks};
@@ -6869,7 +6870,7 @@ function liftArea(by) {
 
     for (const {name, notes} of far ? tracks : []) {
         const others = notesOf(name, base).filter(n => !notes.some(o => o.s === n.s && o.d === n.d));
-        next = withTrackNotes(next, name, notes.map(n => ({...n, d: n.d + far})).reduce((all, n) => withTrackNote(all, n, name), others));
+        next = withTrackNotes(next, name, notes.map(n => ({...n, d: n.d + far})).reduce((all, n) => withTrackNote(all, n), others));
     }
 
     const to = far ? {...start.from, low: start.from.low + far, high: start.from.high + far} : start.from;
@@ -7717,13 +7718,37 @@ function isHeard(name, m = melody) {
     return takesPart(name, m) && !isSilenced(name);
 }
 
+// How many notes sound at once at the most, by the list of notes. It is asked for often
+// while the melody plays, and a list is never changed but replaced by another
+const atOnce = new WeakMap();
+
+// How many notes of a track's own sound at the same time where there are the most
+function mostAtOnce(name, m) {
+
+    // Those made from the chords have their places in the balance already
+    if (kindOf(name) !== "melody" && !isDrawn(name, m)) {
+        return 1;
+    }
+
+    const notes = notesOf(name, m);
+    const end = totalTicks(m);
+
+    if (atOnce.get(notes)?.end !== end) {
+        const edges = heardNotes(m, notes).flatMap(n => [[n.s, 1], [n.s + n.l, -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        let now = 0;
+        atOnce.set(notes, {end, most: edges.reduce((most, [, by]) => Math.max(most, now += by), 0)});
+    }
+
+    return atOnce.get(notes).most;
+}
+
 // Many tracks together would be distorted, so all are turned down when there is
-// more than the output can take. A chord is up to five notes, and a drum is as loud
-// as a note of a melody. Muted tracks count, so that the others stay as loud as they were
+// more than the output can take. A chord is up to five notes, a drum is as loud as a note
+// of a melody, and the other tracks have as many notes as overlap in them. Muted tracks count, so that the others stay as loud as they were
 function headroom(m = melody) {
-    const one = {melody: LEVELS.melody, chords: LEVELS.chords * 5, arp: LEVELS.arp, bass: LEVELS.bass, drums: 0.5};
+    const level = name => name === "drums" ? 0.5 : LEVELS[kindOf(name)] * Math.max(kindOf(name) === "chords" ? 5 : 1, mostAtOnce(name, m));
     const loud = Object.entries({...m.tracks, drums: m.drums}).filter(([, track]) => track.on)
-        .reduce((sum, [name, {volume}]) => sum + one[kindOf(name)] * volume / 100, 0);
+        .reduce((sum, [name, {volume}]) => sum + level(name) * volume / 100, 0);
     return Math.min(1, 1.8 / loud);
 }
 
@@ -8102,7 +8127,7 @@ function play(from = startTick, recording = false, until = null, place = -1) {
         hum.from = from;
         keepAwake(out);
     } else if (recording) {
-        take = {track: gridTrack(), before: recorded(), fresh: new Set(), freshChords: new Set()};
+        take = {track: gridTrack(), before: recorded(), fresh: new Set(), freshChords: new Set(), played: new Map()};
         $("record").setAttribute("aria-pressed", "true");
         $("names").classList.add("recording");
     }
@@ -8378,10 +8403,11 @@ function togglePlay() {
 /* ------------------------------------------------------------ playing by the computer keyboard or the names of the notes */
 
 // The recording under way: the melody from before it, and the starts of the notes
-// and chords recorded since the melody last started over
+// and chords recorded since the melody last started over. "played" has when each note
+// was begun and let go of, before it was quantized
 let take = null;
 
-// The keys held down now, by their codes. Only one unless the track can have several notes at a time
+// The keys held down now, by their codes
 const held = new Map();
 
 // How long it takes from the clock of the output until a sound is heard, in seconds
@@ -8404,10 +8430,6 @@ function press(code, row) {
     if (gridTrack() === "drums") {
         pressDrum(row);
         return;
-    }
-
-    if (!hasChordNotes(gridTrack())) {
-        letGo();
     }
 
     letGo(code);
@@ -8496,8 +8518,13 @@ function recordNote({row, start}) {
 
     const l = Math.min(end - s, Math.max(quantizeTo || 0.5, quantized(long, to)));
     take.fresh.add(s + ":" + pitchOf(take.track, row));
-    melody = {...melody, ...trackParts({notes: withTrackNote(notesOf(take.track), {d: row, s, l}, take.track)}, take.track)};
+    const others = madeRoom(notesOf(take.track), begun, s, o => take.played.get(o.s + ":" + o.d));
+    take.played.set(s + ":" + row, {s: begun, end: begun + long});
+    melody = {...melody, ...trackParts({notes: withTrackNote(others, {d: row, s, l})}, take.track)};
     drawNotes(notesOf(take.track));
+
+    // More notes at a time may need more headroom
+    setVolumes();
 }
 
 // What a recording may change
@@ -11754,16 +11781,19 @@ $("quantize").onchange = () => changeSettings({quantize: Number($("quantize").va
 
 $("quantizeNow").onclick = () => {
     const quantizeTo = melody.settings.quantize;
+    const before = new Map();
     let notes = [];
 
-    // Two that land on the same place: the later one stays
-    for (const n of notesOf()) {
+    // Two after each other that land on the same place: the later one stays
+    for (const n of [...notesOf()].sort(byPlace)) {
         const s = quantized(n.s, quantizeTo);
         const l = Math.max(quantizeTo, quantized(n.l, quantizeTo));
 
         // Past the last beat there is only the start of the next bar
         if (s < totalTicks() || n.s >= totalTicks()) {
-            notes = withTrackNote(notes, {...n, s, l});
+            const note = {...n, s, l};
+            notes = withTrackNote(madeRoom(notes, n.s, s, o => before.get(o.s + ":" + o.d)), note);
+            before.set(s + ":" + n.d, {s: n.s, end: n.s + n.l});
         }
     }
 
