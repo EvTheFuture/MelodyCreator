@@ -166,8 +166,8 @@ A melody begins with one section, the verse. Above the grid you can add more, to
 what else the style has. Make that section first, with the drums, bass and chords you want, and press the button.
 
 - The list beside it tells how the song is built. **By style** goes by the drum template, the melody and chord styles, the
-  bass and the tempo. You can also choose House, Progressive house, Minimal techno, Drum and bass, Trap and hip hop, Pop and
-  rock, Ballad and folk, Jazz and blues, or Cinematic and ambient.
+  bass and the tempo. You can also choose House, Progressive house, Minimal techno, Drum and bass, Dubstep, Trap and hip hop, Pop and
+  rock, Ballad and folk, Rock ballad, Dreamy, Jazz and blues, or Cinematic and ambient.
 - The new sections use your own tracks and sounds. A build-up in dance music has a drum roll that gets faster, your melody
   in shorter and shorter pieces, no bass, and a riser. Pop has a pre-chorus instead, and gets a new chorus if
   you only have a verse.
@@ -202,7 +202,7 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 - The list beside **Inspire melody** is the **melody style**, the kind of melody it makes, such as Pop, Blues, Jazz, Trap or Ambient. Each has its own
   rhythms, for every beat, and its own way of moving. Choose one and press **Inspire me**: choosing does not
   change the notes. **Any melody style** can become anything.
-- Soul, Funk, Hip hop, Trap, House, Minimal techno, Progressive house and Latin have short notes, and change the squares to sixteenths.
+- Soul, Funk, Hip hop, Trap, House, Minimal techno, Progressive house, Dubstep and Latin have short notes, and change the squares to sixteenths.
 
 ## Refine melody
 
@@ -332,14 +332,14 @@ melody plays, when they are heard instead of the chords that are there.
 
 - **Sound** has a finger bass, slap bass, upright bass, pick bass, fretless bass, 808 bass and more, under Basses.
 - The list beside it is what the bass plays: long notes, pop, walking, funk, disco octaves, reggae, bossa nova,
-  minimal techno, progressive house and others.
+  minimal techno, progressive house, dubstep, dreamy, rock ballad and others.
 - It follows the chords when they or the key are changed, and is silent in a bar without a chord.
 - While a bass is on, the chords leave out their own lowest note, so that the two do not blur.
 
 ## Drums
 
-- **Choose a template** has ready-made patterns, such as pop, rock, house, minimal techno, progressive house, trap,
-  bossa nova and reggaeton. 3/4 and 6/8
+- **Choose a template** has ready-made patterns, such as pop, rock, house, minimal techno, progressive house, dubstep,
+  dreamy, rock ballad, trap, bossa nova and reggaeton. 3/4 and 6/8
   have templates of their own. When your tempo is unusual for the template, a message offers the usual one.
 - **Inspire drums** makes random drums for four bars, with a fill at the end, and plays them. Where the melody
   has notes, the kick is more likely. Press it again for others.
@@ -349,7 +349,7 @@ melody plays, when they are heard instead of the chords that are there.
 - The pattern is 1, 2, 4, 8 or 16 bars long and is repeated through the section. The repeats are seen a little weaker, and a change in
   one of them is made in all. For drums that differ from bar to bar, choose a longer pattern above the grid.
 - **Record** with the drums on the grid lets you play them with the letters beside their names, or by pressing the names.
-- **Kit** is the sound of the drums: Studio, Deep 808, Club or Lo-fi. A template brings the kit that suits it.
+- **Kit** is the sound of the drums: Studio, Deep 808, Club, Lo-fi, Arena, Soft or Dubstep. A template brings the kit that suits it.
 - In another beat a template is changed for one made for that beat. Drums you have changed keep their squares.
 - The drums are in the MP3, and on the drum channel in the MIDI file. **Melody alone** leaves them out.
 
@@ -388,11 +388,19 @@ in groups such as keys, winds and pads, and change it from there if you like. **
 changes are heard in the notes that follow.
 
 - **Tone** is one or two waves, a little noise, and how far apart the two are. **Snap** is the knock of a finger or a pick
-  as a note begins.
+  as a note begins. **Distortion** is that of a guitar amplifier, from a little warmth to a roar.
 - **Filter** takes away the high or low part of the tone, or makes it a vowel.
 - **Envelope** is how a note rises, falls, is held and dies away.
 - **Modulators** move the pitch, the filter or the volume while a note is held. There are three. Each has a
   movement, a speed that is free or follows the beat, and an amount. Below zero it moves the other way.
+
+Some that suit a genre:
+
+- **Dreamy**: Shimmer pad, Dream pad, Dreamy guitar and Dream bells, with the kit Soft.
+- **Rock ballad**: Clean guitar for the arpeggio, Power guitar or Rock organ for the chords and Lead guitar for the melody,
+  with the kit Arena.
+- **Dubstep**: Wobble bass, Slow wobble bass or Growl bass, with Screech lead and Dubstep stab, and the kit Dubstep. The
+  wobble follows the tempo. Its speed is under **Modulator 1**.
 
 The sounds are saved in the project and are in the MP3. A MIDI file has only the notes.
 

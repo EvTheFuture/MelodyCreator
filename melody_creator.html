@@ -2397,6 +2397,9 @@ const BASS_PATTERNS = {
         "Latin": ["r-----f-----n---"],
         "Minimal techno": ["..r..r....r..r..", "..r..r....r.o.r."],
         "Progressive house": ["..rr..ro..rr..ro", "..rr..ro..rr..f-"],
+        "Dubstep": ["r-----------r-o-", "r-------r--r--f-"],
+        "Dreamy": ["r-----------f---", "r-------o-------"],
+        "Rock ballad": ["r-----r-r-----a-", "r-----r-f---a---"],
         "Trap": ["r-----....r-r---", "r-----..r---..o-"],
     },
     "3/4": {
@@ -2415,6 +2418,9 @@ const BASS_PATTERNS = {
         "Latin": ["r-----f-n---"],
         "Minimal techno": ["..r..r....r.", "..r..r..o.r."],
         "Progressive house": ["..rr..ro..rr", "..rr..ro..f-"],
+        "Dubstep": ["r-------r-o-", "r-----r--rf-"],
+        "Dreamy": ["r-------f---", "r-----o-----"],
+        "Rock ballad": ["r-----r-r-a-", "r-------f-a-"],
         "Trap": ["r-----..r-r-", "r-----....o-"],
     },
     "6/8": {
@@ -2433,6 +2439,9 @@ const BASS_PATTERNS = {
         "Latin": ["r---f---n---"],
         "Minimal techno": ["..r..r....r.", "..r..r..o.r."],
         "Progressive house": ["..r-ro..r-ro", "..r-ro..r-f-"],
+        "Dubstep": ["r-----r--r-o", "r-----r-r-f-"],
+        "Dreamy": ["r---------f-", "r-----o-----"],
+        "Rock ballad": ["r---r-r---a-", "r-----f---a-"],
         "Trap": ["r-----..r-r-", "r-----....o-"],
     },
 };
@@ -2541,6 +2550,12 @@ const CHORD_STYLES = {
         likes: {major: [3, 1.5, 1, 1.5, 0.5, 1.5, 0.1], minor: [4, 0.1, 0.7, 2, 1, 1, 1.5]}},
     "Progressive house": {phrases: ["wwww", "wwww", "wsww", "wwwh"], kinds: [5, 1, 1.5, 0.7, 2.5],
         likes: {major: [1.5, 0.6, 0.5, 2.5, 1.5, 2.5, 0.1], minor: [2, 0.1, 1.5, 1, 0.5, 2.5, 2]}},
+    "Dubstep": {phrases: ["wsws", "wsww", "wwww", "wssw"], kinds: [6, 1, 1, 0.3, 0.7],
+        likes: {major: [2, 0.5, 1, 2, 1.2, 2, 0.1], minor: [4, 0.2, 1, 1, 1, 2, 1.5]}},
+    "Dreamy": {phrases: ["wwww", "wsww", "wsws", "wwwh"], kinds: [0.7, 4, 1.5, 0.7, 4],
+        likes: {major: [2, 1, 1.5, 2.5, 0.7, 2, 0.1], minor: [2, 0.1, 2, 1.2, 0.5, 2.5, 1.5]}},
+    "Rock ballad": {phrases: ["wwwh", "wwhh", "whwh", "hwhw", "wwww"], kinds: [7, 0.4, 0.7, 1.2, 1.5],
+        likes: {major: [2, 0.7, 0.6, 2, 2, 2, 0.1], minor: [2, 0.1, 1.5, 1.2, 0.8, 2, 2]}},
     "Reggae": {phrases: ["wwww", "hhhh", "hwhw", "wwwh"], kinds: [8, 1, 0, 0.2, 0],
         likes: {major: [2, 1, 0.4, 2, 2, 1, 0.1], minor: [3, 0.1, 0.5, 2, 1, 1, 2]}},
     "Latin": {phrases: ["whwh", "wwwh", "hhww", "hhwh"], kinds: [4, 3, 0, 0.5, 0.5],
@@ -2638,6 +2653,18 @@ const MELODY_STYLES = {
         "4/4": [[3, 3, 3, 3, 2, 2], [6, 6, 4], [3, 3, 6, 4], [6, 2, 3, 3, 2], [2, 4, 2, 3, 3, 2]],
         "3/4": [[6, 6], [3, 3, 6], [3, 3, 2, 2, 2], [6, 3, 3]],
         "6/8": [[6, 6], [3, 3, 6], [4, 2, 3, 3], [6, 2, 2, 2]]}},
+    "Dubstep": {fine: true, five: true, moves: [-3, -1, 0, 0, 1, 3], near: 0.2, same: 1.2, between: 0.4, orders: [[0, 1, 0, 1], [0, 0, 0, 1]], bars: {
+        "4/4": [[6, -2, 3, 3, 2], [3, 3, 2, -4, 2, 2], [2, 1, 1, 4, -2, 2, 4], [8, -4, 1, 1, 2], [4, 4, 3, 3, 2]],
+        "3/4": [[6, -2, 2, 2], [3, 3, 2, -2, 2], [8, 1, 1, 2], [4, 3, 3, 2]],
+        "6/8": [[6, 3, 3], [3, 3, -2, 2, 2], [4, 2, -2, 1, 1, 2], [6, 2, 2, 2]]}},
+    "Dreamy": {five: true, moves: [-2, -1, -1, 0, 1, 2, 3], same: 0.8, between: 0.5, high: 1, bars: {
+        "4/4": [[6, 2, 8], [-2, 6, 8], [4, 8, -4], [8, 2, 2, 4], [6, 6, 4]],
+        "3/4": [[6, 6], [-2, 4, 6], [8, 2, 2], [4, 8]],
+        "6/8": [[6, 4, 2], [-2, 4, 6], [10, 2], [4, 2, 6]]}},
+    "Rock ballad": {five: true, moves: [-2, -1, -1, 0, 1, 1, 3], near: 0.4, same: 0.8, high: 1, bars: {
+        "4/4": [[4, 4, 2, 2, 4], [6, 2, 8], [-2, 2, 2, 2, 8], [2, 2, 4, 6, 2], [-4, 4, 2, 2, 4], [8, 4, 2, 2]],
+        "3/4": [[4, 2, 2, 4], [6, 2, 4], [-2, 2, 2, 2, 4], [8, 2, 2]],
+        "6/8": [[4, 2, 6], [2, 2, 2, 4, 2], [-2, 2, 2, 6], [6, 4, 2]]}},
     "Reggae": {moves: [-1, -1, 0, 0, 1, 2], same: 1.2, orders: [[0, 0, 1], [0, 1, 0]], bars: {
         "4/4": [[-2, 2, 4, -2, 2, 4], [-2, 2, 2, 2, 4, -4], [4, -2, 2, 4, 4], [-4, 2, 2, 4, -2, 2]],
         "3/4": [[-2, 2, 4, 4], [-2, 2, -2, 2, 4], [4, -2, 2, 4]],
@@ -2679,6 +2706,7 @@ const SYNTH = {
     balance: {part: "Tone", label: "Balance", low: 0, high: 100, unit: "%", even: true, shown: s => s.wave2 !== "off"},
     noise: {part: "Tone", label: "Noise", low: 0, high: 100, unit: "%", even: true},
     snap: {part: "Tone", label: "Snap", low: 0, high: 100, unit: "%", even: true},
+    drive: {part: "Tone", label: "Distortion", low: 0, high: 100, unit: "%", even: true},
     filter: {part: "Filter", label: "Kind", choices: {off: "Off", lowpass: "Low-pass, darker", highpass: "High-pass, thinner",
         bandpass: "Band-pass, narrow", vowel: "Vowel, like a voice"}},
     cutoff: {part: "Filter", label: "Cutoff", low: 60, high: 12000, unit: "Hz", shown: s => s.filter !== "off"},
@@ -2710,7 +2738,7 @@ function modulator(target = "off", parts = {}) {
 }
 
 function patch(parts, ...mods) {
-    return {wave: "sawtooth", wave2: "off", octave2: "0", detune: 8, balance: 50, noise: 0, snap: 0, filter: "lowpass", cutoff: 2000,
+    return {wave: "sawtooth", wave2: "off", octave2: "0", detune: 8, balance: 50, noise: 0, snap: 0, drive: 0, filter: "lowpass", cutoff: 2000,
         resonance: 5, attack: 10, decay: 300, sustain: 70, release: 150, ...parts,
         mods: Array.from({length: MODULATORS}, (_, i) => mods[i] ?? modulator())};
 }
@@ -2747,6 +2775,8 @@ const PRESETS = {
         sustain: 0, release: 250}, modulator("filter", {shape: "fall", rate: 2.5, amount: 35})),
     "Organ": patch({wave: "sine", wave2: "square", octave2: "1", detune: 2, balance: 25, cutoff: 3500, attack: 6, sustain: 100,
         release: 50}, modulator("pitch", {rate: 6.2, amount: 6}), modulator("volume", {rate: 6.2, amount: 12})),
+    "Rock organ": patch({wave: "sine", wave2: "square", octave2: "1", detune: 5, balance: 35, cutoff: 2600, attack: 5, sustain: 100,
+        release: 70, snap: 12, drive: 45}, modulator("pitch", {rate: 6.4, amount: 9}), modulator("volume", {rate: 6.4, amount: 22})),
     "Church organ": patch({wave: "square", wave2: "triangle", octave2: "1", detune: 6, balance: 50, cutoff: 2400, attack: 50,
         sustain: 100, release: 700}),
     "Harpsichord": patch({wave2: "square", octave2: "1", detune: 4, balance: 40, filter: "highpass", cutoff: 500, attack: 2,
@@ -2772,6 +2802,21 @@ const PRESETS = {
     "Steel drum": patch({wave: "triangle", wave2: "sine", octave2: "1", detune: 18, balance: 45, filter: "off", attack: 4,
         decay: 900, sustain: 0, release: 350}, modulator("pitch", {shape: "fall", rate: 12, amount: 18}),
         modulator("volume", {rate: 7, amount: 25})),
+
+    "Dream bells": patch({wave: "sine", wave2: "triangle", octave2: "1", detune: 16, balance: 35, cutoff: 3200, attack: 12, decay: 2800,
+        sustain: 0, release: 2200}, modulator("pitch", {rate: 0.8, amount: 9}), modulator("volume", {rate: 3.4, amount: 22})),
+
+    // Guitars
+    "Clean guitar": patch({wave: "string", wave2: "string", detune: 14, balance: 45, cutoff: 1500, resonance: 6, attack: 3, decay: 2200,
+        sustain: 8, release: 350, snap: 18}, modulator("filter", {shape: "fall", rate: 2.5, amount: 28}),
+        modulator("pitch2", {rate: 0.9, amount: 10})),
+    "Dreamy guitar": patch({wave: "string", wave2: "triangle", detune: 20, balance: 40, cutoff: 1900, attack: 30, decay: 2600, sustain: 25,
+        release: 1800}, modulator("volume", {rate: 4.2, amount: 45}), modulator("pitch", {rate: 0.7, amount: 11})),
+    "Power guitar": patch({wave2: "string", detune: 9, balance: 45, cutoff: 1700, resonance: 8, attack: 4, decay: 2500, sustain: 70,
+        release: 180, snap: 15, drive: 75}, modulator("filter", {shape: "fall", rate: 3, amount: 25})),
+    "Lead guitar": patch({wave: "string", wave2: "sawtooth", detune: 6, balance: 40, cutoff: 2100, resonance: 18, attack: 8, decay: 3000,
+        sustain: 80, release: 260, snap: 10, drive: 60}, modulator("pitch", {rate: 5.4, amount: 17, fade: 550}),
+        modulator("filter", {shape: "fall", rate: 2, amount: 20})),
 
     // Winds
     "Pan flute": patch({wave: "sine", wave2: "triangle", detune: 4, balance: 40, noise: 14, cutoff: 1800, attack: 45, decay: 200,
@@ -2810,6 +2855,11 @@ const PRESETS = {
         modulator("pitch", {rate: 6, amount: 20, fade: 250})),
     "Talking lead": patch({wave2: "square", detune: 8, balance: 30, filter: "vowel", cutoff: 700, resonance: 35, attack: 10,
         sustain: 90, release: 100}, modulator("filter", {shape: "triangle", sync: "4", amount: 18})),
+    "Screech lead": patch({wave: "square", wave2: "sawtooth", octave2: "1", detune: 22, balance: 45, cutoff: 1500, resonance: 55, attack: 4,
+        sustain: 85, release: 90, drive: 65}, modulator("filter", {shape: "triangle", sync: "2", amount: 35}),
+        modulator("pitch", {shape: "fall", rate: 12, amount: -40})),
+    "Dubstep stab": patch({wave2: "sawtooth", detune: 34, cutoff: 1500, resonance: 20, attack: 3, decay: 1600, sustain: 0, release: 250,
+        snap: 15, drive: 40}, modulator("filter", {shape: "fall", rate: 2.5, amount: 45})),
 
     // Pads
     "Warm pad": patch({wave2: "triangle", octave2: "-1", detune: 12, balance: 45, cutoff: 650, attack: 350, sustain: 100, release: 900},
@@ -2822,6 +2872,9 @@ const PRESETS = {
         modulator("volume", {shape: "square", sync: "2", amount: 95})),
     "Dream pad": patch({wave: "triangle", wave2: "sawtooth", detune: 26, balance: 35, noise: 3, cutoff: 1300, attack: 500, sustain: 100,
         release: 1500}, modulator("pitch", {rate: 0.7, amount: 8}), modulator("filter", {rate: 0.4, amount: 14})),
+    "Shimmer pad": patch({wave2: "triangle", octave2: "1", detune: 24, balance: 55, noise: 2, cutoff: 1500, resonance: 12, attack: 700,
+        sustain: 100, release: 2400}, modulator("volume", {rate: 2.6, amount: 24}), modulator("filter", {rate: 0.2, amount: 18}),
+        modulator("pitch2", {rate: 0.6, amount: 12})),
 
     // Basses
     "Finger bass": patch({wave: "string", cutoff: 600, resonance: 8, attack: 5, decay: 1800, sustain: 25, release: 90, snap: 12},
@@ -2847,24 +2900,32 @@ const PRESETS = {
         sustain: 15, release: 250, snap: 10}, modulator("pitch", {shape: "fall", rate: 9, amount: 75})),
     "Reese bass": patch({wave2: "sawtooth", detune: 32, cutoff: 480, resonance: 20, attack: 12, sustain: 100, release: 120},
         modulator("filter", {rate: 0.4, amount: 18})),
+    "Wobble bass": patch({wave2: "square", octave2: "-1", detune: 12, balance: 45, cutoff: 600, resonance: 45, attack: 5, sustain: 100,
+        release: 80, drive: 32}, modulator("filter", {sync: "2", amount: 70})),
+    "Slow wobble bass": patch({wave2: "sawtooth", octave2: "-1", detune: 20, balance: 50, cutoff: 520, resonance: 35, attack: 6,
+        sustain: 100, release: 100, drive: 28}, modulator("filter", {sync: "4", amount: 72})),
+    "Growl bass": patch({wave2: "square", detune: 18, balance: 45, filter: "vowel", cutoff: 600, resonance: 45, attack: 5, sustain: 100,
+        release: 70, drive: 70}, modulator("filter", {shape: "triangle", sync: "4", amount: 40}),
+        modulator("volume", {shape: "saw", sync: "2", amount: 55})),
 };
 
 // The order they are chosen from. One that is in no group is shown last, under Other
 const PRESET_GROUPS = {
-    "Keys": ["Electric piano", "Soft piano", "Organ", "Church organ", "Harpsichord", "Clavinet", "Accordion"],
-    "Plucked and struck": ["Pluck", "Guitar", "Harp", "Banjo", "Marimba", "Kalimba", "Music box", "Bell", "Steel drum"],
+    "Keys": ["Electric piano", "Soft piano", "Organ", "Rock organ", "Church organ", "Harpsichord", "Clavinet", "Accordion"],
+    "Plucked and struck": ["Pluck", "Harp", "Marimba", "Kalimba", "Music box", "Bell", "Dream bells", "Steel drum"],
+    "Guitars": ["Guitar", "Clean guitar", "Dreamy guitar", "Power guitar", "Lead guitar", "Banjo"],
     "Winds": ["Flute", "Pan flute", "Whistle", "Clarinet", "Saxophone", "Trumpet", "Synth brass"],
     "Strings and voices": ["Strings", "Staccato strings", "Violin", "Cello", "Voice", "Choir"],
-    "Leads": ["Bright lead", "Soft lead", "Super saw", "Game console", "Laser", "Theremin", "Talking lead", "Acid", "Wobble",
-        "Random robot"],
-    "Pads": ["Soft pad", "Warm pad", "Glass pad", "Dream pad", "Sweeping pad", "Pulsing pad", "Chopped pad"],
+    "Leads": ["Bright lead", "Soft lead", "Super saw", "Game console", "Laser", "Theremin", "Talking lead", "Screech lead",
+        "Dubstep stab", "Acid", "Wobble", "Random robot"],
+    "Pads": ["Soft pad", "Warm pad", "Glass pad", "Dream pad", "Shimmer pad", "Sweeping pad", "Pulsing pad", "Chopped pad"],
     "Basses": ["Finger bass", "Slap bass", "Upright bass", "Pick bass", "Fretless bass", "Muted bass", "Synth bass",
-        "Sub bass", "808 bass", "Reese bass"],
+        "Sub bass", "808 bass", "Reese bass", "Wobble bass", "Slow wobble bass", "Growl bass"],
 };
 
 // The bass sounds of General MIDI, for the MIDI file. Others are a finger bass
 const BASS_MIDI = {"Upright bass": 32, "Pick bass": 34, "Fretless bass": 35, "Slap bass": 36, "Synth bass": 38, "Sub bass": 39,
-    "808 bass": 39, "Reese bass": 38, "Acid": 38};
+    "808 bass": 39, "Reese bass": 38, "Wobble bass": 38, "Slow wobble bass": 38, "Growl bass": 38, "Acid": 38};
 
 // The tracks of a melody are kept by a name: their kind, and a number after it for
 // those that are added. The notes of the first melody and the chords of the first
@@ -7913,6 +7974,30 @@ function makeFilter(ctx, synth, pitch) {
     return {input, output, moved};
 }
 
+// The curve of a distortion, by how strong it is
+const driveCurves = {};
+
+function driveCurve(drive) {
+    const steep = 1 + 14 * (drive / 100) ** 2;
+
+    // What it adds in loudness is taken away again
+    return driveCurves[drive] ??= Float32Array.from({length: 2049}, (_, i) =>
+        Math.tanh((i / 1024 - 1) * steep) / Math.tanh(steep) / (1 + 0.9 * drive / 100));
+}
+
+// The distortion of a synthesizer, and after it the loudspeaker of an amplifier,
+// which keeps the harsh top away. Gives back what comes out of it
+function addDrive(ctx, input, drive) {
+    const shaper = ctx.createWaveShaper();
+    const speaker = ctx.createBiquadFilter();
+    shaper.curve = driveCurve(drive);
+    shaper.oversample = "2x";
+    speaker.type = "lowpass";
+    speaker.frequency.value = 16000 * 0.28 ** (drive / 100);
+    speaker.Q.value = 0;
+    return input.connect(shaper).connect(speaker);
+}
+
 // What a modulator does over time, from -1 to 1, or from 0 to 1 when it
 // happens once. "long" is how long a tick is, for those that keep the beat
 function makeMovement(ctx, mod, synth, at, long, seed) {
@@ -7994,7 +8079,7 @@ function playNote(ctx, out, track, midi, at, seconds = null, long = tickSeconds(
         sources.push(noise);
     }
 
-    let last = filter.output;
+    let last = synth.drive ? addDrive(ctx, filter.output, synth.drive) : filter.output;
 
     for (const mod of synth.mods) {
         const amount = mod.amount / 100;
@@ -10469,6 +10554,25 @@ const DRUM_TEMPLATES = {
             hat: ["xoxoxoxoxoxoxoxo"],
             rim: ["x..x..x...x..x.."],
             kick: ["x..ox..ox..ox..o"]}},
+        "Dubstep": {kit: "Dubstep", tempo: [136, 146], hits: {
+            crash: ["x...............", "................", "................", "................"],
+            openhat: ["................", "............x...", "................", "............x..."],
+            hat: ["x..x..x...x..x..", "x..x..x...x.....", "x..x..x...x..x..", "x..x..x...6....."],
+            clap: ["........x.......", "........x.......", "........x.......", "........x......."],
+            snare: ["........x.......", "........x.....o.", "........x.......", "........x...o.xx"],
+            kick: ["x.....x.........", "x.........x...x.", "x.....x.........", "x..x......x....."]}},
+        "Dreamy": {kit: "Soft", tempo: [70, 100], hits: {
+            ride: ["x...o...x...o...", "x...o...x...o..."],
+            hat: ["..o...o...o...o.", "..o...o...o...o."],
+            snare: ["....x.......x...", "....x.......x..o"],
+            kick: ["x.......o.x.....", "x......o..x....."]}},
+        "Rock ballad": {kit: "Arena", tempo: [60, 84], hits: {
+            crash: ["x...............", "................", "................", "................"],
+            hat: ["..o.x.o.x.o.x.o.", "x.o.x.o.x.o.x.o.", "x.o.x.o.x.o.x.o.", "x.o.x.o.x......."],
+            hightom: ["................", "................", "................", "..........xx...."],
+            lowtom: ["................", "................", "................", "............x.xx"],
+            snare: ["....x.......x...", "....x.......x...", "....x.......x...", "....x...x......."],
+            kick: ["x.....x.x.......", "x.......x.x...x.", "x.....x.x.......", "x.......x......."]}},
         "Drum and bass": {kit: "Club", tempo: [160, 178], hits: {
             hat: ["x.x.x.x.x.x.x.x.", "x.x.x.x.x.x.x.x."],
             snare: ["....x..o.o..x...", "....x..o.o..x..o"],
@@ -10491,6 +10595,15 @@ const DRUM_TEMPLATES = {
             hat: ["x.o.x.o.x.oo"],
             rim: ["....x...x..."],
             kick: ["x......o...."]}},
+        "Dreamy in three": {kit: "Soft", tempo: [75, 110], hits: {
+            ride: ["x...o...o..."],
+            rim: ["........x..."],
+            kick: ["x.....o....."]}},
+        "Rock ballad in three": {kit: "Arena", tempo: [70, 110], hits: {
+            crash: ["x...........", "............"],
+            hat: ["..o.x.o.x.o.", "x.o.x.o.x.o."],
+            snare: ["........x...", "........x.xx"],
+            kick: ["x.....x.....", "x...x......."]}},
     },
     "6/8": {
         "Slow ballad": {kit: "Studio", tempo: [45, 75], hits: {
@@ -10509,6 +10622,16 @@ const DRUM_TEMPLATES = {
         "Trap in six": {kit: "Deep 808", tempo: [60, 80], hits: {
             hat: ["x.x.x.xxx.x.", "x.x.xxx.xxxx"],
             clap: ["......x.....", "......x....."],
+            kick: ["x.........x.", "x...x......."]}},
+        "Dreamy in six": {kit: "Soft", tempo: [45, 70], hits: {
+            ride: ["x.....o....."],
+            hat: ["..o.o...o.o."],
+            snare: ["......x....."],
+            kick: ["x.......o..."]}},
+        "Rock ballad in six": {kit: "Arena", tempo: [48, 75], hits: {
+            crash: ["x...........", "............"],
+            hat: ["..x.x.x.x.x.", "x.x.x.x.x.x."],
+            snare: ["......x.....", "......x...xx"],
             kick: ["x.........x.", "x...x......."]}},
     },
 };
@@ -10574,6 +10697,30 @@ const KITS = {
         openhat: drumSound(0.32, [drumMetal(0.7, 0.12, 7000), drumNoise(0.7, 0.13, "highpass", 8000)]),
     }},
     "Lo-fi": {sounds: STUDIO, dark: 3800, crush: 24},
+
+    // As in a large hall: the snare and the toms ring out
+    "Arena": {sounds: {
+        ...STUDIO,
+        kick: drumSound(0.95, [drumTone(1, 50, 0.17, 190, 0.024), drumNoise(0.3, 0.006, "highpass", 1800)], 1.8),
+        snare: drumSound(0.8, [drumTone(0.7, 170, 0.09, 230), drumTone(0.3, 320, 0.05), drumNoise(0.9, 0.08, "highpass", 1200),
+            drumNoise(0.35, 0.26, "bandpass", 1700)], 1.3),
+        hightom: drumSound(0.8, [drumTone(1, 150, 0.24, 220, 0.05), drumNoise(0.15, 0.14, "lowpass", 2500)], 1.2),
+        lowtom: drumSound(0.85, [drumTone(1, 84, 0.3, 135, 0.06), drumNoise(0.15, 0.16, "lowpass", 2000)], 1.2),
+    }},
+    "Soft": {dark: 6500, sounds: {
+        ...STUDIO,
+        kick: drumSound(0.8, [drumTone(1, 50, 0.16, 110, 0.03)]),
+        snare: drumSound(0.5, [drumTone(0.4, 190, 0.05), drumNoise(0.6, 0.09, "highpass", 1500), drumNoise(0.35, 0.3, "bandpass", 2500)]),
+        rim: drumSound(0.35, [drumTone(0.7, 1300, 0.014), drumNoise(0.25, 0.18, "bandpass", 2500)]),
+    }},
+    "Dubstep": {sounds: {
+        ...STUDIO,
+        kick: drumSound(0.95, [drumTone(1, 48, 0.2, 330, 0.02), drumNoise(0.35, 0.005, "highpass", 2500)], 3),
+        snare: drumSound(0.9, [drumTone(1, 200, 0.1, 330), drumNoise(0.9, 0.12, "highpass", 1500), drumNoise(0.3, 0.24, "bandpass", 2200)], 2.4),
+        clap: drumSound(0.55, [drumNoise(1, 0.13, "bandpass", 1600, 0.9, true)], 1.6),
+        hat: drumSound(0.24, [drumMetal(1, 0.022, 8000, 1.5)]),
+        openhat: drumSound(0.28, [drumMetal(1, 0.15, 7500, 1.5)]),
+    }},
 };
 
 function freshDrums() {
@@ -11435,6 +11582,11 @@ const FORMS = {
         "intro theme build main groove break build main outro"], parts: {...DANCE,
         intro: {...DANCE.intro, on: {chords: 2, arp: 1}, drums: ["oooohhhh", "hhhhhhhh"]},
         theme: {role: "break", name: "Theme", on: {melody: 1, chords: 2}, melody: "same", drums: ["hhhhhhhH", "oooohhhh"]}}},
+    "Dubstep": {styles: ["Dubstep"], main: "Drop", long: 16, orders: [
+        "intro theme build main break build main outro",
+        "intro build main theme build main outro"], parts: {...DANCE,
+        intro: {...DANCE.intro, on: {chords: 2, arp: 1}, drums: ["oooooooo", "oooohhhh"]},
+        theme: {role: "break", name: "Theme", on: {melody: 1, chords: 2, arp: 1}, melody: "same", drums: ["oooohhhh", "hhhhhhhh"]}}},
     "Trap and hip hop": {styles: ["Trap", "Hip hop", "Lo-fi", "Trap in six", "Lo-fi in three", "Reggaeton"], main: "Hook", long: 8, orders: [
         "intro main verse build main verse bridge build main outro",
         "intro verse build main verse build main bridge main outro"], parts: {...SUNG,
@@ -11449,6 +11601,20 @@ const FORMS = {
         "intro verse main verse build main bridge main outro"], parts: {...SUNG,
         build: {...SUNG.build, drums: ["hhhq", "hhll"]},
         outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1}, drums: ["hhoo", "oooo"]}}},
+    "Rock ballad": {styles: ["Rock ballad", "Rock ballad in three", "Rock ballad in six"], main: "Chorus", long: 8, sung: true, orders: [
+        "intro verse verse build main verse build main solo main main outro",
+        "intro verse build main verse build main bridge solo main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, drums: ["oooo", "hhhh"]},
+        build: {...SUNG.build, drums: ["lllL", "llqe"]},
+        solo: {role: "solo", name: "Solo", on: {melody: 2, chords: 2, bass: 1, arp: 1}, melody: "new", drums: ["fffffffF"]},
+        outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1, arp: 1}, drums: ["hhoo", "oooo"]}}},
+    "Dreamy": {styles: ["Dreamy", "Dreamy in three", "Dreamy in six"], main: "Chorus", long: 8, sung: true, orders: [
+        "intro verse main verse main break main outro",
+        "intro verse build main break verse main main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, drums: ["oooooooo", "oooohhhh"]},
+        build: {...SUNG.build, drums: ["hhhh", "hhll"]},
+        break: {role: "break", name: "Interlude", on: {chords: 2, arp: 2, melody: 1}, melody: "tease", drums: ["oooooooo", "hhhhhhhh"]},
+        outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1, arp: 1}, drums: ["hhoo", "oooo"]}}},
     "Jazz and blues": {styles: ["Jazz", "Blues", "Bossa nova", "Walking", "Blues shuffle"], main: "Head", long: 8, orders: [
         "intro main solo main solo break main outro",
         "intro main main solo solo break main outro"], parts: {...SUNG,
@@ -11472,7 +11638,7 @@ const ROLES = {
     build: /build|lift/i,
     intro: /intro|opening/i,
     outro: /outro|ending/i,
-    break: /break|bridge/i,
+    break: /break|bridge|interlude/i,
     solo: /solo/i,
     verse: /verse|groove|theme/i,
 };
