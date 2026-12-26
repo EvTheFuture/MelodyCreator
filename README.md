@@ -220,8 +220,8 @@ Chords are recorded at the same time, from the chord pads below.
   **Quantize** gives shorter notes too, and with Quantize off they keep your own timing.
 - To have the same note twice, hum "da da" or leave a small gap between them. One note at a time can be hummed.
 - The new notes take the place of those that were there, from the first to the last one you hummed. One Undo takes them back.
-- What you hum stays in the browser. The sound is not saved and is not sent anywhere. On an iPhone
-  the microphone stays on, with its mark at the top of the screen, until you leave the page, as the sound could be lost otherwise.
+- What you hum stays in the browser. The sound is not saved and is not sent anywhere. The
+  microphone is on only while you hum.
 
 ### The microphone of a phone
 

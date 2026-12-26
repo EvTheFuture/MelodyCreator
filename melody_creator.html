@@ -6713,6 +6713,15 @@ function audioIsDoubtful() {
     return audio.state !== "running" || audioLeft || still || !SAFARI && now - audioUsed > 60000;
 }
 
+// Heard on an iPhone also when its ringer is silenced, where Safari can do that. It is also what
+// takes it from the earpiece back to the speaker when the microphone is no longer used
+function onlyPlay() {
+
+    if (navigator.audioSession && !openMic && !humAsking && navigator.audioSession.type !== "playback") {
+        navigator.audioSession.type = "playback";
+    }
+}
+
 function makeAudio() {
     const old = audio;
 
@@ -6721,10 +6730,7 @@ function makeAudio() {
         old.close().catch(() => {});
     }
 
-    // Heard on an iPhone also when its ringer is silenced, where Safari can do that
-    if (navigator.audioSession && !openMic) {
-        navigator.audioSession.type = "playback";
-    }
+    onlyPlay();
 
     // Safari lets all outputs with the same sample rate share one connection to
     // the sound hardware, also one that has died. A rate that has not been used
@@ -6766,6 +6772,8 @@ function wakeAudio(fresh = false) {
     if (!audio || pressed && !playing && !held.size && !heldChord && (old || audioIsDoubtful())) {
         makeAudio();
     }
+
+    onlyPlay();
 
     if (audio.state !== "running") {
         audio.resume().catch(() => {});
@@ -6842,13 +6850,8 @@ document.addEventListener("visibilitychange", () => {
         letGoChord();
 
         // Nobody shall wonder why the microphone is on, out of view
-        if (SAFARI && openMic) {
-
-            if (hum) {
-                stop();
-            }
-
-            dropMic();
+        if (SAFARI && hum) {
+            stop();
         }
     }
 });
@@ -8012,7 +8015,7 @@ let humTry = 0;
 // Whether the browser is asking for the microphone
 let humAsking = false;
 
-// The microphone while it is open. In Safari it stays so between the times one hums
+// The microphone while it is open, which is only while one hums
 let openMic = null;
 
 // How often the pitch is measured, in seconds, and the lowest and highest one looked for, in hertz
@@ -8541,20 +8544,7 @@ async function tellInsecure() {
 }
 
 // The microphone, ready to listen: its own output, the stream and what hands its sound over.
-// The one there is already is used again when it still works
 async function openedMic() {
-
-    if (openMic?.stream.getAudioTracks()[0].readyState === "live" && openMic.ctx.state !== "closed") {
-
-        // One that goes on already is not touched, as that could disturb the sound of the page
-        if (openMic.ctx.state !== "running") {
-            await openMic.ctx.resume();
-        }
-
-        return openMic;
-    }
-
-    dropMic();
 
     // Safari does not listen while the page is set to only play
     if (navigator.audioSession) {
@@ -8642,10 +8632,7 @@ async function startHum() {
 
     // Stopped before it began, or another track was chosen meanwhile
     if (asked !== humTry || gridTrack() === "drums") {
-
-        if (mic !== openMic) {
-            closeMic(mic);
-        }
+        closeMic(mic);
 
         if (asked === humTry) {
             humAsking = false;
@@ -8690,14 +8677,22 @@ function closeMic({ctx, stream}) {
     });
     ctx.close().catch(() => {});
 
-    // The sound of an iPhone was changed for the microphone. At the next press there is a new
-    // output, which also sets the page to only play again
+    // An iPhone is as in a phone call while the page may record, with the sound in the earpiece. That
+    // ends here, and when the microphone has had time to close, the page is set to only play
     if (navigator.audioSession) {
-        audioLeft = true;
+        navigator.audioSession.type = "auto";
+        setTimeout(() => {
+            onlyPlay();
+
+            // The change may have paused the output. The same one goes on, as a new one may be silent
+            if (audio && !openMic && !humAsking && !document.hidden && audio.state !== "running") {
+                audio.resume().catch(() => {});
+            }
+        }, 300);
     }
 }
 
-// Let go of the microphone that was kept
+// Let go of the microphone
 function dropMic() {
 
     if (openMic) {
@@ -8736,11 +8731,8 @@ function finishHum({heard, wall}) {
     tellHum("");
     const deaf = !frames.some(f => f.level > 0.00001);
 
-    // An iPhone can lose all sound of the page when the microphone is let go and taken again. So
-    // there it is kept from the first humming until the page is left
-    if (!SAFARI || deaf) {
-        dropMic();
-    }
+    // Kept open, it would hold an iPhone in the mode of a phone call
+    dropMic();
 
     // Left for another section or melody, or the track was removed
     if (melody.id !== id || melody.section !== section || track !== "melody" && !melody.tracks[track]) {
