@@ -6709,12 +6709,17 @@ function audioIsDoubtful() {
         return false;
     }
 
-    // One that is heard while the microphone is open is best left alone
-    return audio.state !== "running" || still || !openMic && (audioLeft || now - audioUsed > 60000);
+    // In Safari one that goes on is kept however long it was unused
+    return audio.state !== "running" || audioLeft || still || !SAFARI && now - audioUsed > 60000;
 }
 
 function makeAudio() {
     const old = audio;
+
+    // In Safari the end of the old one could take the sound of the new one with it
+    if (old && SAFARI) {
+        old.close().catch(() => {});
+    }
 
     // Heard on an iPhone also when its ringer is silenced, where Safari can do that
     if (navigator.audioSession && !openMic) {
@@ -6741,7 +6746,7 @@ function makeAudio() {
 
     // Closed after the new one is made, so that the page never is without one,
     // and when what was heard has faded
-    if (old) {
+    if (old && !SAFARI) {
         setTimeout(() => old.close().catch(() => {}), 200);
     }
 }
@@ -6750,10 +6755,13 @@ function makeAudio() {
 // be silent, but not under something that sounds, or when the browser would
 // not let a new one start as nothing was pressed. With "fresh" only one made
 // just now is good enough. So Play and Try it always help, even against a
-// silence that can't be noticed here, and don't drag old notes along in Firefox
+// silence that can't be noticed here, and don't drag old notes along in Firefox.
+// Safari is the other way round: an iPhone lost its sound at the second Play, when
+// another output took the place of the first. So there it is kept until the page
+// has been out of view or its clock stands still
 function wakeAudio(fresh = false) {
     const pressed = navigator.userActivation?.isActive ?? true;
-    const old = fresh && !openMic && performance.now() - audioMade > 5000;
+    const old = fresh && !SAFARI && performance.now() - audioMade > 5000;
 
     if (!audio || pressed && !playing && !held.size && !heldChord && (old || audioIsDoubtful())) {
         makeAudio();
@@ -7726,7 +7734,7 @@ function schedule() {
         if (loud && inBar % meter.click === 0) {
             const first = inBar === 0;
             const strong = inBar % meter.strong === 0;
-            click(out, at, first ? 1800 : 1200, loud / 100 * (first ? 1 : strong ? 0.8 : meter.click < meter.beat ? 0.35 : 0.6));
+            click(out, at, hum ? HUM_CLICKS[first ? 0 : 1] : first ? 1800 : 1200, loud / 100 * (first ? 1 : strong ? 0.8 : meter.click < meter.beat ? 0.35 : 0.6));
         }
 
         playing.parts = parts;
@@ -7996,13 +8004,14 @@ let openMic = null;
 const HUM_STEP = 0.01;
 const HUM_RANGE = [65, 1050];
 
-// The keys that are looked through for the notes hummed, as MIDI pitches
-const HUM_PITCHES = [34, 86];
+// How long the voice may be gone within a note, in frames, and how far apart two notes that follow
+// on each other are at least, in semitones. No two notes of a key are nearer than one
+const HUM_GAP = 12;
+const HUM_APART = 0.7;
 
-// How much worse than a perfect hit silence is, and how much it takes to go to another note.
-// A lower change gives more and shorter notes
-const HUM_SILENCE = 0.6;
-const HUM_CHANGE = 4;
+// The clicks while one hums, the first of a bar and the others, in hertz. They are far above what
+// the microphone is listened to for, as the speaker of a phone is close to it
+const HUM_CLICKS = [4000, 3000];
 
 // Hands the sound of the microphone over to the page, a piece at a time, with its place in time
 const HUM_WORKLET = `registerProcessor("hum", class extends AudioWorkletProcessor {
@@ -8041,9 +8050,9 @@ function makeListener(rate) {
     // Far fewer samples a second are enough for a voice, after what is too high is taken away
     const every = Math.max(1, Math.round(rate / 11000));
     const slow = rate / every;
-    const reach = 4 * every;
+    const reach = 16 * every;
     const filter = Float32Array.from({length: 2 * reach + 1}, (_, i) => {
-        const x = Math.PI * (i - reach) * 0.6 / every;
+        const x = 2 * Math.PI * (i - reach) * 1500 / rate;
         return (x ? Math.sin(x) / x : 1) * (0.5 + 0.5 * Math.cos(Math.PI * (i - reach) / (reach + 1)));
     });
     const sum = filter.reduce((a, b) => a + b);
@@ -8151,37 +8160,65 @@ function makeListener(rate) {
     };
 }
 
-// The frames that are quiet have no pitch, however clear, as they are the room or the
-// clicks. How quiet that is goes by the humming itself
+// The frames that are quiet have no pitch, however clear, as they are the room. How quiet that is
+// goes by the humming itself. A long note may fade far below that, as a phone takes a steady tone
+// for noise and turns it down, so all that hangs together with something loud enough is kept
 function heardFrames(frames) {
     const levels = frames.filter(f => f.pitch !== null).map(f => f.level).sort((a, b) => a - b);
-    const least = Math.max(0.0008, (levels[Math.floor(levels.length * 0.9)] ?? 0) * 0.1);
+    const loud = Math.max(0.0008, (levels[Math.floor(levels.length * 0.9)] ?? 0) * 0.1);
+    const heard = frames.map(f => f.pitch !== null && f.level >= Math.max(0.0002, loud * 0.2));
 
-    return frames.map(f => f.pitch === null || f.level < least ? {...f, pitch: null} : f);
+    for (let i = 0; i < frames.length; i++) {
+        let end = i;
+        let enough = false;
+
+        // As far as there is a voice, over gaps of up to 50 ms
+        for (let j = i, gap = 0; heard[i] && j < frames.length && gap <= 5; j++) {
+            gap = heard[j] ? 0 : gap + 1;
+            end = heard[j] ? j : end;
+            enough ||= heard[j] && frames[j].level >= loud;
+        }
+
+        if (heard[i] && !enough) {
+            heard.fill(false, i, end + 1);
+        }
+
+        i = end;
+    }
+
+    // A pitch that is an octave off for a moment is a mistake, not a leap of the voice
+    return frames.map((f, i) => {
+
+        if (!heard[i]) {
+            return {...f, pitch: null};
+        }
+
+        const near = [];
+
+        for (let j = Math.max(0, i - 12); j <= Math.min(frames.length - 1, i + 12); j++) {
+
+            if (heard[j]) {
+                near.push(frames[j].pitch);
+            }
+        }
+
+        const middle = near.sort((a, b) => a - b)[Math.floor(near.length / 2)];
+        const off = f.pitch - middle;
+        return {...f, pitch: Math.abs(Math.abs(off) - 12) < 1 ? f.pitch - 12 * Math.sign(off) : f.pitch};
+    });
 }
 
 // How far the humming has to be moved for its notes to be in the key, in semitones. Nobody
 // hums in just the right key without hearing it. The smallest move that fits is the best
-function humShift(frames, inKey, most) {
-    const pitches = frames.filter(f => f.pitch !== null).map(f => f.pitch);
+function humShift(held, inKey, most) {
+    const all = held.reduce((sum, n) => sum + n.b - n.a, 0) || 1;
     let best = {cost: Infinity, shift: 0};
 
     for (let i = 0; i <= most * 10; i++) {
 
         for (const shift of i ? [i / 10, -i / 10] : [0]) {
-            const cost = pitches.reduce((sum, pitch) => {
-                const low = Math.floor(pitch + shift);
-                let off = 1;
-
-                for (let near = low - 1; near <= low + 2; near++) {
-
-                    if (inKey(near)) {
-                        off = Math.min(off, Math.abs(pitch + shift - near));
-                    }
-                }
-
-                return sum + off * off;
-            }, 0) / (pitches.length || 1) + 0.01 * i / 10;
+            const cost = held.reduce((sum, {pitch, a, b}) =>
+                sum + (b - a) * Math.min(1, (pitch + shift - nearestInKey(pitch + shift, inKey)) ** 2), 0) / all + 0.01 * i / 10;
 
             if (cost < best.cost - 1e-9) {
                 best = {cost, shift};
@@ -8192,88 +8229,155 @@ function humShift(frames, inKey, most) {
     return best.shift;
 }
 
-// The notes in the frames, each with its pitch and when it begins and ends. Of all ways to go
-// from note to note it is the one that is nearest to what was hummed, without changing more
-// often than needed. So a voice that slides or trembles does not become many notes
-function humNotes(frames, inKey, shift) {
-    const pitches = [null];
+function nearestInKey(pitch, inKey) {
+    const low = Math.floor(pitch);
+    return [low, low + 1, low - 1, low + 2].filter(inKey).reduce((best, near) => Math.abs(near - pitch) < Math.abs(best - pitch) ? near : best);
+}
 
-    for (let pitch = HUM_PITCHES[0]; pitch <= HUM_PITCHES[1]; pitch++) {
+// The parts of the humming where the pitch is held, from frame a to before frame b, with the pitch
+// in the middle of how it wavers. The key is not looked at here, or a voice between two of its
+// notes would seem to go to and fro. "shortest" is the shortest note that is wanted, in seconds
+function heldPitches(frames, shortest) {
+    const held = [];
 
-        if (inKey(pitch)) {
-            pitches.push(pitch);
-        }
-    }
+    for (let i = 0; i < frames.length; i++) {
 
-    let costs = pitches.map((_, i) => i ? HUM_CHANGE : 0);
-    const ways = frames.map(f => {
-        const cheapest = costs.indexOf(Math.min(...costs));
-        const from = costs.map((cost, i) => cost <= costs[cheapest] + HUM_CHANGE ? i : cheapest);
-        costs = pitches.map((pitch, i) => {
-            const before = from[i] === i ? costs[i] : costs[cheapest] + HUM_CHANGE;
-            const off = f.pitch === null ? pitch === null ? 0 : HUM_SILENCE
-                : pitch === null ? HUM_SILENCE : Math.min(1, (f.pitch + shift - pitch) ** 2);
-            return before + off;
-        });
-        return from;
-    });
-
-    // Back from the end, along the cheapest way
-    const path = Array(frames.length);
-    let at = costs.indexOf(Math.min(...costs));
-
-    for (let i = frames.length - 1; i >= 0; i--) {
-        path[i] = at;
-        at = ways[i][at];
-    }
-
-    const notes = [];
-
-    for (let i = 0, from = 0; i < frames.length; i++) {
-
-        if (i + 1 < frames.length && path[i + 1] === path[i]) {
+        if (frames[i].pitch === null) {
             continue;
         }
 
-        if (path[i]) {
-            notes.push(...splitHum(frames, from, i + 1).map(([a, b]) => ({pitch: pitches[path[i]], from: frames[a].at, to: frames[b - 1].at + HUM_STEP})));
+        // As far as the voice goes on
+        let end = i;
+
+        for (let j = i; j < frames.length && j - end <= HUM_GAP; j++) {
+            end = frames[j].pitch === null ? end : j;
         }
 
-        from = i + 1;
+        held.push(...heldInRun(frames, i, end + 1, shortest));
+        i = end;
     }
 
-    return notes.filter(n => n.to - n.from >= 0.07);
+    return held;
 }
 
-// The same note hummed twice is only told by the voice being weaker between them
+function heldInRun(frames, from, to, shortest) {
+    const count = to - from;
+    const pitches = [];
+
+    // Without what is only there for a moment. A gap goes on with what was before it
+    for (let i = 0; i < count; i++) {
+        const near = frames.slice(Math.max(from, from + i - 3), Math.min(to, from + i + 4)).map(f => f.pitch)
+            .filter(pitch => pitch !== null).sort((a, b) => a - b);
+        pitches.push(near.length ? near[Math.floor(near.length / 2)] : pitches[i - 1]);
+    }
+
+    // The way to divide it into level parts that is nearest to what was hummed, where each part has
+    // a price. The sums give the error of any part at once
+    const price = clamp(0.12 * shortest / HUM_STEP, 2, 5);
+    const sums = [0];
+    const squares = [0];
+    pitches.forEach((pitch, i) => {
+        sums.push(sums[i] + pitch);
+        squares.push(squares[i] + pitch * pitch);
+    });
+    const costs = [0];
+    const cuts = [0];
+
+    for (let b = 1; b <= count; b++) {
+        costs.push(Infinity);
+
+        // No part is longer than ten seconds, which are put together again below
+        for (let a = Math.max(0, b - 1000); a < b; a++) {
+            const cost = costs[a] + price + squares[b] - squares[a] - (sums[b] - sums[a]) ** 2 / (b - a);
+
+            if (cost < costs[b]) {
+                costs[b] = cost;
+                cuts[b] = a;
+            }
+        }
+    }
+
+    const parts = [];
+
+    for (let b = count; b > 0; b = cuts[b]) {
+        parts.unshift({a: cuts[b], b});
+    }
+
+    const pitchOfPart = ({a, b}) => (sums[b] - sums[a]) / (b - a);
+    const least = Math.max(7, 0.4 * shortest / HUM_STEP);
+
+    // Put together what is too near in pitch to be two notes, and what is too short to be one, such
+    // as when the voice slides up to a note. The nearest ones come first
+    while (parts.length > 1) {
+        let best = null;
+
+        for (let i = 1; i < parts.length; i++) {
+            const [one, two] = [parts[i - 1], parts[i]];
+            const apart = Math.abs(pitchOfPart(one) - pitchOfPart(two));
+
+            if ((apart < HUM_APART || Math.min(one.b - one.a, two.b - two.a) < least) && !(best?.apart <= apart)) {
+                best = {i, apart};
+            }
+        }
+
+        if (!best) {
+            break;
+        }
+
+        const [one, two] = parts.splice(best.i - 1, 2);
+        parts.splice(best.i - 1, 0, {a: one.a, b: two.b});
+    }
+
+    return parts.map(part => {
+        const inside = pitches.slice(part.a, part.b).sort((a, b) => a - b);
+        return {a: from + part.a, b: from + part.b, pitch: inside[Math.floor(inside.length / 2)]};
+    }).filter(part => part.b - part.a >= 7);
+}
+
+// The notes that were hummed, each with its pitch in the key and when it begins and ends
+function humNotes(frames, held, inKey, shift) {
+    const parts = [];
+
+    for (const {a, b, pitch} of held) {
+        const near = nearestInKey(pitch + shift, inKey);
+        const last = parts.at(-1);
+
+        // The voice went on, and the note is still the same in this key
+        if (last?.b === a && last.pitch === near) {
+            last.b = b;
+        } else {
+            parts.push({a, b, pitch: near});
+        }
+    }
+
+    return parts.flatMap(({a, b, pitch}) => splitHum(frames, a, b)
+        .map(([from, to]) => ({pitch, from: frames[from].at, to: frames[to - 1].at + HUM_STEP})));
+}
+
+// The same note hummed twice is only told by the voice being nearly gone between them. A voice that
+// wavers, or that a phone turns down for a moment, is still one long note
 function splitHum(frames, from, to) {
     const levels = frames.slice(from, to).map((_, i) => {
         const near = frames.slice(Math.max(from, from + i - 1), Math.min(to, from + i + 2));
         return near.reduce((sum, f) => sum + f.level, 0) / near.length;
     });
+
+    // How loud it is on one side of a place, whatever a single knock may add
+    const usual = (a, b) => levels.slice(Math.max(0, a), b).sort((x, y) => x - y)[Math.floor((Math.min(b, levels.length) - Math.max(0, a)) / 2)];
     const parts = [];
     const least = 6;
     let begun = 0;
-    let loudest = 0;
 
-    for (let i = 1; i < levels.length - 1; i++) {
-        loudest = Math.max(loudest, levels[i - 1]);
+    for (let i = least; i < levels.length - least; i++) {
 
-        // The bottom of a dip, with the next note rising out of it
-        if (i - begun < least || levels.length - i < least || levels[i] > levels[i - 1] || levels[i] > levels[i + 1]) {
+        // The bottom of a dip, the lowest place around
+        if (i - begun < least || levels.slice(i - least, i + least + 1).some(level => level < levels[i])) {
             continue;
         }
 
-        let after = 0;
-
-        for (let j = i + 1; j < levels.length && levels[j] >= levels[i]; j++) {
-            after = Math.max(after, levels[j]);
-        }
-
-        if (levels[i] < 0.5 * Math.min(loudest, after)) {
+        if (levels[i] < 0.3 * Math.min(usual(Math.max(begun, i - 16), i - 2), usual(i + 3, i + 17))) {
             parts.push([from + begun, from + i]);
             begun = i;
-            loudest = 0;
         }
     }
 
@@ -8619,8 +8723,9 @@ function finishHum({heard, wall}) {
     const inKey = pitch => steps.includes(((pitch - melody.root) % 12 + 12) % 12);
 
     // With the music in the ears it is hummed in its key, and only a little out of tune
-    const shift = humShift(within, inKey, music ? 0.5 : 6);
-    const notes = humNotes(within, inKey, shift);
+    const held = heldPitches(within, (melody.settings.quantize || 0.5) * marks.at(-1)?.long);
+    const shift = humShift(held, inKey, music ? 0.5 : 6);
+    const notes = humNotes(within, held, inKey, shift);
     const placed = placedHum(notes, humRows(notes, track), marks, from, totalTicks());
 
     if (!placed.length) {
