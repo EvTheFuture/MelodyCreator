@@ -5,5 +5,5 @@
 # Python's compiled files
 __pycache__/
 
-# The certificates and keys made for --https
+# The certificates and keys made for https
 /certificate/

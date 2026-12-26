@@ -16,7 +16,7 @@ This starts a small web server, on this computer only, and opens the page in the
 
 - `--host 0.0.0.0` lets phones and other computers on your network in, see below
 - `--port N` uses another port than 8775
-- `--https` answers https too, which a phone needs for the microphone, see [Humming](#humming)
+- `--https` answers https too, also without `--host`. With `--host` it does that by itself, see [Humming](#humming)
 - `--projects DIR` saves the projects in another folder than `projects`, next to the program
 - `--melodies DIR` is where melodies from version 0.3.0 or older are, if not in `melodies`
 - `--no-browser` only prints the address
@@ -206,13 +206,15 @@ Chords are recorded at the same time, from the chord pads below.
 
 **Hum a melody**, beside Record, or under **More** on a phone, turns what you hum into notes on the track that is on the grid.
 
-1. Choose the track above the grid, press **Hum a melody** and then **Start humming**. Allow the microphone when the browser asks.
-2. Hum after the bar of clicks, in time with them. It begins at the bar where Play would, and ends with the section or when you
-   press **Stop humming**.
+1. Choose the track above the grid and press **Hum a melody**. Allow the microphone when the browser asks.
+2. A line above the grid counts down with one bar of clicks, and then says **Hum now!** Hum in time with the clicks.
+3. Press **Stop** when you are done, or go on to the end of the section. The notes are then on the grid. **Hear it** plays them.
 
-- All notes are in the key. With **Hear clicks** you can hum in any key: the whole melody is moved by as few semitones as it takes
-  to fit, and a message says how far. With **Hear the music** you hum in the key you hear, and each note goes to the nearest one.
-  Use headphones then, or the microphone hears the music too.
+- It begins at the bar where Play would.
+- All notes are in the key. You can hum in any key: the whole melody is moved by as few semitones as it takes to fit, and a
+  message says how far.
+- To hear the music while you hum, choose it as **Hum to** under **More**, and use headphones, or the microphone hears the
+  music too. You then hum in the key you hear, and each note goes to the nearest one.
 - The octave is moved so that the notes are on the grid, so a low voice can hum a high melody, and the other way round.
 - **Quantize** decides how the notes are placed, as when you record. Choose Sixteenths for a fast melody.
 - To have the same note twice, hum "da da" or leave a small gap between them. One note at a time can be hummed.
@@ -221,15 +223,16 @@ Chords are recorded at the same time, from the chord pads below.
 
 ### The microphone of a phone
 
-Browsers give the microphone only to pages on the same computer and to https. For a phone, start the program with `--https` too:
+Browsers give the microphone only to pages on the same computer and to https. With `openssl`
+installed, the program has an https page too when it is started for phones:
 
 ```sh
 doas apk add openssl
 
-python3 melody_creator.py --host 0.0.0.0 --https
+python3 melody_creator.py --host 0.0.0.0
 ```
 
-Open the https address it prints. The browser warns the first time, as the certificate is made by your own computer. Choose to go on
+Press **Hum a melody** on the phone and then **Open the https page**, or open the https address the program prints. The browser warns the first time, as the certificate is made by your own computer. Choose to go on
 to the page anyway. The certificate and its key are kept in the folder `certificate`, next to the program. The key is a secret, so do not share
 that folder.
 

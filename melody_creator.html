@@ -623,10 +623,24 @@ input[type="range"] {
 
 #humPanel {
     gap: 8px 12px;
+    min-height: 58px;
+    padding: 6px 12px;
+    background: var(--raised);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
 }
 
 #humText {
-    flex: 1 1 260px;
+    flex: 1 1 240px;
+}
+
+/* It is the time to hum */
+#humPanel.now {
+    border-color: var(--bad);
+}
+
+#humPanel.now #humText {
+    color: var(--bad);
 }
 
 #humLevel {
@@ -806,7 +820,7 @@ input[type="range"] {
     margin-bottom: 4px;
 }
 
-#record[aria-pressed="true"], #humStart[aria-pressed="true"] {
+#record[aria-pressed="true"], #humButton[aria-pressed="true"] {
     background: var(--bad);
     border-color: var(--bad);
     color: var(--copper-ink);
@@ -1604,24 +1618,6 @@ input[type="range"] {
         gap: 8px;
     }
 
-    /* Two equal columns, and the words with Close under them */
-    #humPanel {
-        gap: 8px;
-    }
-
-    #humStart, #humHear {
-        flex: 1 1 40%;
-        min-width: 0;
-    }
-
-    #humText {
-        flex: 1 1 40%;
-    }
-
-    #closeHum {
-        order: 1;
-    }
-
     #synth #trackName {
         flex: 1 1 100%;
         min-width: 0;
@@ -1943,6 +1939,13 @@ input[type="range"] {
                 <button class="btn" id="lower" title="All notes on the grid an octave down">Lower</button>
                 <button class="btn" id="higher" title="All notes on the grid an octave up">Higher</button>
             </div>
+            <div class="group" title="What you hear while you hum a melody">
+                <label for="humHear">Hum to</label>
+                <select class="field" id="humHear">
+                    <option value="clicks">Clicks only</option>
+                    <option value="music">Music, with headphones</option>
+                </select>
+            </div>
             <button class="btn" id="clear">Clear all notes</button>
             <div class="group small" id="clickVolume"><label for="volume">Click</label></div>
         </div>
@@ -2019,14 +2022,10 @@ input[type="range"] {
         </div>
 
         <div class="line" id="humPanel" role="group" aria-label="Humming" hidden>
-            <button class="btn" id="humStart">Start humming</button>
-            <select class="field" id="humHear" aria-label="What you hear while you hum" title="What you hear while you hum">
-                <option value="clicks">Hear clicks</option>
-                <option value="music">Hear the music</option>
-            </select>
-            <button class="btn" id="closeHum">Close</button>
+            <strong id="humText" role="status"></strong>
             <meter id="humLevel" min="0" max="1" aria-label="How loud the microphone hears you" hidden></meter>
-            <span class="dim" id="humText"></span>
+            <button class="btn" id="humSecure" hidden>Open the https page</button>
+            <button class="btn" id="closeHum" hidden>Close</button>
         </div>
 
         <div id="board">
@@ -2069,7 +2068,7 @@ input[type="range"] {
                 <button class="btn" id="loop" title="Start over at the end (L)">Loop</button>
                 <div id="beats" aria-hidden="true"></div>
             </div>
-            <button class="btn" id="openHum" aria-expanded="false" aria-controls="humPanel" title="Hum a melody into the microphone, and get it as notes on the track above">Hum a melody</button>
+            <button class="btn" id="humButton" title="Hum a melody into the microphone after one bar of clicks, and get it as notes on the track above">Hum a melody</button>
             <div class="group" id="quantizing" title="Moves what you record to the nearest beat">
                 <label for="quantize">Quantize</label>
                 <select class="field" id="quantize">
@@ -7778,6 +7777,7 @@ function follow() {
         if (!(wall - playing.drawn < 0.025)) {
             playing.drawn = wall;
             drawHead(shownTick, true);
+            drawHumming(counting, exact);
             lightBeat(Math.floor(inBar / METERS[melody.meter].click));
             markSounding(counting ? -1 : exact);
         }
@@ -7971,6 +7971,9 @@ let hum = null;
 
 // Counts each try, so that an answer about the microphone that comes too late is left alone
 let humTry = 0;
+
+// Whether the browser is asking for the microphone
+let humAsking = false;
 
 // How often the pitch is measured, in seconds, and the lowest and highest one looked for, in hertz
 const HUM_STEP = 0.01;
@@ -8322,54 +8325,85 @@ function placedHum(notes, rows, marks, from, end) {
     return placed.map(({d, s, l}) => ({d, s, l}));
 }
 
-function drawHum() {
-    const able = Boolean(navigator.mediaDevices?.getUserMedia && window.AudioWorkletNode);
-    const drums = gridTrack() === "drums";
-    const open = !$("humPanel").hidden;
-    $("openHum").setAttribute("aria-expanded", open);
+// What to do now is told in one line above the grid, from the press of the button until the
+// notes are there. A problem stays there until it is closed
+function tellHum(text, {problem = false, now = false, secure = null} = {}) {
+    const fresh = $("humPanel").hidden && text;
 
-    if (!open) {
-        return;
+    if ($("humText").textContent !== text) {
+        $("humText").textContent = text;
     }
 
-    $("humHear").value = melody.settings.humMusic ? "music" : "clicks";
-    $("humHear").disabled = Boolean(hum);
-    $("humStart").disabled = !hum && (!able || drums);
-    $("humStart").textContent = hum ? "Stop humming" : "Start humming";
-    $("humStart").setAttribute("aria-pressed", Boolean(hum));
+    $("humPanel").hidden = !text;
+    $("humPanel").classList.toggle("now", now);
     $("humLevel").hidden = !hum;
+    $("closeHum").hidden = !problem;
+    $("humSecure").hidden = !secure;
+    $("humSecure").onclick = () => location.href = secure;
 
-    if (!hum) {
-        $("humText").textContent = !able && isSecureContext ? "This browser has no microphone for the page."
-            : !able ? "The microphone needs an https address, and this page is open with http. "
-                + "On the computer, start the program with --https added, and open the https address it prints."
-            : drums ? "Choose a track with notes above the grid, as drums can't be hummed."
-            : `Becomes notes in ${keyName()} on ${trackName(gridTrack())}, after one bar of clicks.`
-                + (melody.settings.humMusic ? " Use headphones, or the microphone hears the music too." : "");
+    if (fresh) {
+        $("humPanel").scrollIntoView({block: smallScreen.matches ? "center" : "nearest"});
     }
 }
 
-function showHum(open) {
+function drawHumButton() {
+    const on = Boolean(hum) || humAsking;
+    $("humButton").textContent = on ? "Stop humming" : "Hum a melody";
+    $("humButton").setAttribute("aria-pressed", on);
+    $("humHear").disabled = on;
+}
 
-    if (!open && hum) {
+// The one button both begins and ends it
+function toggleHum() {
+
+    if (hum) {
         stop();
-    }
+    } else if (humAsking) {
 
-    // An answer about the microphone is no longer waited for
-    if (!open) {
+        // The answer about the microphone is no longer waited for
         humTry++;
+        humAsking = false;
+        tellHum("");
+        drawHumButton();
+    } else {
+        startHum();
+    }
+}
+
+// Phones give the microphone only to https. If the program answers that too, the way there is one press
+async function tellInsecure() {
+    let port = null;
+
+    try {
+        port = (await (await send("/api/https")).json()).port;
+    } catch {
+        // An older program that still runs does not know of it
     }
 
-    $("humPanel").hidden = !open;
-    drawHum();
-
-    if (open) {
-        $("humPanel").scrollIntoView({block: smallScreen.matches ? "center" : "nearest"});
-        $("humStart").focus({preventScroll: true});
-    }
+    tellHum(port ? "The microphone only works on the https page. The browser warns about it the first time: go on anyway."
+        : "The microphone only works on an https page. On the computer, install openssl (doas apk add openssl), "
+            + "stop the program and start it again. Then press Hum a melody once more.",
+    {problem: true, secure: port && `https://${location.hostname}:${port}/`});
 }
 
 async function startHum() {
+
+    if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
+
+        if (isSecureContext) {
+            tellHum("This browser has no microphone for the page.", {problem: true});
+        } else {
+            await tellInsecure();
+        }
+
+        return;
+    }
+
+    if (gridTrack() === "drums") {
+        tellHum("Drums can't be hummed. Choose Melody, or another track with notes, above the grid first.", {problem: true});
+        return;
+    }
+
     const asked = ++humTry;
     let ctx = null;
     let stream = null;
@@ -8378,8 +8412,9 @@ async function startHum() {
     // at the usual sample rate. Both are made now, while the press still counts
     stop();
     wakeAudio(true);
-    $("humStart").disabled = true;
-    $("humText").textContent = "Allow the microphone when the browser asks.";
+    humAsking = true;
+    drawHumButton();
+    tellHum("Allow the microphone when the browser asks.");
 
     try {
 
@@ -8409,6 +8444,7 @@ async function startHum() {
         hum = {mic, track: gridTrack(), id: melody.id, section: melody.section, music: melody.settings.humMusic, frames: [],
             marks: [], from: 0, begun: null, behind: Infinity, late: stream.getAudioTracks()[0].getSettings().latency ?? 0.02};
         const mine = hum;
+        humAsking = false;
 
         node.port.onmessage = ({data: {samples, end}}) => {
 
@@ -8420,7 +8456,6 @@ async function startHum() {
             mine.behind = Math.min(mine.behind, performance.now() / 1000 - end);
             mine.begun ??= end - samples.length / ctx.sampleRate;
             mine.frames.push(...listen(samples));
-            showHeard();
         };
 
         // Its output is silent, but without one some browsers do not run it
@@ -8429,21 +8464,24 @@ async function startHum() {
         // The microphone was unplugged or taken away
         stream.getAudioTracks()[0].onended = () => hum === mine && stop();
         play(startTick, true, totalTicks());
-        drawHum();
+        drawHumButton();
+        tellHum("Get ready");
     } catch (e) {
-        hum = null;
+
+        if (hum && hum.mic.ctx === ctx) {
+            hum = null;
+        }
+
         closeMic({ctx, stream});
 
         if (asked !== humTry) {
             return;
         }
 
-        drawHum();
-
-        if (e) {
-            $("humText").textContent = e.name === "NotAllowedError" ? "The browser did not allow the microphone. Allow it for this page in the browser's settings, and try again."
-                : e.name === "NotFoundError" ? "No microphone was found." : "The microphone could not be used: " + e.message;
-        }
+        humAsking = false;
+        drawHumButton();
+        tellHum(!e ? "" : e.name === "NotAllowedError" ? "The browser did not allow the microphone. Allow it for this page in the browser's settings, and try again."
+            : e.name === "NotFoundError" ? "No microphone was found." : "The microphone could not be used: " + e.message, {problem: true});
     }
 }
 
@@ -8462,15 +8500,25 @@ function closeMic({ctx, stream}) {
     }
 }
 
-// What is heard now, so that it is seen that the microphone works
-function showHeard() {
+// Count down the clicks, and then show what is heard, so that it is seen that the microphone works
+function drawHumming(counting, tick) {
+
+    if (!hum) {
+        return;
+    }
+
     const {level, pitch} = hum.frames.at(-1) ?? {level: 0, pitch: null};
-    const counting = playing?.lead > 0;
     $("humLevel").value = clamp(1 + Math.log10(Math.max(level, 0.0001)) / 3, 0, 1);
+
+    if (counting) {
+        const left = Math.ceil((hum.from - tick) / METERS[melody.meter].click);
+        tellHum("Get ready: " + Math.max(1, left));
+        return;
+    }
 
     // The name of the nearest note of twelve, before it is moved into the key
     const name = pitch === null || level < 0.003 ? "" : pretty(ROOTS.major[(Math.round(pitch) % 12 + 12) % 12]);
-    $("humText").textContent = counting ? "Hum after the clicks." : name ? "Heard: " + name : "Listening.";
+    tellHum("Hum now! Press Stop when you are done." + (name ? " Heard: " + name : ""), {now: true});
 }
 
 // Turn what was hummed into notes. It is given what was being played, as the clocks are in there
@@ -8478,7 +8526,8 @@ function finishHum({heard, wall}) {
     const {mic, track, id, section, music, frames, marks, from, begun, behind, late} = hum;
     hum = null;
     closeMic(mic);
-    drawHum();
+    drawHumButton();
+    tellHum("");
 
     // Left for another section or melody, or the track was removed
     if (melody.id !== id || melody.section !== section || track !== "melody" && !melody.tracks[track]) {
@@ -8517,16 +8566,9 @@ function finishHum({heard, wall}) {
     "Hear it", () => melody.id === id && melody.section === section && play(from));
 }
 
-$("openHum").onclick = () => showHum($("humPanel").hidden);
-$("closeHum").onclick = () => {
-    showHum(false);
-    $("openHum").focus();
-};
-$("humStart").onclick = () => hum ? stop() : startHum();
-$("humHear").onchange = () => {
-    changeSettings({humMusic: $("humHear").value === "music"});
-    drawHum();
-};
+$("humButton").onclick = toggleHum;
+$("closeHum").onclick = () => tellHum("");
+$("humHear").onchange = () => changeSettings({humMusic: $("humHear").value === "music"});
 
 /* ------------------------------------------------------------ playing chords on the pads */
 
@@ -11302,7 +11344,7 @@ function drawSettings() {
     $("style").value = settings.style;
     $("chordStyle").value = settings.chordStyle;
     $("quantizeNow").hidden = !settings.quantize;
-    drawHum();
+    $("humHear").value = settings.humMusic ? "music" : "clicks";
     $("what").value = settings.exportWhat;
     $("times").value = settings.exportTimes;
 }
@@ -11445,7 +11487,7 @@ new ResizeObserver(() => melody && !drag && draw()).observe($("scroll"));
 // What has another place on a small screen: undo and redo are always in reach beside Play, and
 // what is seldom changed is under More. A mark is left where each belongs on a large one
 const smallScreen = matchMedia("(max-width: 800px), (max-height: 500px)");
-const moved = [["steps", "transport"], ["volume", "clickVolume"], ["quantizing", "more"], ["openHum", "more"]].map(([id, to]) => {
+const moved = [["steps", "transport"], ["volume", "clickVolume"], ["quantizing", "more"], ["humButton", "more"]].map(([id, to]) => {
     const mark = document.createComment(id);
     $(id).before(mark);
     return {mark, e: $(id), to: $(to)};

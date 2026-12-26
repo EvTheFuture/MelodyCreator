@@ -4,7 +4,7 @@
 Serves melody_creator.html, on this computer only unless told otherwise, keeps
 each melody with its settings in a project folder of its own, and turns the
 sound made in the browser into MP3 with ffmpeg. Needs nothing but Python's standard library and ffmpeg,
-and openssl to make a certificate for --https.
+and openssl to make a certificate for https.
 """
 
 import argparse
@@ -26,7 +26,7 @@ import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.6.36"
+VERSION = "0.6.37"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "melody_creator.html")
 
@@ -362,6 +362,9 @@ class Handler(BaseHTTPRequestHandler):
     """Answers the page's requests."""
 
     library = None
+
+    # The port that answers https, when there is one
+    secure_port = None
     server_version = "MelodyCreator/" + VERSION
 
     def log_message(self, *args):
@@ -453,6 +456,9 @@ class Handler(BaseHTTPRequestHandler):
 
         elif what == ("GET", "/api/settings"):
             self.answer(200, json.dumps(self.library.settings()).encode())
+
+        elif what == ("GET", "/api/https"):
+            self.answer(200, json.dumps({"port": self.secure_port}).encode())
 
         elif what == ("PUT", "/api/settings"):
             self.library.save_settings(self.json_body())
@@ -581,7 +587,8 @@ def main():
                    help="port to serve on (default 8775, the next free one if taken)")
     p.add_argument("--https", action="store_true",
                    help="answer https too, on a port of its own, as phones give the microphone only to https. "
-                        "The certificate is made with openssl, and the browser warns about it once")
+                        "Done by itself with --host when openssl is there to make the certificate. "
+                        "The browser warns about it once")
     p.add_argument("--no-browser", action="store_true", help="only print the address, open no browser")
     args = p.parse_args()
 
@@ -605,14 +612,18 @@ def main():
 
     reached = network_address() if everywhere else host
 
-    if args.https:
+    # What is open to phones is so with https as well, for their microphone
+    if args.https or not is_loopback(host) and shutil.which("openssl"):
         address = reached or "127.0.0.1"
         secure = open_server(args.host, port + 1)
         with_https(secure, make_certificate(os.path.join(HERE, "certificate"), address))
+        Handler.secure_port = secure.server_address[1]
         threading.Thread(target=secure.serve_forever, daemon=True).start()
         print("To hum into the microphone of a phone or another computer, open https://%s:%d/ there\n"
               "Its browser warns the first time, as the certificate is made by this computer" %
               (address, secure.server_address[1]), file=sys.stderr)
+    elif not is_loopback(host):
+        print("To hum into the microphone of a phone, openssl is needed. On Alpine: doas apk add openssl", file=sys.stderr)
 
     if not is_loopback(host):
         print("On a phone in the same network, open http://%s:%d/\n"
