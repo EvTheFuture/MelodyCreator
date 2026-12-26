@@ -175,6 +175,19 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
   change the notes. **Any melody style** can become anything.
 - Soul, Funk, Hip hop, Trap, House, Minimal techno, Progressive house and Latin have short notes, and change the squares to sixteenths.
 
+## Refine melody
+
+**Refine melody**, or **Refine** on a phone, is above the grid when a melody is there. It makes the melody you have more
+melodic but keeps its feel, whether you drew it, hummed it or got it from Inspire me.
+
+- Most notes stay where they are. It adds some between others, and takes away or joins some, about one change in each bar.
+  Bars with the same rhythm are changed in the same way.
+- Long notes and notes on a beat that clash with the chord move one step. Without chords it goes by those that would suit
+  the melody, and does not add them. The last note comes home to the key when that is near.
+- Press it again for another way. It always begins from your own notes, so they are not lost bit by bit. When you
+  change a note yourself, it begins from the melody as it is then. **Undo** goes back.
+- The notes it adds are never shorter than a square, so sixteenths as **Squares** under **More** give it more to work with.
+
 ## Project folders
 
 Each melody is a project with a folder of its own, `projects/<id>-<title>`. The file `project.json` in it
