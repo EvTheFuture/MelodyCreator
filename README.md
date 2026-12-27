@@ -314,6 +314,16 @@ that folder.
 - To move one chord, open its list and choose **Octave up** or **Octave down**. An arrow beside its name shows it, and
   **Normal octave** takes it back. Arpeggios move with the chord, and a bass stays where it is.
   The octave list on the **Chords** track moves all its chords.
+- **Held chords** on the Chords track is the list for **chord stabs**, short hits instead of long chords. The numbers are
+  how many there are on each beat: **Stabs 2 1 2 2** has two on the first beat, one on the second, and two on the third and
+  fourth. There are also House, Techno, Latin, Charleston, Backbeat and Off the beat stabs. The chords under the grid stay
+  as they are. Put the Chords track on the grid to see the stabs and change them one by one.
+- **Pitch close** beside it is where the pitch goes from chord to chord. **Pitch up** has each new chord a little
+  above the one before, and **Pitch down** a little below. It begins again when the chords do. In a long section where
+  they never do, it begins again after half of it or less. With many chords in a row it stops at the highest or lowest place
+  that sounds good. It works with held chords too.
+- Each section has its own stabs and direction, such as held chords in the verse and stabs in the chorus. A sound that begins slowly
+  is weak in stabs, so the page then offers **House stab**.
 - **Arpeggio** plays the notes of the chords one by one, in four patterns and three speeds.
   Its length is how many notes the pattern has before it repeats, from 2 to 8. A longer one reaches into the
   octaves above. The pattern starts again at each bar and each new chord.

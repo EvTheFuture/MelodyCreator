@@ -2215,6 +2215,8 @@ input[type="range"] {
                         <option value="0">Normal octave</option>
                         <option value="-1">Octave down</option>
                     </select>
+                    <select class="field" id="chordsRhythm" title="Held chords, or short stabs. The numbers are how many stabs there are on each beat"></select>
+                    <select class="field" id="chordsMoves" title="Where the pitch goes from chord to chord. Up and down begin again when the chords do"></select>
                     <select class="field" id="chordsFollows" title="Which chords this track plays" hidden></select>
                     <select class="field" id="chordStyle" data-only aria-label="Chord style" title="The kind of chords that Inspire chords and Suggest chords make, and how often they change"></select>
                     <button class="btn" id="suggest" data-only title="The chords of this style that fit the melody best">Suggest chords</button>
@@ -2469,6 +2471,37 @@ const BASS_PATTERNS = {
         "Trap": ["r-----..r-r-", "r-----....o-"],
     },
 };
+
+// The rhythms of a track with chords. Without one a chord is held as long as it lasts
+const HELD = "";
+
+// Those that are a number of stabs on each beat. They go on over the bar where it has fewer beats
+const STAB_COUNTS = ["1 1 1 1", "2 2 2 2", "2 1 2 2", "2 1 2 1", "2 1 1 2", "1 2 1 2", "1 2 2 1", "1 1 2 2"];
+
+// The others, for each beat, with a text for each bar and a letter for each sixteenth: x is
+// a stab, and . is silence
+const STAB_RHYTHMS = {
+    "Off the beat": {"4/4": ["..x...x...x...x."], "3/4": ["..x...x...x."], "6/8": ["..x.x...x.x."]},
+    "Backbeat": {"4/4": ["....x.......x..."], "3/4": ["....x...x..."], "6/8": ["......x....."]},
+    "House": {"4/4": ["x..x..x...x..x.."], "3/4": ["x..x..x...x."], "6/8": ["x..x....x.x."]},
+    "Techno": {"4/4": ["...x..x....x..x.", "...x..x....x...."], "3/4": ["...x..x...x.", "...x..x....."],
+        "6/8": ["...x..x..x..", "...x..x....."]},
+    "Latin": {"4/4": ["x..x..x...x.x...", "..x.x...x..x..x."], "3/4": ["x..x..x...x.", "..x.x...x..."],
+        "6/8": ["x...x...x...", "..x...x...x."]},
+    "Charleston": {"4/4": ["x.....x........."], "3/4": ["x.....x....."], "6/8": ["x.......x..."]},
+};
+
+// Where the pitch goes from chord to chord: to the nearest notes, always up, or always down
+const MOVES = {near: "Pitch close", up: "Pitch up", down: "Pitch down"};
+
+// Between which pitches the highest note of a chord moves when it goes up or down, and the
+// most chords it does so for before it begins again
+const LOWEST_TOP = 59;
+const HIGHEST_TOP = 77;
+const MOST_MOVES = 8;
+
+// A sound that takes longer to begin than this, in milliseconds, is weak in a stab
+const SLOW_ATTACK = 30;
 
 // The lowest note of a bass, the low E of one with four strings
 const BASS_LOWEST = 28;
@@ -2899,6 +2932,8 @@ const PRESETS = {
         modulator("pitch", {shape: "fall", rate: 12, amount: -40})),
     "Dubstep stab": patch({wave2: "sawtooth", detune: 34, cutoff: 1500, resonance: 20, attack: 3, decay: 1600, sustain: 0, release: 250,
         snap: 15, drive: 40}, modulator("filter", {shape: "fall", rate: 2.5, amount: 45})),
+    "House stab": patch({wave2: "sawtooth", detune: 14, cutoff: 1300, resonance: 22, attack: 3, decay: 550, sustain: 0, release: 190,
+        snap: 10}, modulator("filter", {shape: "fall", rate: 4, amount: 45})),
 
     // Pads
     "Warm pad": patch({wave2: "triangle", octave2: "-1", detune: 12, balance: 45, cutoff: 650, attack: 350, sustain: 100, release: 900},
@@ -2959,7 +2994,7 @@ const PRESET_GROUPS = {
     "Winds": ["Flute", "Pan flute", "Whistle", "Clarinet", "Saxophone", "Trumpet", "Synth brass"],
     "Strings and voices": ["Strings", "Staccato strings", "Violin", "Cello", "Voice", "Choir"],
     "Leads": ["Bright lead", "Soft lead", "Super saw", "Game console", "Laser", "Theremin", "Talking lead", "Screech lead",
-        "Dubstep stab", "Acid", "Wobble", "Random robot"],
+        "House stab", "Dubstep stab", "Acid", "Wobble", "Random robot"],
     "Pads": ["Soft pad", "Warm pad", "Glass pad", "Dream pad", "Shimmer pad", "Breath pad", "Sweeping pad", "Pulsing pad", "Chopped pad"],
     "Basses": ["Finger bass", "Slap bass", "Upright bass", "Pick bass", "Fretless bass", "Muted bass", "Synth bass",
         "Sub bass", "808 bass", "Reese bass", "Wobble bass", "Slow wobble bass", "Growl bass"],
@@ -3019,7 +3054,8 @@ function clamp(value, low, high) {
 function freshTracks() {
     return {
         melody: {on: true, volume: 70, synth: clone(PRESETS["Soft lead"]), name: "", loop: 0},
-        chords: {on: true, volume: 60, synth: clone(PRESETS["Soft pad"]), name: "", octave: 0, drawn: null, loop: 0},
+        chords: {on: true, volume: 60, synth: clone(PRESETS["Soft pad"]), name: "", octave: 0, rhythm: HELD, moves: "near",
+            drawn: null, loop: 0},
         arp: {on: false, volume: 60, pattern: "up", rate: 2, length: 0, synth: clone(PRESETS["Pluck"]), name: "",
             octave: 0, follows: "chords", drawn: null, loop: 0},
         bass: {on: false, volume: 80, pattern: "Pop", synth: clone(PRESETS["Finger bass"]), name: "", octave: 0, follows: "chords",
@@ -3441,7 +3477,7 @@ const MOST_PLACES = 40;
 const FIRST_SECTION = "1";
 
 // What each section has of its own in a track of each kind
-const OWN_IN_TRACK = {melody: ["on", "notes", "octave", "loop"], chords: ["on", "chords", "drawn", "loop"],
+const OWN_IN_TRACK = {melody: ["on", "notes", "octave", "loop"], chords: ["on", "chords", "rhythm", "moves", "drawn", "loop"],
     arp: ["on", "pattern", "rate", "length", "drawn", "loop"], bass: ["on", "pattern", "drawn", "loop"]};
 
 function contentOf(m) {
@@ -3459,8 +3495,9 @@ function withContent(m, content) {
     const {bars = 8, step = 2, octave = 0, notes = [], chords = Array(16).fill(null), rise = false, drums, tracks} = content ?? {};
     const nothing = {melody: {on: true, notes: [], octave: 0}, chords: {on: true, chords: null}, arp: {on: true}, bass: {on: true}};
 
-    // A section from before tracks could have notes of their own, or a loop, has none
+    // A section from before tracks could have notes of their own, a loop, or stabs has none
     const inTrack = name => ({loop: 0, ...kindOf(name) === "melody" ? {} : {drawn: null},
+        ...kindOf(name) === "chords" ? {rhythm: HELD, moves: "near"} : {},
         ...tracks?.[name] ?? (ADDED.test(name) ? nothing[kindOf(name)] : {on: true})});
 
     return {...m, bars, step, octave, notes, chords, rise, drums: {...m.drums, ...drums},
@@ -3641,6 +3678,11 @@ function readMelody(raw) {
             track.pattern = Object.hasOwn(BASS_PATTERNS["4/4"], saved.pattern) ? saved.pattern : track.pattern;
         }
 
+        if (kind === "chords") {
+            track.rhythm = isRhythm(saved.rhythm) ? saved.rhythm : HELD;
+            track.moves = Object.hasOwn(MOVES, saved.moves) ? saved.moves : "near";
+        }
+
         if (track.follows) {
             track.follows = kindOf(String(saved.follows)) === "chords" ? saved.follows : track.follows;
         }
@@ -3796,6 +3838,98 @@ function chordVoices(name, chord, m = melody) {
     return chordPitches(chord, 52, m).map(pitch => pitch + 12 * m.tracks[name].octave);
 }
 
+// How many bars it takes before the chords begin again. Those that never do, or are too many
+// to go the same way all the time, are divided in halves
+function progressionBars(chords, blocks, m) {
+    let bars = [1, 2, 4, 8].find(some => some < m.bars && isRepeatedChords(chords, some, m)) ?? m.bars;
+
+    while (bars > 1 && blocks.length * bars / m.bars > MOST_MOVES) {
+        bars = Math.ceil(bars / 2);
+    }
+
+    return bars;
+}
+
+// The chords of a track, each with its place, its length and its notes without the bass. When
+// the pitch goes up, the highest note of each is above that of the chord before, by as little
+// as can be. The same chord again stays where it was
+function voicedChords(name, m = melody) {
+    const {octave, moves} = m.tracks[name];
+    const chords = chordsOf(name, m);
+    const blocks = chordBlocks(chords, m).filter(({chord}) => chord !== null);
+
+    if (moves === "near") {
+        return blocks.map(block => ({...block, pitches: chordVoices(name, block.chord, m)}));
+    }
+
+    const up = moves === "up";
+    const long = progressionBars(chords, blocks, m) * METERS[m.meter].bar;
+    const under = (pitch, tone) => pitch - ((pitch - tone) % 12 + 12) % 12;
+    let before = null;
+    let top = 0;
+
+    return blocks.map(block => {
+        const {s, chord} = block;
+        const plain = chord % MOVED;
+        const round = Math.floor(s / long);
+        const tones = chordPitches(plain, 0, m);
+        const topUnder = pitch => Math.max(...tones.map(tone => under(pitch, tone)));
+        const topAbove = pitch => Math.min(...tones.map(tone => under(pitch + 11, tone)));
+
+        if (before?.round !== round) {
+            top = up ? topAbove(LOWEST_TOP) : topUnder(HIGHEST_TOP);
+        } else if (before.plain !== plain) {
+            top = up ? topAbove(top + 1) : topUnder(top - 1);
+
+            // As far as it goes, it stays there
+            top = top > HIGHEST_TOP ? topUnder(HIGHEST_TOP) : top < LOWEST_TOP ? topAbove(LOWEST_TOP) : top;
+        }
+
+        before = {round, plain};
+        const moved = 12 * (octave + CHORD_OCTAVES[Math.floor(chord / MOVED)].octave);
+        return {...block, pitches: tones.map(tone => under(top, tone) + moved).sort((a, b) => a - b)};
+    });
+}
+
+function isRhythm(rhythm) {
+    return rhythm === HELD || STAB_COUNTS.includes(rhythm) || Object.hasOwn(STAB_RHYTHMS, rhythm);
+}
+
+// The bars of a rhythm in a meter, with a letter for each sixteenth
+function stabLines(rhythm, meter) {
+
+    if (!STAB_COUNTS.includes(rhythm)) {
+        return STAB_RHYTHMS[rhythm][meter];
+    }
+
+    const {bar, beat} = METERS[meter];
+    const beats = bar / beat;
+    const counts = rhythm.split(" ");
+    const two = beat === 6 ? "x...x." : "x.x.";
+    const line = i => Array.from({length: beats}, (_, k) =>
+        counts[(i * beats + k) % counts.length] === "2" ? two : "x".padEnd(beat, ".")).join("");
+
+    // Three beats begin with the first number in every bar
+    return beats === 2 ? [line(0), line(1)] : [line(0)];
+}
+
+// When a chord is heard in the rhythm of its track. One with no stab in its time has one
+// where it begins, so that no chord is lost
+function stabsOf(name, {s, l}, m = melody) {
+    const {rhythm} = m.tracks[name];
+
+    if (rhythm === HELD) {
+        return [{s, l}];
+    }
+
+    const {bar} = METERS[m.meter];
+    const lines = stabLines(rhythm, m.meter);
+    const starts = Array.from({length: l}, (_, i) => s + i)
+        .filter(at => lines[Math.floor(at / bar) % lines.length][at % bar] === "x");
+
+    return (starts.length ? starts : [s]).map(at => ({s: at, l: 1}));
+}
+
 // The low note under a chord on a track
 function chordBass(name, chord, m = melody) {
     return chordPitches(chord, 36, m).filter(p => (p - midiOf(chord % 7, m)) % 12 === 0).map(p => p + 12 * m.tracks[name].octave);
@@ -3887,9 +4021,10 @@ function madeParts(name, m = melody, basses = bassTimes(m)) {
             .map((pitch, n) => ({track: name, pitch, s: s + n * rate, l: Math.min(rate, l - n * rate)})));
     }
 
-    return chordBlocks(chordsOf(name, m), m).filter(({chord}) => chord !== null).flatMap(({s, l, chord}) => {
+    return voicedChords(name, m).flatMap(block => {
+        const {s, l, chord, pitches} = block;
         const low = basses.some(b => b.s < s + l && s < b.s + b.l) ? [] : chordBass(name, chord, m);
-        return [...low, ...chordVoices(name, chord, m)].map(pitch => ({track: name, pitch, s, l}));
+        return stabsOf(name, block, m).flatMap(stab => [...low, ...pitches].map(pitch => ({track: name, pitch, ...stab})));
     });
 }
 
@@ -5928,6 +6063,7 @@ function drawTrack(name) {
         part("Follows").hidden = name === "chords";
         part("Follows").replaceChildren(new Option("Same as " + trackName("chords"), "same"), new Option("Its own chords", "own"));
         part("Follows").value = track.chords ? "own" : "same";
+        drawRhythms(name);
         return;
     }
 
@@ -5968,6 +6104,46 @@ function drawTrack(name) {
     }));
     part("Length").value = track.length;
     part("Length").setAttribute("aria-label", shown + " length");
+}
+
+// The lists of rhythms and of where the pitch goes, on the card of a track with chords
+function drawRhythms(name) {
+    const {rhythm, moves} = melody.tracks[name];
+    const {bar, beat} = METERS[melody.meter];
+    const list = $(name + "Rhythm");
+    const group = (label, options) => {
+        const e = document.createElement("optgroup");
+        e.label = label;
+        e.append(...options);
+        return e;
+    };
+
+    // In three beats some are the same, and only one of those is shown: the chosen one, if any
+    const label = counts => "Stabs " + (bar / beat === 3 ? counts.slice(0, 5) : counts);
+    const counted = new Map();
+
+    for (const counts of STAB_COUNTS) {
+
+        if (!counted.has(label(counts)) || counts === rhythm) {
+            counted.set(label(counts), counts);
+        }
+    }
+
+    list.replaceChildren(new Option("Held chords", HELD),
+        group("Stabs on each beat", [...counted].map(([text, counts]) => new Option(text, counts))),
+        group("Other stabs", Object.keys(STAB_RHYTHMS).map(other => new Option(other + " stabs", other))));
+
+    // Notes of one's own are in the place of a rhythm, and choosing one takes them away
+    if (isDrawn(name)) {
+        list.prepend(new Option("Your own notes", "own"));
+    }
+
+    list.value = isDrawn(name) ? "own" : rhythm;
+    list.setAttribute("aria-label", trackName(name) + " rhythm");
+    $(name + "Moves").replaceChildren(...Object.entries(MOVES).map(([value, text]) => new Option(text, value)));
+    $(name + "Moves").value = moves;
+    $(name + "Moves").disabled = isDrawn(name);
+    $(name + "Moves").setAttribute("aria-label", trackName(name) + " pitch");
 }
 
 // The tracks that have a lane under the grid. Chords that are the same as the
@@ -6435,9 +6611,9 @@ function pressLaneChord(name, s, chord) {
 
 // A chord as it is in its lane, with the notes that are there when they are one's own
 function hearLaneChord(name, s, chord, fresh = false) {
-    const {l} = chordBlocks(chordsOf(name)).find(b => b.s === s);
+    const {l, pitches} = voicedChords(name).find(b => b.s === s);
     const own = isDrawn(name) ? [...new Set(heardNotes(melody, notesOf(name)).filter(n => n.s >= s && n.s < s + l)
-        .map(n => pitchOf(name, n.d)))] : null;
+        .map(n => pitchOf(name, n.d)))] : [...bassTimes().length ? [] : chordBass(name, chord), ...pitches];
     hearChord(name, chord, fresh, own);
 }
 
@@ -6490,7 +6666,7 @@ function changeChord(name, s, value) {
         pickChord(name, s);
 
         if (chord !== null && !playing) {
-            hearChord(name, chord);
+            hearLaneChord(name, s, chord);
         }
     }
 }
@@ -8888,7 +9064,7 @@ function schedule() {
             const chords = kindOf(p.track) === "chords";
 
             // Chords that are played live are heard instead of those that are there
-            if (chords && (heldChord?.sharing.includes(p.track) || take?.freshChords.has(p.s) && sharing(padTrack()).includes(p.track))) {
+            if (chords && (heldChord?.sharing.includes(p.track) || isFreshChord(p, view))) {
                 continue;
             }
 
@@ -9981,6 +10157,13 @@ function padTrack() {
 // The tracks that play the same chords as another, and are heard along with it
 function sharing(name) {
     return tracksOf("chords").filter(other => other === name || isHeard(other) && chordsOf(other) === chordsOf(name));
+}
+
+// Whether a part of a chord track belongs to a chord that was just recorded, and heard then.
+// Its stabs may come long after it begins
+function isFreshChord({track, s}, m) {
+    return Boolean(take?.freshChords.size) && sharing(padTrack()).includes(track)
+        && chordBlocks(chordsOf(track, m), m).some(b => take.freshChords.has(b.s) && b.s <= s && s < b.s + b.l);
 }
 
 // The chord on a pad. Where the kind can't be made with the notes of the key it is a plain one
@@ -12892,12 +13075,35 @@ function wireMarks(name) {
     $(name + "More").onclick = () => unfoldCard($(name + "Card"), !$(name + "Card").classList.contains("open"));
 }
 
-// A bass has nothing to play without chords, so offer some
+// A bass has nothing to play without chords, and neither has a track with chords, so offer some
 function tellIfSilent(name) {
 
-    if (kindOf(name) === "bass" && melody.tracks[name].on && !isDrawn(name) && !heardChords(name).length) {
+    if (["bass", "chords"].includes(kindOf(name)) && melody.tracks[name].on && !isDrawn(name) && !heardChords(name).length) {
         toast(trackName(name) + " plays the notes of the chords, and there are none yet.", "Inspire chords",
             () => $("inspireChords").click());
+    }
+}
+
+// Hold the chords of a track, or make stabs of them
+function chooseRhythm(name, rhythm) {
+
+    if (rhythm === "own") {
+        return;
+    }
+
+    // Turned on, or the stabs would not be heard
+    changeTrack(name, {rhythm, on: true, drawn: null});
+
+    if (!heardChords(name).length) {
+        tellIfSilent(name);
+    } else if (rhythm !== HELD && melody.tracks[name].synth.attack > SLOW_ATTACK) {
+        const {id} = melody;
+        toast("This sound begins too slowly for clear stabs.", "Use House stab", () => {
+
+            if (melody.id === id && melody.tracks[name]) {
+                changeTrack(name, {synth: clone(PRESETS["House stab"])});
+            }
+        });
     }
 }
 
@@ -12937,6 +13143,8 @@ function wireTrack(name) {
     if (kind === "chords") {
         // Its own chords begin as those it had
         part("Follows").onchange = () => changeTrack(name, {chords: part("Follows").value === "own" ? [...chordsOf(name)] : null});
+        part("Rhythm").onchange = () => chooseRhythm(name, part("Rhythm").value);
+        part("Moves").onchange = () => changeTrack(name, {moves: part("Moves").value});
         return;
     }
 
