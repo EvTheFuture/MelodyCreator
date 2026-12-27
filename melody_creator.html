@@ -2976,7 +2976,7 @@ const ADDED = new RegExp(`^(${Object.keys(TRACK_KINDS).join("|")})[2-${MOST_OF_K
 
 // The sounds for added tracks, the first that no other track of the kind has
 const ADDED_SOUNDS = {
-    melody: ["Flute", "Bright lead", "Electric piano", "Synth brass"],
+    melody: ["Flute", "Electric piano", "Clarinet", "Voice"],
     chords: ["Strings", "Electric piano", "Synth brass", "Pulsing pad"],
     arp: ["Bell", "Electric piano", "Acid", "Random robot"],
     bass: ["Sub bass", "Slap bass", "Synth bass", "Upright bass"],
@@ -3014,7 +3014,7 @@ function clamp(value, low, high) {
 
 function freshTracks() {
     return {
-        melody: {on: true, volume: 90, synth: clone(PRESETS["Voice"]), name: "", loop: 0},
+        melody: {on: true, volume: 70, synth: clone(PRESETS["Soft lead"]), name: "", loop: 0},
         chords: {on: true, volume: 60, synth: clone(PRESETS["Soft pad"]), name: "", octave: 0, drawn: null, loop: 0},
         arp: {on: false, volume: 60, pattern: "up", rate: 2, length: 0, synth: clone(PRESETS["Pluck"]), name: "",
             octave: 0, follows: "chords", drawn: null, loop: 0},
@@ -3618,8 +3618,10 @@ function readMelody(raw) {
         const saved = raw.tracks?.[name] ?? {};
         const kind = kindOf(name);
         track.on = typeof saved.on === "boolean" ? saved.on : track.on;
-        track.volume = whole(saved.volume, 5, 100, track.volume);
-        track.synth = readSynth(saved.synth, track.synth);
+
+        // In a file without them, the melody has the volume and the sound that it began with then
+        track.volume = whole(saved.volume, 5, 100, name === "melody" ? 90 : track.volume);
+        track.synth = readSynth(saved.synth ?? (name === "melody" ? PRESETS["Voice"] : null), track.synth);
         track.name = typeof saved.name === "string" ? saved.name.trim().slice(0, 30) : "";
         track.loop = LOOP_LENGTHS.includes(saved.loop) ? saved.loop : 0;
 
