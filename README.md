@@ -318,7 +318,13 @@ that folder.
   how many there are on each beat: **Stabs 2 1 2 2** has two on the first beat, one on the second, and two on the third and
   fourth. There are also House, Techno, Latin, Charleston, Backbeat and Off the beat stabs. The chords under the grid stay
   as they are. Put the Chords track on the grid to see the stabs and change them one by one.
-- **Pitch close** beside it is where the pitch goes from chord to chord. **Pitch up** has each new chord a little
+- **Edit stabs** opens the rhythm as squares, one for each sixteenth, to make **your own stabs**. Press a square for a stab, and drag
+  to the right to hold it longer. Press a stab again to remove it. The rhythm is 1, 2 or 4 bars long and is played again
+  through the section, with whatever chords are there. It begins as the rhythm that is chosen, so you can also change a ready-made one.
+- **Record stabs** plays one bar of clicks and then the music. Tap the rhythm on **Tap here**, or with Enter or a letter key, and hold
+  for a longer stab. The stabs land on the nearest sixteenth. Each time round you can add more. The recording takes the
+  place of the old rhythm when you tap the first stab, and Undo brings that back.
+- **Pitch close** on the same track is where the pitch goes from chord to chord. **Pitch up** has each new chord a little
   above the one before, and **Pitch down** a little below. It begins again when the chords do. In a long section where
   they never do, it begins again after half of it or less. With many chords in a row it stops at the highest or lowest place
   that sounds good. It works with held chords too.
@@ -426,6 +432,9 @@ The sounds are saved in the project and are in the MP3. A MIDI file has only the
 | --- | --- |
 | Space | Play or stop |
 | A to J, Q to I | Play the notes of the key |
+| Enter, or a letter | Tap a stab, while stabs are recorded |
+| Enter, on a square of the stabs | Put a stab there or remove it |
+| Shift + left or right, on a stab | Change its length |
 | 1 to 7 | Play the chord pads, when they are open |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 | M | Metronome on or off |
