@@ -325,6 +325,10 @@ that folder.
   presses as its stabs, in place of those it had. The chords where you press nothing keep theirs, so you can go on until each
   is right. Enter does the same. Each time the chord comes around you can do it again, and one Undo takes back one
   chord. The rhythm is as long as the section after that, as the chords may differ.
+- **Chords of stabs** shows every bar of the section, with the chord on each stab. Press a stab to choose it, and then one of the
+  chords below it, or another kind such as **7** or **sus4**. Only that stab changes, and it turns green. The button marked
+  **under the grid** gives it the usual chord back. Arpeggios and basses do not follow the chord of a single stab. When you tap a
+  chord anew with **Update stabs**, its stabs have the chord under the grid again.
 - **Record all anew** plays one bar of clicks and then the music. Tap a whole new rhythm on **Tap here**, or with Enter or a letter key, and hold
   for a longer stab. The stabs land on the nearest sixteenth. Each time round you can add more. The recording takes the
   place of the old rhythm when you tap the first stab, and Undo brings that back.

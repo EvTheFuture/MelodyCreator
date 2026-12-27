@@ -791,12 +791,12 @@ input[type="range"] {
     font-size: 12px;
 }
 
-#stabRows.long button {
+#stabRows.long [data-at] {
     height: 28px;
 }
 
 /* A finger may still scroll the page up and down from here */
-#stabRows button {
+#stabRows [data-at] {
     min-width: 0;
     height: 38px;
     padding: 0;
@@ -810,37 +810,111 @@ input[type="range"] {
     -webkit-touch-callout: none;
 }
 
-#stabRows button.even {
+#stabRows .even {
     background: var(--raised);
 }
 
-#stabRows button.beat {
+#stabRows .beat {
     border-left: 2px solid var(--line-strong);
 }
 
-#stabRows button:hover, #stabRows button.now {
+#stabRows [data-at]:hover, #stabRows .now {
     border-block-color: var(--steel);
 }
 
-#stabRows button.now {
+#stabRows .now {
     background: var(--line-strong);
 }
 
-#stabRows button.stab {
+#stabRows .stab {
     background: linear-gradient(90deg, var(--text) 5px, var(--copper) 5px) border-box;
 }
 
-#stabRows button.held {
+/* One with a chord of its own */
+#stabRows .stab.other {
+    background: linear-gradient(90deg, var(--text) 5px, var(--good) 5px) border-box;
+}
+
+#stabRows.named .stab {
+    padding-left: 6px;
+    overflow: hidden;
+    color: var(--copper-ink);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+
+#stabRows .chosen {
+    outline: 3px solid var(--text);
+    outline-offset: -1px;
+    z-index: 1;
+}
+
+#stabRows .held {
     background: var(--copper);
     opacity: 0.75;
 }
 
-#stabRows button.goesOn {
+#stabRows .goesOn {
     border-right-color: transparent;
 }
 
-#stabRows button.now:is(.stab, .held) {
+#stabRows .now:is(.stab, .held) {
     background: var(--steel);
+}
+
+#stabRows > #stabChoice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 8px;
+    background: var(--desk);
+    border-radius: var(--radius);
+}
+
+#stabKinds {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+}
+
+#stabKinds .btn {
+    min-width: 0;
+    padding-inline: 2px;
+}
+
+#stabSteps {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 6px;
+}
+
+#stabSteps button {
+    min-width: 0;
+    min-height: 46px;
+    padding: 2px;
+    background: var(--raised);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+#stabSteps button[aria-pressed="true"] {
+    border-color: var(--copper);
+    color: var(--copper);
+}
+
+#stabFollow {
+    display: grid;
+    place-content: center;
+}
+
+#stabFollow small {
+    color: var(--dim);
+    font-size: 11px;
+    font-weight: 400;
 }
 
 #stabTools {
@@ -1848,6 +1922,10 @@ input[type="range"] {
         grid-template-columns: 18px repeat(8, minmax(0, 1fr));
     }
 
+    #stabSteps {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
     #stabRows.folded span {
         grid-row: 1 / 3;
     }
@@ -1864,7 +1942,7 @@ input[type="range"] {
         min-height: 88px;
     }
 
-    #synth, #padPanel, #stabPanel {
+    #synth, #padPanel, #stabPanel, #stabChoice {
         scroll-margin-bottom: calc(80px + env(safe-area-inset-bottom));
     }
 
@@ -2447,6 +2525,7 @@ input[type="range"] {
             <div class="line">
                 <h2 id="stabTitle"></h2>
                 <select class="field" id="stabBars" aria-label="Length of the rhythm" title="How long the rhythm is before it is played again"></select>
+                <button class="btn" id="stabChordsOn" aria-pressed="false" title="See the chord of every stab, and choose another for any of them">Chords of stabs</button>
                 <button class="btn" id="clearStabs">Clear</button>
                 <button class="btn" id="stabSound" title="The sound of this track begins too slowly for clear stabs">Use House stab</button>
                 <button class="btn push" id="closeStabs">Close</button>
@@ -2457,6 +2536,10 @@ input[type="range"] {
             </div>
             <p class="dim" id="stabText"></p>
             <div id="stabRows"></div>
+            <div id="stabChoice" role="group" aria-label="The chord of the chosen stab" hidden>
+                <div id="stabKinds" role="group" aria-label="Kind of chord"></div>
+                <div id="stabSteps"><button id="stabFollow" title="Let this stab have the chord under the grid again"><strong></strong><small>under the grid</small></button></div>
+            </div>
         </div>
 
         <div id="synth" hidden>
@@ -2641,7 +2724,8 @@ const BASS_PATTERNS = {
 const HELD = "";
 
 // The rhythm that is the user's own. It is kept in the track as "stabs": a text for each bar with
-// a letter for each sixteenth, where x begins a stab, - holds it and . is silence
+// a letter for each sixteenth, where x begins a stab, - holds it and . is silence. A stab can have
+// another chord than the one under the grid. Those are in "stabChords", by the place of the stab
 const MINE = "mine";
 const STAB_BARS = [1, 2, 4, 8, 16];
 const STAB_ROW = 16;
@@ -2685,6 +2769,9 @@ const LIKED = {
     major: [0.15, 0, -0.05, 0.1, 0.1, 0.1, -0.3],
     minor: [0.15, -0.3, 0.1, 0.1, 0.05, 0.1, 0.1],
 };
+
+// The kinds of chords as they are called on the buttons
+const KIND_NAMES = ["Plain", "7", "sus2", "sus4", "add9"];
 
 // The kinds of chords, by which steps of the key they have above their own
 // note. A chord is saved as its step plus seven times its kind, so the plain
@@ -3226,7 +3313,7 @@ function freshTracks() {
     return {
         melody: {on: true, volume: 70, synth: clone(PRESETS["Soft lead"]), name: "", loop: 0},
         chords: {on: true, volume: 60, synth: clone(PRESETS["Soft pad"]), name: "", octave: 0, rhythm: HELD, stabs: null,
-            moves: "near", drawn: null, loop: 0},
+            stabChords: {}, moves: "near", drawn: null, loop: 0},
         arp: {on: false, volume: 60, pattern: "up", rate: 2, length: 0, synth: clone(PRESETS["Pluck"]), name: "",
             octave: 0, follows: "chords", drawn: null, loop: 0},
         bass: {on: false, volume: 80, pattern: "Pop", synth: clone(PRESETS["Finger bass"]), name: "", octave: 0, follows: "chords",
@@ -3648,7 +3735,7 @@ const MOST_PLACES = 40;
 const FIRST_SECTION = "1";
 
 // What each section has of its own in a track of each kind
-const OWN_IN_TRACK = {melody: ["on", "notes", "octave", "loop"], chords: ["on", "chords", "rhythm", "stabs", "moves", "drawn", "loop"],
+const OWN_IN_TRACK = {melody: ["on", "notes", "octave", "loop"], chords: ["on", "chords", "rhythm", "stabs", "stabChords", "moves", "drawn", "loop"],
     arp: ["on", "pattern", "rate", "length", "drawn", "loop"], bass: ["on", "pattern", "drawn", "loop"]};
 
 function contentOf(m) {
@@ -3668,7 +3755,7 @@ function withContent(m, content) {
 
     // A section from before tracks could have notes of their own, a loop, or stabs has none
     const inTrack = name => ({loop: 0, ...kindOf(name) === "melody" ? {} : {drawn: null},
-        ...kindOf(name) === "chords" ? {rhythm: HELD, stabs: null, moves: "near"} : {},
+        ...kindOf(name) === "chords" ? {rhythm: HELD, stabs: null, stabChords: {}, moves: "near"} : {},
         ...tracks?.[name] ?? (ADDED.test(name) ? nothing[kindOf(name)] : {on: true})});
 
     return {...m, bars, step, octave, notes, chords, rise, drums: {...m.drums, ...drums},
@@ -3851,6 +3938,8 @@ function readMelody(raw) {
 
         if (kind === "chords") {
             track.stabs = readStabs(saved.stabs);
+            track.stabChords = chordsOnStabs(track.stabs ?? [], Object.fromEntries(Object.entries(saved.stabChords ?? {})
+                .filter(([, chord]) => validChord(chord) !== null)));
             track.rhythm = isRhythm(saved.rhythm) || saved.rhythm === MINE && track.stabs ? saved.rhythm : HELD;
             track.moves = Object.hasOwn(MOVES, saved.moves) ? saved.moves : "near";
         }
@@ -4036,7 +4125,6 @@ function voicedChords(name, m = melody) {
 
     const up = moves === "up";
     const long = progressionBars(chords, blocks, m) * METERS[m.meter].bar;
-    const under = (pitch, tone) => pitch - ((pitch - tone) % 12 + 12) % 12;
     let before = null;
     let top = 0;
 
@@ -4045,8 +4133,8 @@ function voicedChords(name, m = melody) {
         const plain = chord % MOVED;
         const round = Math.floor(s / long);
         const tones = chordPitches(plain, 0, m);
-        const topUnder = pitch => Math.max(...tones.map(tone => under(pitch, tone)));
-        const topAbove = pitch => Math.min(...tones.map(tone => under(pitch + 11, tone)));
+        const topUnder = pitch => Math.max(...tones.map(tone => pitchUnder(pitch, tone)));
+        const topAbove = pitch => Math.min(...tones.map(tone => pitchUnder(pitch + 11, tone)));
 
         if (before?.round !== round) {
             top = up ? topAbove(LOWEST_TOP) : topUnder(HIGHEST_TOP);
@@ -4059,7 +4147,7 @@ function voicedChords(name, m = melody) {
 
         before = {round, plain};
         const moved = 12 * (octave + CHORD_OCTAVES[Math.floor(chord / MOVED)].octave);
-        return {...block, pitches: tones.map(tone => under(top, tone) + moved).sort((a, b) => a - b)};
+        return {...block, pitches: tones.map(tone => pitchUnder(top, tone) + moved).sort((a, b) => a - b)};
     });
 }
 
@@ -4091,6 +4179,17 @@ function readStabs(stabs) {
         ? stabs.map(line => line.replace(/[^x-]/g, ".").slice(0, STAB_ROW).padEnd(STAB_ROW, ".")) : null;
 }
 
+// The chords of single stabs, without those whose stab is gone
+function chordsOnStabs(stabs, chords) {
+    return Object.fromEntries(Object.entries(chords).filter(([place]) => stabs[Math.floor(place / STAB_ROW)]?.[place % STAB_ROW] === "x"));
+}
+
+// The place that a stab is kept by, from where it is in the text of a meter
+function stabKey(at, meter) {
+    const {bar} = METERS[meter];
+    return Math.floor(at / bar) * STAB_ROW + at % bar;
+}
+
 // The bars of stabs as one text in a meter. What is held must have a beginning, which may be
 // gone where the bars were longer in another meter
 function stabText(lines, meter) {
@@ -4117,31 +4216,72 @@ function withStab(text, at, l) {
     return others.slice(0, at) + "x".padEnd(long, "-") + others.slice(at + long);
 }
 
-// When a chord is heard in the rhythm of its track. One with no stab in its time has one
-// where it begins, so that no chord is lost, but not in a rhythm of the user's own
+// The user's own stabs through the section, each with its chord and its notes. One that is held when
+// the chord changes goes on with the new one, unless it has a chord of its own
+function ownStabs(name, m = melody) {
+    const {stabs, stabChords} = m.tracks[name];
+    const text = stabText(stabs, m.meter);
+    const blocks = voicedChords(name, m);
+    const end = totalTicks(m);
+    const heard = [];
+
+    for (let s = 0; s < end; s++) {
+        const at = s % text.length;
+
+        if (text[at] !== "x") {
+            continue;
+        }
+
+        const l = Math.min(end - s, 1 + text.slice(at + 1).match(/^-*/)[0].length);
+        const chord = stabChords[stabKey(at, m.meter)];
+
+        if (chord === undefined) {
+            heard.push(...blocks.filter(b => b.s < s + l && s < b.s + b.l).map(b => {
+                const from = Math.max(s, b.s);
+                return {...b, s: from, l: Math.min(s + l, b.s + b.l) - from};
+            }));
+        } else {
+            heard.push({s, l, chord, pitches: pitchesAmong(name, chord, blocks.find(b => isWithin(s, b)), m)});
+        }
+    }
+
+    return heard;
+}
+
+// The notes of a chord that takes the place of another one for a moment. Where the pitch goes
+// up or down, it is as high as the one that is there
+function pitchesAmong(name, chord, block, m = melody) {
+    const {octave, moves} = m.tracks[name];
+
+    if (moves === "near" || !block) {
+        return chordVoices(name, chord, m);
+    }
+
+    const octaves = c => 12 * CHORD_OCTAVES[Math.floor(c / MOVED)].octave;
+
+    // The highest note is the one nearest to that of the other chord
+    const top = Math.max(...block.pitches) - octaves(block.chord) + 2;
+    const tones = chordPitches(chord % MOVED, 0, m);
+    const highest = Math.max(...tones.map(tone => pitchUnder(top, tone)));
+    return tones.map(tone => pitchUnder(highest, tone) + octaves(chord)).sort((a, b) => a - b);
+}
+
+// The highest pitch of a tone that is not above another pitch
+function pitchUnder(pitch, tone) {
+    return pitch - ((pitch - tone) % 12 + 12) % 12;
+}
+
+function isWithin(tick, {s, l}) {
+    return s <= tick && tick < s + l;
+}
+
+// When a chord is heard in a ready-made rhythm of its track. One with no stab in its time has one
+// where it begins, so that no chord is lost
 function stabsOf(name, {s, l}, m = melody) {
-    const {rhythm, stabs} = m.tracks[name];
+    const {rhythm} = m.tracks[name];
 
     if (rhythm === HELD) {
         return [{s, l}];
-    }
-
-    // A stab that is held when the chord changes goes on with the new one
-    if (rhythm === MINE) {
-        const text = stabText(stabs, m.meter);
-        const heard = [];
-
-        for (let i = 0; i < l; i++) {
-            const letter = text[(s + i) % text.length];
-
-            if (letter === "x" || letter === "-" && !i) {
-                heard.push({s: s + i, l: 1});
-            } else if (letter === "-") {
-                heard.at(-1).l++;
-            }
-        }
-
-        return heard;
     }
 
     const {bar} = METERS[m.meter];
@@ -4243,9 +4383,19 @@ function madeParts(name, m = melody, basses = bassTimes(m)) {
             .map((pitch, n) => ({track: name, pitch, s: s + n * rate, l: Math.min(rate, l - n * rate)})));
     }
 
+    const isOverBass = ({s, l}) => basses.some(b => b.s < s + l && s < b.s + b.l);
+
+    if (m.tracks[name].rhythm === MINE) {
+        const blocks = voicedChords(name, m);
+        return ownStabs(name, m).flatMap(({s, l, chord, pitches}) => {
+            const low = isOverBass(blocks.find(b => isWithin(s, b)) ?? {s, l}) ? [] : chordBass(name, chord, m);
+            return [...low, ...pitches].map(pitch => ({track: name, pitch, s, l}));
+        });
+    }
+
     return voicedChords(name, m).flatMap(block => {
-        const {s, l, chord, pitches} = block;
-        const low = basses.some(b => b.s < s + l && s < b.s + b.l) ? [] : chordBass(name, chord, m);
+        const {chord, pitches} = block;
+        const low = isOverBass(block) ? [] : chordBass(name, chord, m);
         return stabsOf(name, block, m).flatMap(stab => [...low, ...pitches].map(pitch => ({track: name, pitch, ...stab})));
     });
 }
@@ -10667,7 +10817,7 @@ $("pads").prepend(...SCALES.major.map((_, step) => {
 $("padKinds").append(...KINDS.map(({label}, kind) => {
     const b = document.createElement("button");
     b.className = "btn";
-    b.textContent = ["Plain", "7", "sus2", "sus4", "add9"][kind];
+    b.textContent = KIND_NAMES[kind];
     b.title = b.ariaLabel = label;
     b.onclick = () => {
         changeSettings({padKind: kind});
@@ -10755,6 +10905,11 @@ function keepTake() {
 // The track whose rhythm is in the panel, or null when it is closed
 let stabTrack = null;
 
+// Whether the panel is for the chords of the stabs. It then has every bar of the section, as the
+// same stab may have different chords. "at" is the one that is chosen, in the section and
+// track that "of" tells, or null
+let stabChoice = {on: false, at: null, of: ""};
+
 // How long the empty rhythm is that is shown for held chords
 let emptyBars = 1;
 
@@ -10791,6 +10946,7 @@ function showStabs(name) {
     }
 
     stabTrack = name;
+    stabChoice = {on: false, at: null, of: ""};
     drawStabs();
     tracksOf("chords").forEach(drawTrack);
 
@@ -10809,12 +10965,14 @@ function drawStabs(lines = null) {
         return;
     }
 
-    lines ??= stabsShown();
+    const whole = stabChoice.on ? wholeRhythm(stabTrack) : null;
+    lines ??= whole?.stabs ?? stabsShown();
+    const chosen = whole?.stabChords ?? ownStabChords();
     const {rhythm} = melody.tracks[stabTrack];
     const {bar, beat, click} = METERS[melody.meter];
     const text = stabText(lines, melody.meter);
     const rows = $("stabRows");
-    const shape = [melody.meter, lines.length].join();
+    const shape = [melody.meter, lines.length, stabChoice.on].join();
     $("stabTitle").textContent = "Stabs of " + trackName(stabTrack);
     $("stabBars").replaceChildren(...STAB_BARS.filter(bars => bars <= melody.bars || bars === lines.length)
         .map(bars => new Option(bars + (bars === 1 ? " bar" : " bars"), bars)));
@@ -10823,17 +10981,23 @@ function drawStabs(lines = null) {
     $("clearStabs").disabled = !text.includes("x");
     $("stabText").textContent = isRecordingStabs() ? "After the clicks, tap the rhythm "
         + (fingers.matches ? "on the pad." : "on the pad, or with Enter or a letter key.") + " Hold for a longer stab."
+        : stabChoice.on && !heardChords(stabTrack).length ? "There are no chords under the grid yet."
+        : stabChoice.on ? "Press a stab, and then the chord it is to have. The others stay as they are."
         : isDrawn(stabTrack) ? "The track has your own notes now. A change here takes their place."
         : rhythm === MINE && !text.includes("x") ? "No stabs, so the chords are silent. Press a square, or record."
             : "Press a square for a stab, and drag to the right to hold it longer. Press it again to remove it.";
 
     drawStabPad();
+    $("stabChordsOn").setAttribute("aria-pressed", stabChoice.on);
+    $("stabTools").hidden = $("stabBars").hidden = $("clearStabs").hidden = stabChoice.on;
 
     if (rows.dataset.shape !== shape) {
         rows.dataset.shape = shape;
         rows.style.setProperty("--squares", bar);
         rows.classList.toggle("folded", bar === 16);
-        rows.classList.toggle("long", lines.length > 4);
+        rows.classList.toggle("long", lines.length > 4 && !stabChoice.on);
+        rows.classList.toggle("named", stabChoice.on);
+        rows.after($("stabChoice"));
         rows.replaceChildren(...lines.map((_, i) => {
             const row = document.createElement("div");
             const number = document.createElement("span");
@@ -10849,7 +11013,13 @@ function drawStabs(lines = null) {
         }));
     }
 
-    for (const e of rows.querySelectorAll("button")) {
+    const blocks = stabChoice.on ? voicedChords(stabTrack) : [];
+
+    if (stabChoice.of !== areaOf() || text[stabChoice.at] !== "x") {
+        stabChoice.at = null;
+    }
+
+    for (const e of rows.querySelectorAll("[data-at]")) {
         const at = Number(e.dataset.at);
         const letter = text[at];
         const place = `Bar ${Math.floor(at / bar) + 1}, beat ${Math.floor(at % bar / click) + 1}, part ${at % click + 1}`;
@@ -10857,9 +11027,141 @@ function drawStabs(lines = null) {
         e.classList.toggle("held", letter === "-");
         e.classList.toggle("goesOn", letter !== "." && text[at + 1] === "-");
         e.setAttribute("aria-pressed", letter === "x");
-        e.setAttribute("aria-label", place + (letter === "-" ? ", held" : ""));
+        const own = letter === "x" ? chosen[stabKey(at, melody.meter)] : undefined;
+        const chord = own ?? (letter === "x" ? blocks.find(b => isWithin(at, b))?.chord : undefined);
+        const named = stabChoice.on && chord !== undefined ? chordName(chord) : "";
+        e.textContent = named;
+        e.classList.toggle("other", own !== undefined);
+        e.classList.toggle("chosen", stabChoice.on && at === stabChoice.at);
+        e.setAttribute("aria-label", place + (letter === "-" ? ", held" : "") + (named && ", " + named));
+    }
+
+    drawStabChoice(whole);
+}
+
+// The chords to choose from are right below the row of the chosen stab
+function drawStabChoice(whole) {
+    const {on, at} = stabChoice;
+    $("stabChoice").hidden = !on || at === null;
+
+    if ($("stabChoice").hidden) {
+        return;
+    }
+
+    const {row, block, own, chord} = chosenStab(whole);
+    const kind = chord === null ? 0 : readChord(chord).kind;
+
+    if (row.nextSibling !== $("stabChoice")) {
+        row.after($("stabChoice"));
+    }
+
+    [...$("stabKinds").children].forEach((e, k) => e.setAttribute("aria-pressed", k === kind));
+    [...$("stabSteps").querySelectorAll("[data-step]")].forEach((e, step) => {
+        e.textContent = chordName(stabChordWith(step, kind));
+        e.setAttribute("aria-pressed", chord !== null && chord % 7 === step);
+    });
+    $("stabFollow").firstChild.textContent = block ? chordName(block.chord) : "Silence";
+    $("stabFollow").setAttribute("aria-pressed", own === undefined);
+}
+
+// The chosen stab: its row, the chord under the grid there, the one of its own if any, and the one it has
+function chosenStab(whole = wholeRhythm(stabTrack)) {
+    const {at} = stabChoice;
+    const row = $("stabRows").querySelector(`[data-at="${at}"]`).parentElement;
+    const block = voicedChords(stabTrack).find(b => isWithin(at, b));
+    const own = whole.stabChords[stabKey(at, melody.meter)];
+    return {row, block, own, chord: own ?? block?.chord ?? null};
+}
+
+// A chord on a step of the key. Where the kind can't be made with the notes of the key it is a plain one
+function stabChordWith(step, kind) {
+    return step + 7 * readChord(step + 7 * kind).kind;
+}
+
+// Another chord for the chosen stab, or the one under the grid with null
+function changeStabChord(chord) {
+    const {at} = stabChoice;
+    const {stabs, stabChords} = wholeRhythm(stabTrack);
+    const {[stabKey(at, melody.meter)]: _, ...others} = stabChords;
+    changeStabs(stabs, chord === null ? others : {...others, [stabKey(at, melody.meter)]: chord});
+    hearChosenStab();
+}
+
+// As it is heard in the music, but not over the music
+function hearChosenStab() {
+
+    if (playing) {
+        return;
+    }
+
+    const {block, own} = chosenStab();
+    const chord = own ?? block?.chord;
+
+    if (chord !== undefined) {
+        const pitches = own === undefined ? block.pitches : pitchesAmong(stabTrack, own, block);
+        wakeAudio();
+        playChord(stabTrack, chord, 0.35, [...bassTimes().length ? [] : chordBass(stabTrack, chord), ...pitches]);
     }
 }
+
+function pickStab(at) {
+    const {stabs} = wholeRhythm(stabTrack);
+    const text = stabText(stabs, melody.meter);
+
+    // A press on what is held is one on its stab
+    const from = text[at] === "." ? -1 : text.lastIndexOf("x", at);
+    stabChoice = {...stabChoice, at: from < 0 ? null : from, of: areaOf()};
+    drawStabs();
+
+    if (from >= 0) {
+        $("stabChoice").scrollIntoView({block: "nearest"});
+        hearChosenStab();
+    }
+}
+
+$("stabChordsOn").onclick = () => {
+
+    if (stabTake) {
+        endUpdate();
+    }
+
+    if (stabTake) {
+        stop();
+    }
+
+    stabChoice = {on: !stabChoice.on, at: null, of: areaOf()};
+    drawStabs();
+
+    if (stabChoice.on && !heardChords(stabTrack).length) {
+        offerChords();
+    }
+};
+
+$("stabKinds").append(...KINDS.map(({label}, kind) => {
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = KIND_NAMES[kind];
+    b.title = b.ariaLabel = label;
+    b.onclick = () => {
+        const {chord} = chosenStab();
+        const now = chord ?? 0;
+        changeStabChord(stabChordWith(now % 7, kind) + MOVED * Math.floor(now / MOVED));
+    };
+    return b;
+}));
+
+// Another chord is of the same kind and in the same octave
+$("stabSteps").prepend(...SCALES.major.map((_, step) => {
+    const b = document.createElement("button");
+    b.dataset.step = step;
+    b.onclick = () => {
+        const {chord} = chosenStab();
+        const now = chord ?? 0;
+        changeStabChord(stabChordWith(step, readChord(now).kind) + MOVED * Math.floor(now / MOVED));
+    };
+    return b;
+}));
+$("stabFollow").onclick = () => changeStabChord(null);
 
 // The pad tells what a press on it does now
 function drawStabPad(tick = -1) {
@@ -10881,7 +11183,7 @@ function markStab(tick) {
         return;
     }
 
-    const squares = $("stabRows").querySelectorAll("button");
+    const squares = $("stabRows").querySelectorAll("[data-at]");
     const at = tick < 0 ? -1 : stabPlace(stabTrack, Math.floor(tick), squares.length);
     squares.forEach((e, i) => e.classList.toggle("now", i === at));
     drawStabPad(tick);
@@ -10893,19 +11195,37 @@ function stabPlace(name, tick, long) {
     return (loop ? tick % loop : tick) % long;
 }
 
+// The chords that single stabs of a track have now
+function ownStabChords(name = stabTrack) {
+    const {rhythm, stabChords} = melody.tracks[name];
+    return rhythm === MINE ? stabChords : {};
+}
+
+// What the track becomes with stabs of the user's own
+function withOwnStabs(track, stabs, chords) {
+    return {...track, rhythm: MINE, stabs, stabChords: chordsOnStabs(stabs, chords), on: true, drawn: null};
+}
+
+// The rhythm of a track in another number of bars. A longer one begins as the shorter, played again
+function stabsIn(bars, name = stabTrack) {
+    const lines = stabsShown(name);
+    const chords = Object.entries(ownStabChords(name));
+    const stabs = Array.from({length: bars}, (_, i) => lines[i % lines.length]);
+    const stabChords = Object.fromEntries(stabs.flatMap((_, i) => chords
+        .filter(([place]) => Math.floor(place / STAB_ROW) === i % lines.length)
+        .map(([place, chord]) => [i * STAB_ROW + place % STAB_ROW, chord])));
+    return {stabs, stabChords};
+}
+
 // Another rhythm for the track, which is the user's own from now on
-function changeStabs(lines) {
+function changeStabs(lines, chords = ownStabChords()) {
     const name = stabTrack;
     const first = melody.tracks[name].rhythm === HELD;
-    changeTrack(name, {rhythm: MINE, stabs: lines, on: true, drawn: null});
+    changeTrack(name, withOwnStabs({}, lines, chords));
 
     if (first) {
         tellIfWeak(name);
     }
-}
-
-function isWithin(tick, {s, l}) {
-    return s <= tick && tick < s + l;
 }
 
 // The chord of a track at a tick, or the first one where there is none
@@ -10950,25 +11270,29 @@ function pressStab(code) {
     const track = melody.tracks[name];
     const shown = stabsShown(name);
     const lines = stabTake.tapped ? shown : shown.map(line => ".".repeat(line.length));
+    const chords = stabTake.tapped ? ownStabChords(name) : {};
     stabTake.tapped = true;
     stabTake.fresh.add(s);
     const text = stabText(lines, melody.meter);
     const at = stabPlace(name, s, text.length);
     Object.assign(heldStab, {at, from: over ? tick - end : tick});
-    writeStabs(name, track, stabBars(withStab(text, at, 1), lines, melody.meter));
+    writeStabs(name, track, stabBars(withStab(text, at, 1), lines, melody.meter), chords);
 }
 
 // The rhythm of a track with every bar of the section on its own, so that one chord can have
-// other stabs than the rest. Chords that are held become stabs as long as they are
+// other stabs than the rest, and the chords of its stabs. Chords that are held become stabs as long
+// as they are. A track that loops has only the bars of its loop
 function wholeRhythm(name) {
+    const bars = loopOf(name) || melody.bars;
 
-    if (melody.tracks[name].rhythm !== HELD) {
-        const lines = stabsShown(name);
-        return Array.from({length: Math.max(melody.bars, lines.length)}, (_, i) => lines[i % lines.length]);
+    if (melody.tracks[name].rhythm === MINE) {
+        return stabsIn(Math.max(bars, melody.tracks[name].stabs.length), name);
     }
 
-    const text = voicedChords(name).reduce((all, {s, l}) => all.slice(0, s) + "x".padEnd(l, "-") + all.slice(s + l), ".".repeat(totalTicks()));
-    return stabBars(text, Array(melody.bars).fill(".".repeat(STAB_ROW)), melody.meter);
+    const end = bars * METERS[melody.meter].bar;
+    const text = voicedChords(name).flatMap(block => stabsOf(name, block)).filter(({s}) => s < end)
+        .reduce((all, {s, l}) => all.slice(0, s) + "x".padEnd(Math.min(l, end - s), "-") + all.slice(Math.min(s + l, end)), ".".repeat(end));
+    return {stabs: stabBars(text, Array(bars).fill(".".repeat(STAB_ROW)), melody.meter), stabChords: {}};
 }
 
 // A press while the music plays: the chord that is heard sounds as long as it lasts, and gets the
@@ -11012,7 +11336,7 @@ function updateStab(code) {
 
     if (!stabTake) {
         letBeHeard(name);
-        const lines = wholeRhythm(name);
+        const {stabs: lines, stabChords} = wholeRhythm(name);
         const text = stabText(lines, melody.meter);
         const at = stabPlace(name, block.s, text.length);
         const after = at + block.l;
@@ -11020,7 +11344,7 @@ function updateStab(code) {
         // One that was held on into the next chord begins there now
         const rest = text[after] === "-" ? "x" + text.slice(after + 1) : text.slice(after);
         stabTake = {track: name, before: melody.tracks, tapped: true, update: true, fresh: new Set(), block, from};
-        writeStabs(name, melody.tracks[name], stabBars(text.slice(0, at) + ".".repeat(block.l) + rest, lines, melody.meter));
+        writeStabs(name, melody.tracks[name], stabBars(text.slice(0, at) + ".".repeat(block.l) + rest, lines, melody.meter), stabChords);
     }
 
     const track = melody.tracks[name];
@@ -11036,7 +11360,7 @@ function updateStab(code) {
 // music plays when no other button is to be pressed with it. Play has the focus when it was just
 // pressed, and Space stops the music
 function isForStabs(target) {
-    return isRecordingStabs() || Boolean(stabTrack) && (target === $("stabPad")
+    return isRecordingStabs() || Boolean(stabTrack) && !stabChoice.on && (target === $("stabPad")
         || Boolean(playing) && (target === $("play") || !target.closest("button, a, [tabindex]")));
 }
 
@@ -11070,8 +11394,8 @@ function offerChords() {
 }
 
 // What is recorded is in the melody at once, and becomes one change when the recording ends
-function writeStabs(name, track, stabs) {
-    melody = {...melody, tracks: {...melody.tracks, [name]: {...track, rhythm: MINE, stabs, on: true, drawn: null}}};
+function writeStabs(name, track, stabs, chords = ownStabChords(name)) {
+    melody = {...melody, tracks: {...melody.tracks, [name]: withOwnStabs(track, stabs, chords)}};
     drawStabs();
 }
 
@@ -11158,13 +11482,13 @@ $("stabPad").oncontextmenu = e => e.preventDefault();
 // A longer rhythm begins as the shorter one, played again
 $("stabBars").onchange = () => {
     const bars = Number($("stabBars").value);
-    const lines = stabsShown();
     emptyBars = bars;
 
     if (melody.tracks[stabTrack].rhythm === HELD) {
         drawStabs();
     } else {
-        changeStabs(Array.from({length: bars}, (_, i) => lines[i % lines.length]));
+        const {stabs, stabChords} = stabsIn(bars);
+        changeStabs(stabs, stabChords);
     }
 };
 
@@ -11178,10 +11502,10 @@ $("closeStabs").onclick = () => {
 
 // Press or drag over the squares. A press on a stab removes it, unless the drag gives it another length
 $("stabRows").onpointerdown = e => {
-    const square = e.target.closest("button");
+    const square = e.target.closest("[data-at]");
     endUpdate();
 
-    if (!square || e.button !== 0 || stabTake || drag) {
+    if (!square || e.button !== 0 || stabTake || drag || stabChoice.on) {
         return;
     }
 
@@ -11204,7 +11528,7 @@ $("stabRows").onpointerdown = e => {
     }
 
     rows.onpointermove = move => {
-        const over = document.elementFromPoint(move.clientX, move.clientY)?.closest("#stabRows button");
+        const over = document.elementFromPoint(move.clientX, move.clientY)?.closest("#stabRows [data-at]");
         const to = over ? Number(over.dataset.at) : -1;
 
         if (move.pointerId !== e.pointerId || to < at || to === at && !dragged) {
@@ -11241,8 +11565,13 @@ $("stabRows").onpointerdown = e => {
 
 // With the keyboard: Enter for a stab, and Shift with an arrow for its length
 $("stabRows").onclick = e => {
-    const square = e.target.closest("button");
+    const square = e.target.closest("[data-at]");
     endUpdate();
+
+    if (square && stabChoice.on) {
+        pickStab(Number(square.dataset.at));
+        return;
+    }
 
     if (!square || e.detail || stabTake) {
         return;
@@ -11259,7 +11588,7 @@ $("stabRows").onkeydown = e => {
     const at = Number(e.target.dataset.at);
     endUpdate();
 
-    if (!by || stabTake || e.ctrlKey || e.metaKey || e.altKey) {
+    if (!by || !e.target.dataset.at || stabTake || e.ctrlKey || e.metaKey || e.altKey) {
         return;
     }
 
@@ -11274,7 +11603,7 @@ $("stabRows").onkeydown = e => {
     const lines = stabsShown();
     const text = stabText(lines, melody.meter);
 
-    if (text[at] === "x") {
+    if (text[at] === "x" && !stabChoice.on) {
         const long = 1 + text.slice(at + 1).match(/^-*/)[0].length;
         changeStabs(stabBars(withStab(text, at, Math.max(1, long + by)), lines, melody.meter));
     }
