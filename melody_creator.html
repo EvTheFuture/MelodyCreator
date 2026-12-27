@@ -2421,6 +2421,7 @@ const BASS_PATTERNS = {
         "Dubstep": ["r-----------r-o-", "r-------r--r--f-"],
         "Dreamy": ["r-----------f---", "r-------o-------"],
         "Rock ballad": ["r-----r-r-----a-", "r-----r-f---a---"],
+        "New age": ["r---------------", "r-------f---o---"],
         "Trap": ["r-----....r-r---", "r-----..r---..o-"],
     },
     "3/4": {
@@ -2442,6 +2443,7 @@ const BASS_PATTERNS = {
         "Dubstep": ["r-------r-o-", "r-----r--rf-"],
         "Dreamy": ["r-------f---", "r-----o-----"],
         "Rock ballad": ["r-----r-r-a-", "r-------f-a-"],
+        "New age": ["r-----------", "r-----f-o---"],
         "Trap": ["r-----..r-r-", "r-----....o-"],
     },
     "6/8": {
@@ -2463,6 +2465,7 @@ const BASS_PATTERNS = {
         "Dubstep": ["r-----r--r-o", "r-----r-r-f-"],
         "Dreamy": ["r---------f-", "r-----o-----"],
         "Rock ballad": ["r---r-r---a-", "r-----f---a-"],
+        "New age": ["r-----------", "r-----f--o--"],
         "Trap": ["r-----..r-r-", "r-----....o-"],
     },
 };
@@ -2588,6 +2591,8 @@ const CHORD_STYLES = {
     "Cinematic": {phrases: ["wwww", "wwwh"], kinds: [5, 0.4, 1.5, 0.7, 1.5],
         likes: {major: [1.5, 0.5, 1, 2, 1, 2, 0.1], minor: [2, 0.1, 1.5, 1, 0.5, 2, 1.5]}},
     "Ambient": {phrases: ["wwww"], kinds: [0.7, 2, 3, 0.7, 4]},
+    "New age": {phrases: ["wwww", "wsww", "wsws", "wwws"], kinds: [1.5, 1, 3, 1.5, 4],
+        likes: {major: [2.5, 1, 1, 2.5, 1.5, 2, 0.1], minor: [2.5, 0.1, 1.5, 1.5, 0.7, 2.5, 2]}},
 };
 
 // Rhythms for a random melody, as the lengths of its notes in ticks, by how
@@ -2710,6 +2715,10 @@ const MELODY_STYLES = {
         "4/4": [[16], [12, -4], [8, 8], [-4, 12], [-8, 8]],
         "3/4": [[12], [8, -4], [-4, 8]],
         "6/8": [[12], [-6, 6], [10, -2]]}},
+    "New age": {five: true, moves: [-2, -1, 1, 1, 2, 2], far: 6, same: 0.3, between: 0.7, high: 1, bars: {
+        "4/4": [[2, 2, 4, 8], [4, 2, 2, 8], [12, -4], [2, 2, 2, 2, 8], [-4, 4, 8], [6, 2, 4, 4]],
+        "3/4": [[2, 2, 8], [4, 8], [2, 2, 2, 2, 4], [12], [6, 2, 4]],
+        "6/8": [[2, 2, 2, 6], [4, 2, 6], [12], [6, 2, 4]]}},
 };
 
 // What there is to set on a synthesizer. Every track has one of its own. A
@@ -2794,6 +2803,8 @@ const PRESETS = {
     // Keys
     "Soft piano": patch({wave: "triangle", wave2: "sawtooth", detune: 3, balance: 30, cutoff: 900, attack: 3, decay: 1800,
         sustain: 0, release: 250}, modulator("filter", {shape: "fall", rate: 2.5, amount: 35})),
+    "Felt piano": patch({wave: "triangle", wave2: "sine", detune: 4, balance: 45, noise: 1, cutoff: 750, attack: 9, decay: 2400, sustain: 0,
+        release: 900, snap: 6}, modulator("filter", {shape: "fall", rate: 2, amount: 22})),
     "Organ": patch({wave: "sine", wave2: "square", octave2: "1", detune: 2, balance: 25, cutoff: 3500, attack: 6, sustain: 100,
         release: 50}, modulator("pitch", {rate: 6.2, amount: 6}), modulator("volume", {rate: 6.2, amount: 12})),
     "Rock organ": patch({wave: "sine", wave2: "square", octave2: "1", detune: 5, balance: 35, cutoff: 2600, attack: 5, sustain: 100,
@@ -2826,6 +2837,9 @@ const PRESETS = {
 
     "Dream bells": patch({wave: "sine", wave2: "triangle", octave2: "1", detune: 16, balance: 35, cutoff: 3200, attack: 12, decay: 2800,
         sustain: 0, release: 2200}, modulator("pitch", {rate: 0.8, amount: 9}), modulator("volume", {rate: 3.4, amount: 22})),
+
+    "Singing bowl": patch({wave: "sine", wave2: "sine", octave2: "1", detune: 11, balance: 30, filter: "off", attack: 25, decay: 3000,
+        sustain: 12, release: 3000}, modulator("volume", {rate: 1.6, amount: 35}), modulator("pitch2", {rate: 0.5, amount: 8})),
 
     // Guitars
     "Clean guitar": patch({wave: "string", wave2: "string", detune: 14, balance: 45, cutoff: 1500, resonance: 6, attack: 3, decay: 2200,
@@ -2896,6 +2910,9 @@ const PRESETS = {
     "Shimmer pad": patch({wave2: "triangle", octave2: "1", detune: 24, balance: 55, noise: 2, cutoff: 1500, resonance: 12, attack: 700,
         sustain: 100, release: 2400}, modulator("volume", {rate: 2.6, amount: 24}), modulator("filter", {rate: 0.2, amount: 18}),
         modulator("pitch2", {rate: 0.6, amount: 12})),
+    "Breath pad": patch({wave: "triangle", wave2: "sine", octave2: "1", detune: 15, balance: 35, noise: 14, filter: "vowel", cutoff: 640,
+        resonance: 4, attack: 900, sustain: 100, release: 2600}, modulator("volume", {rate: 0.35, amount: 28}),
+        modulator("filter", {rate: 0.15, amount: 9})),
 
     // Basses
     "Finger bass": patch({wave: "string", cutoff: 600, resonance: 8, attack: 5, decay: 1800, sustain: 25, release: 90, snap: 12},
@@ -2932,14 +2949,14 @@ const PRESETS = {
 
 // The order they are chosen from. One that is in no group is shown last, under Other
 const PRESET_GROUPS = {
-    "Keys": ["Electric piano", "Soft piano", "Organ", "Rock organ", "Church organ", "Harpsichord", "Clavinet", "Accordion"],
-    "Plucked and struck": ["Pluck", "Harp", "Marimba", "Kalimba", "Music box", "Bell", "Dream bells", "Steel drum"],
+    "Keys": ["Electric piano", "Soft piano", "Felt piano", "Organ", "Rock organ", "Church organ", "Harpsichord", "Clavinet", "Accordion"],
+    "Plucked and struck": ["Pluck", "Harp", "Marimba", "Kalimba", "Music box", "Bell", "Dream bells", "Singing bowl", "Steel drum"],
     "Guitars": ["Guitar", "Clean guitar", "Dreamy guitar", "Power guitar", "Lead guitar", "Banjo"],
     "Winds": ["Flute", "Pan flute", "Whistle", "Clarinet", "Saxophone", "Trumpet", "Synth brass"],
     "Strings and voices": ["Strings", "Staccato strings", "Violin", "Cello", "Voice", "Choir"],
     "Leads": ["Bright lead", "Soft lead", "Super saw", "Game console", "Laser", "Theremin", "Talking lead", "Screech lead",
         "Dubstep stab", "Acid", "Wobble", "Random robot"],
-    "Pads": ["Soft pad", "Warm pad", "Glass pad", "Dream pad", "Shimmer pad", "Sweeping pad", "Pulsing pad", "Chopped pad"],
+    "Pads": ["Soft pad", "Warm pad", "Glass pad", "Dream pad", "Shimmer pad", "Breath pad", "Sweeping pad", "Pulsing pad", "Chopped pad"],
     "Basses": ["Finger bass", "Slap bass", "Upright bass", "Pick bass", "Fretless bass", "Muted bass", "Synth bass",
         "Sub bass", "808 bass", "Reese bass", "Wobble bass", "Slow wobble bass", "Growl bass"],
 };
@@ -3649,7 +3666,8 @@ function readMelody(raw) {
     settings.style = saved.style === "" || Object.hasOwn(MELODY_STYLES, saved.style) ? saved.style : "";
     settings.refineStyle = Object.hasOwn(MELODY_STYLES, saved.refineStyle) ? saved.refineStyle : "";
     settings.chordStyle = Object.hasOwn(CHORD_STYLES, saved.chordStyle) ? saved.chordStyle : "";
-    settings.form = Object.hasOwn(FORMS, saved.form) ? saved.form : "";
+    const form = OLD_FORMS[saved.form] ?? saved.form;
+    settings.form = Object.hasOwn(FORMS, form) ? form : "";
     settings.grid = saved.grid === "drums" || Object.hasOwn(tracks, saved.grid) ? saved.grid : "melody";
     settings.padKind = Object.hasOwn(KINDS, saved.padKind) ? Number(saved.padKind) : 0;
     settings.padHold = saved.padHold === true;
@@ -10611,6 +10629,11 @@ const DRUM_TEMPLATES = {
             lowtom: ["................", "................", "................", "............x.xx"],
             snare: ["....x.......x...", "....x.......x...", "....x.......x...", "....x...x......."],
             kick: ["x.....x.x.......", "x.......x.x...x.", "x.....x.x.......", "x.......x......."]}},
+        "New age": {kit: "Soft", tempo: [55, 80], hits: {
+            ride: ["x.......o.......", "x.......o...o..."],
+            rim: ["......o.....o...", "......o........."],
+            lowtom: ["x...............", "x.........o.o..."],
+            kick: ["x.......o.......", "x.......o......."]}},
         "Drum and bass": {kit: "Club", tempo: [160, 178], hits: {
             hat: ["x.x.x.x.x.x.x.x.", "x.x.x.x.x.x.x.x."],
             snare: ["....x..o.o..x...", "....x..o.o..x..o"],
@@ -10642,6 +10665,11 @@ const DRUM_TEMPLATES = {
             hat: ["..o.x.o.x.o.", "x.o.x.o.x.o."],
             snare: ["........x...", "........x.xx"],
             kick: ["x.....x.....", "x...x......."]}},
+        "New age in three": {kit: "Soft", tempo: [60, 90], hits: {
+            ride: ["x...........", "x.......o..."],
+            rim: ["....o...o...", "....o......."],
+            lowtom: ["x...........", "x.....o.o..."],
+            kick: ["x...........", "x..........."]}},
     },
     "6/8": {
         "Slow ballad": {kit: "Studio", tempo: [45, 75], hits: {
@@ -10671,6 +10699,11 @@ const DRUM_TEMPLATES = {
             hat: ["..x.x.x.x.x.", "x.x.x.x.x.x."],
             snare: ["......x.....", "......x...xx"],
             kick: ["x.........x.", "x...x......."]}},
+        "New age in six": {kit: "Soft", tempo: [40, 65], hits: {
+            ride: ["x.....o.....", "x.....o...o."],
+            rim: ["....o.....o.", "....o......."],
+            lowtom: ["x...........", "x.....o.o..."],
+            kick: ["x...........", "x..........."]}},
     },
 };
 
@@ -11606,8 +11639,95 @@ const SUNG = {
         drums: ["oooohhhH", "oooooooo", "hhhhllqe"]},
     outro: {role: "outro", name: "Outro", on: {chords: 2, arp: 1, bass: 1}, chords: "home", drums: ["fffk", "llho"]},
 };
+// Music without a beat that drives it: it grows and thins out instead
+const CALM = {
+    intro: {role: "intro", name: "Opening", on: {chords: 2}, drums: ["oooooooo"]},
+    theme: {role: "verse", name: "Theme", on: {melody: 1, chords: 2}, melody: "tease", drums: ["oooooooo", "hhhhhhhh"]},
+    break: {role: "break", name: "Interlude", on: {chords: 2, arp: 2}, drums: ["oooooooo"]},
+    build: {role: "build", name: "Build-up", on: {chords: 2, arp: 2, bass: 1}, bass: "Long notes", chords: "lead", drums: ["hhhhllll", "oooohhhh"]},
+    outro: {role: "outro", name: "Outro", on: {chords: 2, melody: 1}, melody: "tease", chords: "home", drums: ["oooooooo"]},
+};
+const SOLO = {role: "solo", name: "Solo", on: {melody: 2, chords: 1, bass: 1, arp: 1}, melody: "new", drums: ["fffffffF"]};
+
+// Every genre there is among the melody styles has one, and so have the drum templates
 const FORMS = {
-    "House": {styles: ["House", "Disco", "Disco octaves"], main: "Drop", long: 8, parts: DANCE, orders: [
+    "Pop": {styles: ["Pop", "Pop in three"], main: "Chorus", long: 8, sung: true, parts: SUNG, orders: [
+        "intro verse build main verse build main bridge main outro",
+        "intro verse main verse build main bridge build main main outro"]},
+    "Ballad": {styles: ["Ballad", "Slow ballad"], main: "Chorus", long: 8, sung: true, orders: [
+        "intro verse verse main verse main bridge main outro",
+        "intro verse main verse build main bridge main outro"], parts: {...SUNG,
+        build: {...SUNG.build, drums: ["hhhq", "hhll"]},
+        outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1}, drums: ["hhoo", "oooo"]}}},
+    "Rock": {styles: ["Rock", "Half time", "Rock in three", "Gallop"], main: "Chorus", long: 8, sung: true, orders: [
+        "intro verse main verse main solo main main outro",
+        "intro verse build main verse build main bridge solo main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2, bass: 1}, drums: ["hhhH", "fffF"]},
+        build: {...SUNG.build, drums: ["ffqe", "llqe"]},
+        solo: {...SOLO, on: {melody: 2, chords: 2, bass: 1}},
+        outro: {...SUNG.outro, drums: ["ffff", "fffk"]}}},
+    "Rock ballad": {styles: ["Rock ballad", "Rock ballad in three", "Rock ballad in six"], main: "Chorus", long: 8, sung: true, orders: [
+        "intro verse verse build main verse build main solo main main outro",
+        "intro verse build main verse build main bridge solo main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, drums: ["oooo", "hhhh"]},
+        build: {...SUNG.build, drums: ["lllL", "llqe"]},
+        solo: {role: "solo", name: "Solo", on: {melody: 2, chords: 2, bass: 1, arp: 1}, melody: "new", drums: ["fffffffF"]},
+        outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1, arp: 1}, drums: ["hhoo", "oooo"]}}},
+    "Soul": {styles: ["Soul"], main: "Chorus", long: 8, sung: true, orders: [
+        "intro verse main verse main bridge main main outro",
+        "intro verse build main verse build main break main main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2, bass: 1}, drums: ["hhhH", "llll"]},
+        break: {role: "break", name: "Breakdown", on: {bass: 2, melody: 1}, melody: "tease", drums: ["lllllllF", "hhhhlllF"]},
+        outro: {...SUNG.outro, on: {chords: 2, bass: 1, melody: 1}, melody: "tease", drums: ["ffff", "fffk"]}}},
+    "Blues": {styles: ["Blues", "Blues shuffle"], main: "Head", long: 8, orders: [
+        "intro main main solo main break solo main outro",
+        "intro main main solo solo break main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2, bass: 1}, chords: "lead", drums: ["oooh", "hhhH"]},
+        solo: SOLO,
+        break: {role: "break", name: "Stop time", on: {melody: 1, bass: 1}, melody: "tease", chords: "lead", drums: ["hhhhhhhH", "kkkkkkkF"]}}},
+    "Jazz": {styles: ["Jazz", "Walking"], main: "Head", long: 8, orders: [
+        "intro main solo main solo break main outro",
+        "intro main main solo solo break main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2, bass: 1}, drums: ["hhhH", "llll"], chords: "lead"},
+        solo: SOLO,
+        break: {role: "break", name: "Break", on: {chords: 1, bass: 2}, bass: "Walking", chords: "lead", drums: ["hhhhhhhH", "oooohhhH"]}}},
+    "Funk": {styles: ["Funk"], main: "Hook", long: 8, orders: [
+        "intro groove main groove main break main main outro",
+        "intro groove main solo main break groove main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {bass: 1}, drums: ["fffF", "ffffffff"]},
+        groove: {role: "verse", name: "Groove", on: {chords: 1, bass: 2}, drums: ["ffffffff", "fffffffF"]},
+        solo: SOLO,
+        break: {role: "break", name: "Break", on: {}, drums: ["fffF", "ffffffff"]},
+        outro: {...SUNG.outro, on: {chords: 2, bass: 1}, drums: ["fffF", "ffff"]}}},
+    "Disco": {styles: ["Disco", "Disco octaves"], main: "Chorus", long: 8, sung: true, orders: [
+        "intro groove verse main verse main break main main outro",
+        "intro verse build main groove verse main break build main main outro"], parts: {...SUNG,
+        intro: {...DANCE.intro, drums: ["kkkkllll", "llllffff"]},
+        groove: {role: "groove", name: "Groove", on: {arp: 1, bass: 2}, drums: ["fffffffF"]},
+        build: {...SUNG.build, rise: true, drums: ["ffqe", "llqe"]},
+        break: {role: "break", name: "Break", on: {bass: 2}, drums: ["kkkkllll", "llllllll"]},
+        outro: {...DANCE.outro, on: {chords: 2, bass: 1}}}},
+    "Hip hop": {styles: ["Hip hop"], main: "Hook", long: 8, orders: [
+        "intro verse main verse main bridge verse main outro",
+        "intro main verse verse main bridge verse main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2, melody: 1}, melody: "tease", drums: ["oooo", "hhho"]},
+        verse: {role: "verse", name: "Verse", on: {chords: 2, bass: 2}, drums: ["ffffffff", "fffffffo"]},
+        bridge: {...SUNG.bridge, crash: false, drums: ["hhhhhhho", "oooohhhh"]},
+        outro: {...SUNG.outro, drums: ["ffff", "llho"]}}},
+    "Trap": {styles: ["Trap", "Trap in six"], main: "Hook", long: 8, orders: [
+        "intro main verse build main verse bridge build main outro",
+        "intro verse build main verse build main bridge main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2, melody: 1}, melody: "tease", drums: ["oooo", "hhho"]},
+        build: {role: "build", name: "Build-up", on: {chords: 2, melody: 1}, melody: "chop", rise: true, drums: ["hhqg", "qqeg"]}}},
+    "Lo-fi": {styles: ["Lo-fi", "Lo-fi in three"], main: "Main", long: 8, orders: [
+        "intro main verse main break main outro",
+        "intro verse main verse break main main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, drums: ["oooo", "oohh"]},
+        verse: {role: "verse", name: "Loop", on: {chords: 2, bass: 1, arp: 1}, drums: ["ffffffff"]},
+        break: {role: "break", name: "Break", on: {chords: 2, melody: 1}, melody: "tease", drums: ["oooooooo", "hhhhhhhh"]},
+        build: {...SUNG.build, drums: ["hhll", "oohh"]},
+        outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1}, drums: ["llho", "oooo"]}}},
+    "House": {styles: ["House", "Off the beat"], main: "Drop", long: 8, parts: DANCE, orders: [
         "intro groove break build main groove break build main outro",
         "intro groove build main groove break build main main outro"]},
     "Progressive house": {styles: ["Progressive house"], main: "Drop", long: 16, orders: [
@@ -11633,27 +11753,6 @@ const FORMS = {
         "intro build main theme build main outro"], parts: {...DANCE,
         intro: {...DANCE.intro, on: {chords: 2, arp: 1}, drums: ["oooooooo", "oooohhhh"]},
         theme: {role: "break", name: "Theme", on: {melody: 1, chords: 2, arp: 1}, melody: "same", drums: ["oooohhhh", "hhhhhhhh"]}}},
-    "Trap and hip hop": {styles: ["Trap", "Hip hop", "Lo-fi", "Trap in six", "Lo-fi in three", "Reggaeton"], main: "Hook", long: 8, orders: [
-        "intro main verse build main verse bridge build main outro",
-        "intro verse build main verse build main bridge main outro"], parts: {...SUNG,
-        intro: {...SUNG.intro, on: {chords: 2, melody: 1}, melody: "tease", drums: ["oooo", "hhho"]},
-        build: {role: "build", name: "Build-up", on: {chords: 2, melody: 1}, melody: "chop", rise: true, drums: ["hhqg", "qqeg"]}}},
-    "Pop and rock": {styles: ["Pop", "Rock", "Soul", "Funk", "Latin", "Reggae", "Half time", "Pop in three", "Rock in three", "African six"],
-        main: "Chorus", long: 8, sung: true, parts: SUNG, orders: [
-            "intro verse build main verse build main bridge main outro",
-            "intro verse main verse build main bridge build main main outro"]},
-    "Ballad and folk": {styles: ["Ballad", "Folk", "Classical", "Waltz", "Slow ballad"], main: "Chorus", long: 8, sung: true, orders: [
-        "intro verse verse main verse main bridge main outro",
-        "intro verse main verse build main bridge main outro"], parts: {...SUNG,
-        build: {...SUNG.build, drums: ["hhhq", "hhll"]},
-        outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1}, drums: ["hhoo", "oooo"]}}},
-    "Rock ballad": {styles: ["Rock ballad", "Rock ballad in three", "Rock ballad in six"], main: "Chorus", long: 8, sung: true, orders: [
-        "intro verse verse build main verse build main solo main main outro",
-        "intro verse build main verse build main bridge solo main outro"], parts: {...SUNG,
-        intro: {...SUNG.intro, drums: ["oooo", "hhhh"]},
-        build: {...SUNG.build, drums: ["lllL", "llqe"]},
-        solo: {role: "solo", name: "Solo", on: {melody: 2, chords: 2, bass: 1, arp: 1}, melody: "new", drums: ["fffffffF"]},
-        outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1, arp: 1}, drums: ["hhoo", "oooo"]}}},
     "Dreamy": {styles: ["Dreamy", "Dreamy in three", "Dreamy in six"], main: "Chorus", long: 8, sung: true, orders: [
         "intro verse main verse main break main outro",
         "intro verse build main break verse main main outro"], parts: {...SUNG,
@@ -11661,22 +11760,74 @@ const FORMS = {
         build: {...SUNG.build, drums: ["hhhh", "hhll"]},
         break: {role: "break", name: "Interlude", on: {chords: 2, arp: 2, melody: 1}, melody: "tease", drums: ["oooooooo", "hhhhhhhh"]},
         outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1, arp: 1}, drums: ["hhoo", "oooo"]}}},
-    "Jazz and blues": {styles: ["Jazz", "Blues", "Bossa nova", "Walking", "Blues shuffle"], main: "Head", long: 8, orders: [
-        "intro main solo main solo break main outro",
-        "intro main main solo solo break main outro"], parts: {...SUNG,
-        intro: {...SUNG.intro, on: {chords: 2, bass: 1}, drums: ["hhhH", "llll"], chords: "lead"},
-        solo: {role: "solo", name: "Solo", on: {melody: 2, chords: 1, bass: 1, arp: 1}, melody: "new", drums: ["fffffffF"]},
-        break: {role: "break", name: "Break", on: {chords: 1, bass: 2}, bass: "Walking", chords: "lead", drums: ["hhhhhhhH", "oooohhhH"]}}},
-    "Cinematic and ambient": {styles: ["Cinematic", "Ambient"], main: "Climax", long: 8, orders: [
+    "Reggae": {styles: ["Reggae"], main: "Chorus", long: 8, sung: true, orders: [
+        "intro verse main verse main break main outro",
+        "intro main verse main break verse main main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2, bass: 1}, drums: ["Hfff", "hhhH"]},
+        build: {...SUNG.build, drums: ["fffF", "hhhH"]},
+
+        // As in dub: the bass and the drums alone, with a little of the melody
+        break: {role: "break", name: "Dub", on: {bass: 2, melody: 1}, melody: "tease", drums: ["ffffffff", "llllfffF"]},
+        outro: {...SUNG.outro, on: {chords: 2, bass: 2}, drums: ["ffff", "fffk"]}}},
+    "Reggaeton": {styles: ["Reggaeton"], main: "Hook", long: 8, orders: [
+        "intro main verse build main verse build main bridge main outro",
+        "intro verse build main verse build main bridge build main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2, melody: 1}, melody: "tease", drums: ["oooo", "oooh"]},
+        build: {role: "build", name: "Build-up", on: {chords: 2, melody: 1}, melody: "chop", rise: true, drums: ["kkqg", "hhqg", "qqeg"]},
+        outro: {...SUNG.outro, drums: ["ffkk", "llll"]}}},
+    "Latin": {styles: ["Latin", "African six"], main: "Chorus", long: 8, sung: true, orders: [
+        "intro verse main verse main groove solo main outro",
+        "intro verse main groove main solo groove main main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2, bass: 1}, drums: ["hhhH", "llll"]},
+        build: {...SUNG.build, drums: ["fffF", "ffqe"]},
+        groove: {role: "groove", name: "Montuno", on: {chords: 2, arp: 2, bass: 2}, drums: ["fffffffF"]},
+        solo: SOLO,
+        outro: {...SUNG.outro, drums: ["ffff", "fffk"]}}},
+    "Bossa nova": {styles: ["Bossa nova"], main: "Head", long: 8, orders: [
+        "intro main main solo main outro",
+        "intro main bridge main solo main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, on: {chords: 2}, chords: "lead", drums: ["oooo", "hhhh"]},
+        bridge: {...SUNG.bridge, on: {melody: 1, chords: 2, bass: 1}, crash: false, drums: ["ffffffff", "hhhhhhhh"]},
+        build: {...SUNG.build, drums: ["hhhh", "llll"]},
+        solo: {...SOLO, drums: ["ffffffff"]},
+        outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1, bass: 1}, drums: ["ffff", "llho"]}}},
+    "Folk": {styles: ["Folk"], main: "Chorus", long: 8, sung: true, orders: [
+        "intro verse verse main verse main break verse main outro",
+        "intro verse main verse main break main outro"], parts: {...SUNG,
+        intro: {...SUNG.intro, drums: ["oooo"]},
+        build: {...SUNG.build, drums: ["hhhh", "hhll"]},
+        break: {role: "break", name: "Interlude", on: {chords: 2, arp: 2, bass: 1}, drums: ["oooooooo", "llllllll"]},
+        outro: {...SUNG.outro, melody: "tease", on: {chords: 2, melody: 1}, drums: ["oooo", "hhoo"]}}},
+    "Classical": {styles: ["Classical", "Waltz"], main: "Main theme", long: 8, orders: [
+        "intro main theme main bridge build main outro",
+        "main theme main bridge theme build main outro"], parts: {...CALM,
+        intro: {...CALM.intro, name: "Introduction", chords: "lead", drums: ["oooo"]},
+        theme: {role: "verse", name: "Second theme", on: {melody: 1, chords: 2, bass: 1}, melody: "new", drums: ["llllllll", "hhhhhhhh"]},
+        bridge: {role: "break", name: "Development", on: {melody: 1, chords: 1, arp: 2, bass: 1}, melody: "new", chords: "lead",
+            drums: ["oooooooo", "hhhhhhhh"]},
+        build: {...CALM.build, on: {chords: 2, bass: 1}, roll: "lowtom", drums: ["ooqq", "hhqe"]},
+        outro: {...CALM.outro, on: {melody: 1, chords: 2, bass: 1}, drums: ["oooo", "llho"]}}},
+    "Cinematic": {styles: ["Cinematic"], main: "Climax", long: 8, orders: [
         "intro theme build main break build main outro",
-        "intro theme break build main theme build main outro"], parts: {
-        intro: {role: "intro", name: "Opening", on: {chords: 2}, drums: ["oooooooo"]},
-        theme: {role: "verse", name: "Theme", on: {melody: 1, chords: 2}, melody: "tease", drums: ["oooooooo", "hhhhhhhh"]},
+        "intro theme break build main theme build main outro"], parts: {...CALM,
         break: {role: "break", name: "Break", on: {chords: 2, arp: 1}, drums: ["oooooooo"], crash: true},
-        build: {role: "build", name: "Build-up", on: {chords: 2, arp: 2, bass: 1}, bass: "Long notes", chords: "lead", roll: "lowtom", rise: true,
-            drums: ["qqqqqqee", "ooqqqqes"]},
-        outro: {role: "outro", name: "Outro", on: {chords: 2, melody: 1}, melody: "tease", chords: "home", drums: ["oooooooo"]}}},
+        build: {...CALM.build, roll: "lowtom", rise: true, drums: ["qqqqqqee", "ooqqqqes"]}}},
+    "Ambient": {styles: ["Ambient"], main: "Main", long: 16, orders: [
+        "intro theme main break main outro",
+        "intro break theme main break main outro"], parts: {...CALM,
+        break: {...CALM.break, on: {chords: 2}},
+        outro: {...CALM.outro, on: {chords: 2}}}},
+    "New age": {styles: ["New age", "New age in three", "New age in six"], main: "Main theme", long: 8, orders: [
+        "intro theme main break theme main outro",
+        "intro break theme main break main main outro"], parts: {...CALM,
+        intro: {...CALM.intro, on: {arp: 2}},
+        theme: {...CALM.theme, melody: "same", drums: ["oooooooo", "hhhhhhhh"]},
+        outro: {...CALM.outro, on: {chords: 2, arp: 1, melody: 1}}}},
 };
+
+// The kinds of song from when some genres shared one, as they are in older projects
+const OLD_FORMS = {"Trap and hip hop": "Trap", "Pop and rock": "Pop", "Ballad and folk": "Ballad", "Jazz and blues": "Jazz",
+    "Cinematic and ambient": "Cinematic"};
 
 // The part that a section of the user's plays in a song, by its name
 const ROLES = {
@@ -11684,9 +11835,9 @@ const ROLES = {
     build: /build|lift/i,
     intro: /intro|opening/i,
     outro: /outro|ending/i,
-    break: /break|bridge|interlude/i,
+    break: /break|bridge|interlude|stop time|development|^dub\b/i,
     solo: /solo/i,
-    verse: /verse|groove|theme/i,
+    verse: /verse|groove|theme|montuno|^loop/i,
 };
 
 function roleOf(name) {
@@ -11744,7 +11895,7 @@ function detectedForm() {
         return "Drum and bass";
     }
 
-    return kick && m.tempo >= 115 && [0, 4, 8, 12].every(at => HIT_PARTS[kick[at]][0] === "x") ? "House" : "Pop and rock";
+    return kick && m.tempo >= 115 && [0, 4, 8, 12].every(at => HIT_PARTS[kick[at]][0] === "x") ? "House" : "Pop";
 }
 
 function formOf() {

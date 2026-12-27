@@ -167,8 +167,9 @@ A melody begins with one section, the verse. Above the grid you can add more, to
 what else the style has. Make that section first, with the drums, bass and chords you want, and press the button.
 
 - The list beside it tells how the song is built. **By style** goes by the drum template, the melody and chord styles, the
-  bass and the tempo. You can also choose House, Progressive house, Minimal techno, Drum and bass, Dubstep, Trap and hip hop, Pop and
-  rock, Ballad and folk, Rock ballad, Dreamy, Jazz and blues, or Cinematic and ambient.
+  bass and the tempo. You can also choose the genre yourself. All genres of the melody styles are there, and also Disco,
+  Drum and bass, Reggaeton and Bossa nova. Each has its own parts, such as the dub in Reggae, the montuno in Latin, the solos in
+  Jazz and Rock, and the calm interludes in New age.
 - The new sections use your own tracks and sounds. A build-up in dance music has a drum roll that gets faster, your melody
   in shorter and shorter pieces, no bass, and a riser. Pop has a pre-chorus instead, and gets a new chorus if
   you only have a verse.
@@ -333,14 +334,14 @@ melody plays, when they are heard instead of the chords that are there.
 
 - **Sound** has a finger bass, slap bass, upright bass, pick bass, fretless bass, 808 bass and more, under Basses.
 - The list beside it is what the bass plays: long notes, pop, walking, funk, disco octaves, reggae, bossa nova,
-  minimal techno, progressive house, dubstep, dreamy, rock ballad and others.
+  minimal techno, progressive house, dubstep, dreamy, rock ballad, new age and others.
 - It follows the chords when they or the key are changed, and is silent in a bar without a chord.
 - While a bass is on, the chords leave out their own lowest note, so that the two do not blur.
 
 ## Drums
 
 - **Choose a template** has ready-made patterns, such as pop, rock, house, minimal techno, progressive house, dubstep,
-  dreamy, rock ballad, trap, bossa nova and reggaeton. 3/4 and 6/8
+  dreamy, rock ballad, new age, trap, bossa nova and reggaeton. 3/4 and 6/8
   have templates of their own. When your tempo is unusual for the template, a message offers the usual one.
 - **Inspire drums** makes random drums for four bars, with a fill at the end, and plays them. Where the melody
   has notes, the kick is more likely. Press it again for others.
@@ -397,6 +398,7 @@ changes are heard in the notes that follow.
 
 Some that suit a genre:
 
+- **New age**: Breath pad, Felt piano, Singing bowl, Pan flute and Harp, with the kit Soft.
 - **Dreamy**: Shimmer pad, Dream pad, Dreamy guitar and Dream bells, with the kit Soft.
 - **Rock ballad**: Clean guitar for the arpeggio, Power guitar or Rock organ for the chords and Lead guitar for the melody,
   with the kit Arena.
