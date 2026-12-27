@@ -326,7 +326,9 @@ that folder.
   is right. Enter does the same. Each time the chord comes around you can do it again, and one Undo takes back one
   chord. The rhythm is as long as the section after that, as the chords may differ.
 - **Chords of stabs** shows every bar of the section, with the chord on each stab. Press a stab to choose it, and then one of the
-  chords below it, or another kind such as **7** or **sus4**. Only that stab changes, and it turns green. The button marked
+  chords below it, or another kind such as **7** or **sus4**. Only that stab changes, and it turns green. **Higher chord ↑** and
+  **Lower chord ↓** move it to the next chord of the key, and all its notes go that way. **Same chord ↑** and **↓** keep the chord
+  and place its notes higher or lower. The button marked
   **under the grid** gives it the usual chord back. Arpeggios and basses do not follow the chord of a single stab. When you tap a
   chord anew with **Update stabs**, its stabs have the chord under the grid again.
 - **Record all anew** plays one bar of clicks and then the music. Tap a whole new rhythm on **Tap here**, or with Enter or a letter key, and hold
@@ -444,6 +446,9 @@ The sounds are saved in the project and are in the MP3. A MIDI file has only the
 | Enter | Update stabs, when Edit stabs is open and the music plays |
 | Enter, on a square of the stabs | Put a stab there or remove it |
 | Shift + left or right, on a stab | Change its length |
+| Up and down, with a stab chosen in Chords of stabs | The next higher or lower chord |
+| Shift + up and down, with a stab chosen | The same chord higher or lower |
+| Left and right, with a stab chosen | Choose the stab before or after |
 | 1 to 7 | Play the chord pads, when they are open |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 | M | Metronome on or off |
