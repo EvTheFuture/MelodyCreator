@@ -851,6 +851,16 @@ input[type="range"] {
     box-shadow: 0 1px 0 var(--line-strong);
 }
 
+/* The size of the squares, in the corner over the names. It fills it, as there is not much room */
+#step {
+    width: calc(100% - 7px);
+    height: calc(var(--ruler) - 4px);
+    min-height: 0;
+    margin: 2px 3px;
+    padding: 0 2px;
+    font-size: 13px;
+}
+
 /* Scrolls sideways together with the grid */
 #rulerView {
     grid-column: 2;
@@ -1191,7 +1201,7 @@ input[type="range"] {
 @media (pointer: coarse) {
     :root {
         --row: 32px;
-        --ruler: 32px;
+        --ruler: 40px;
         --chords: 48px;
     }
 
@@ -1229,6 +1239,17 @@ input[type="range"] {
 
     #synthParts label {
         min-height: 44px;
+    }
+
+    #rulerLine #step {
+        min-height: 0;
+        width: calc(100% - 4px);
+        margin: 2px;
+        padding: 0 13px 0 4px;
+        background-position: right 1px center;
+        background-size: 12px;
+        font-size: 16px;
+        text-overflow: clip;
     }
 
     #ruler button {
@@ -1283,7 +1304,7 @@ input[type="range"] {
 /* Without a mouse there is hardly a keyboard, so its letters are left out */
 @media (hover: none) and (pointer: coarse) {
     :root {
-        --names: 56px;
+        --names: 60px;
     }
 
     #board.drums {
@@ -1994,15 +2015,6 @@ input[type="range"] {
         </div>
 
         <div class="line" id="more" hidden>
-            <div class="group" title="The shortest note a square stands for">
-                <label for="step">Squares</label>
-                <select class="field" id="step">
-                    <option value="2">Eighths</option>
-                    <option value="1">Sixteenths</option>
-                    <option value="0.5">Thirty-seconds</option>
-                    <option value="0.25">Sixty-fourths</option>
-                </select>
-            </div>
             <div class="group">
                 <span>Octave</span>
                 <button class="btn" id="lower" title="All notes on the grid an octave down">Lower</button>
@@ -2111,6 +2123,12 @@ input[type="range"] {
 
         <div id="board">
             <div id="rulerLine">
+                <select class="field" id="step" aria-label="Squares, the note that each stands for" title="How short a note each square is">
+                    <option value="2">1/8</option>
+                    <option value="1">1/16</option>
+                    <option value="0.5">1/32</option>
+                    <option value="0.25">1/64</option>
+                </select>
                 <div id="rulerView">
                     <div id="ruler" title="Click to play from here, or press long to play only that bar"></div>
                 </div>
@@ -12168,7 +12186,15 @@ $("title").onkeydown = e => {
 
 $("root").onchange = () => change({root: Number($("root").value)});
 $("scale").onchange = () => change({scale: $("scale").value});
-$("step").onchange = () => change({step: Number($("step").value)});
+
+// The place in the music that is seen stays, though the squares get another width
+$("step").onchange = () => {
+    const view = $("scroll");
+    const seen = view.scrollLeft / tickWidth();
+    change({step: Number($("step").value)});
+    view.scrollLeft = seen * tickWidth();
+};
+
 $("lower").onclick = () => change(trackParts({octave: octaveOf() - 1}));
 $("higher").onclick = () => change(trackParts({octave: octaveOf() + 1}));
 $("clear").onclick = () => gridTrack() === "drums" ? $("clearDrums").click() : changeNotes([]);
@@ -12400,7 +12426,7 @@ function refine() {
 
     if (!made) {
         toast("Found nothing more to refine " + (only === null ? "here" : "in bar " + (only + 1))
-            + ". Try a genre, or smaller Squares under More.");
+            + ". Try a genre, or smaller squares, in the corner of the grid.");
         return;
     }
 

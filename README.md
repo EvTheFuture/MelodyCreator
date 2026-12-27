@@ -55,8 +55,9 @@ network you trust, and never open the port to the internet.
 - Changing the key moves the melody along and keeps its shape.
 - Click the line with the bar numbers to play from there. The arrow beside a number plays only that bar, and so does a
   long press on the line. The number and the arrow stay in sight while you scroll in the bar.
-- **More** has the octave, Clear all notes and **Squares**, how short a note a square is: eighths, sixteenths,
-  thirty-seconds or sixty-fourths. The drums have all but eighths.
+- The list in the corner of the grid, beside the bar number and its arrow, is how short a note a square is: 1/8, 1/16, 1/32 or
+  1/64. The drums have all but 1/8.
+- **More** has the octave and Clear all notes.
 - Every change is saved by itself.
 - To try another version of a song, hold the mouse over it in the list and press the two squares, **Duplicate**. The copy has
   every section, track, sound and setting, and a project folder of its own. The steps for Undo and the exported files are not copied.
@@ -223,7 +224,7 @@ melodic but keeps its feel, whether you drew it, hummed it or got it from Inspir
 - Press it again for another way. It always begins from your own notes, so they are not lost bit by bit. Another bar
   goes on from the melody as it is, so you can refine one bar after the other. When you
   change a note yourself, it begins from the melody as it is then. **Undo** goes back.
-- The notes it adds are never shorter than a square, so sixteenths as **Squares** under **More** give it more to work with.
+- The notes it adds are never shorter than a square, so 1/16 in the corner of the grid gives it more to work with.
 
 ## Project folders
 
@@ -266,7 +267,7 @@ Chords are recorded at the same time, from the chord pads below.
 - To hear the music while you hum, choose it as **Hum to** under **More**, and use headphones, or the microphone hears the
   music too. You then hum in the key you hear, and each note goes to the nearest one.
 - The octave is moved so that the notes are on the grid, so a low voice can hum a high melody, and the other way round.
-- The notes are placed on the squares of the grid. For a fast melody, choose Sixteenths as **Squares** under **More**. A finer
+- The notes are placed on the squares of the grid. For a fast melody, choose 1/16 in the corner of the grid. A finer
   **Quantize** gives shorter notes too, down to thirty-seconds, and with Quantize off they keep your own timing.
 - To have the same note twice, hum "da da" or leave a small gap between them. One note at a time can be hummed.
 - The new notes take the place of those that were there, from the first to the last one you hummed. One Undo takes them back.
@@ -345,7 +346,7 @@ melody plays, when they are heard instead of the chords that are there.
   has notes, the kick is more likely. Press it again for others.
 - **Edit drums** puts them on the grid, and so do the **Drums** button above it and a press on their lane. Press a square for
   a hit, again for a soft one, and once more to remove it. With a mouse, drag a hit to move it, or drag over empty squares
-  to fill them. For fast rolls, choose thirty-seconds or sixty-fourths as Squares under **More**.
+  to fill them. For fast rolls, choose 1/32 or 1/64 in the corner of the grid.
 - The pattern is 1, 2, 4, 8 or 16 bars long and is repeated through the section. The repeats are seen a little weaker, and a change in
   one of them is made in all. For drums that differ from bar to bar, choose a longer pattern above the grid.
 - **Record** with the drums on the grid lets you play them with the letters beside their names, or by pressing the names.
