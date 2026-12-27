@@ -2614,6 +2614,8 @@ const BAR_PARTS = {"4/4": [8, 8], "3/4": [8, 4], "6/8": [6, 6]};
 // same: how welcome the same note again is, between: how welcome notes outside
 // the chord are, five: mostly the five notes of the pentatonic scale
 // high: how many rows higher or lower than others it lies
+// pair: how often a note that stands out has another one of the chord below it, from 0 to 1
+// ring: how often a note is held while the melody goes on above it, from 0 to 1
 // orders: which of its two bars comes when. With four, the phrase does not end
 // in a long note but keeps going
 const ANY_STYLE = {
@@ -2624,98 +2626,100 @@ const ANY_STYLE = {
     between: 1,
     five: false,
     high: 0,
+    pair: 0.35,
+    ring: 0.3,
     orders: [[0, 1, 0], [0, 0, 1], [0, 1, 1]],
 };
 const MELODY_STYLES = {
-    "Pop": {moves: [-1, -1, 0, 0, 0, 1, 1], same: 1.4, orders: [[0, 0, 1], [0, 1, 0]], bars: {
+    "Pop": {moves: [-1, -1, 0, 0, 0, 1, 1], same: 1.4, pair: 0.35, ring: 0.2, orders: [[0, 0, 1], [0, 1, 0]], bars: {
         "4/4": [[2, 2, 2, 2, 4, 4], [4, 2, 2, 2, 2, 4], [-2, 2, 2, 2, 2, 2, 4], [6, 2, 4, 4], [2, 2, 4, 2, 2, 4], [2, 4, 2, 4, 4]],
         "3/4": [[2, 2, 4, 4], [4, 2, 2, 2, 2], [-2, 2, 2, 2, 4], [6, 2, 4]],
         "6/8": [[2, 2, 2, 4, 2], [4, 2, 2, 2, 2], [-2, 2, 2, 6], [4, 2, 4, 2]]}},
-    "Ballad": {moves: [-1, -1, 0, 1, 1, 2], near: 0.5, bars: {
+    "Ballad": {moves: [-1, -1, 0, 1, 1, 2], near: 0.5, pair: 0.45, ring: 0.45, bars: {
         "4/4": [[8, 4, 4], [6, 2, 8], [12, 4], [4, 4, 8], [8, 6, 2], [-4, 4, 8]],
         "3/4": [[8, 4], [4, 8], [6, 2, 4], [12], [-4, 4, 4]],
         "6/8": [[6, 4, 2], [10, 2], [4, 2, 6], [6, 6]]}},
-    "Rock": {moves: [-2, -1, 0, 0, 1, 2], five: true, same: 1.2, orders: [[0, 0, 1], [0, 1, 0]], bars: {
+    "Rock": {moves: [-2, -1, 0, 0, 1, 2], five: true, same: 1.2, pair: 0.4, ring: 0.1, orders: [[0, 0, 1], [0, 1, 0]], bars: {
         "4/4": [[4, 2, 2, 4, 4], [2, 2, 2, 2, -2, 2, 4], [2, 4, 2, 2, 2, 4], [4, 4, 2, 2, -4], [2, 2, 4, 2, 4, 2]],
         "3/4": [[4, 2, 2, 4], [2, 2, 2, 2, -4], [2, 4, 2, 4], [2, 2, 4, 2, 2]],
         "6/8": [[2, 2, 2, 4, 2], [4, 2, 2, 2, -2], [2, 4, 4, 2], [2, 2, 2, 6]]}},
-    "Soul": {fine: true, five: true, moves: [-2, -1, -1, -1, 1, 2, 3], high: 1, bars: {
+    "Soul": {fine: true, five: true, moves: [-2, -1, -1, -1, 1, 2, 3], high: 1, pair: 0.45, ring: 0.2, bars: {
         "4/4": [[6, 1, 1, 4, -4], [3, 1, 4, 2, 2, 4], [-2, 1, 1, 4, 3, 1, 4], [-4, 2, 2, 3, 1, 4], [8, 2, 1, 1, 4]],
         "3/4": [[6, 1, 1, 4], [3, 1, 4, -2, 2], [-2, 1, 1, 4, 4], [2, 2, 3, 1, 4]],
         "6/8": [[4, 1, 1, 6], [3, 1, 2, 4, 2], [-2, 2, 2, 4, 1, 1], [6, 2, 2, 2]]}},
-    "Blues": {five: true, moves: [-2, -1, -1, -1, 0, 1, 2], orders: [[0, 0, 1], [0, 1, 0]], bars: {
+    "Blues": {five: true, moves: [-2, -1, -1, -1, 0, 1, 2], pair: 0.4, ring: 0.15, orders: [[0, 0, 1], [0, 1, 0]], bars: {
         "4/4": [[-2, 2, 2, 2, 8], [2, 2, 4, 4, -4], [4, 2, 6, -4], [-4, 2, 2, 4, 4], [2, 4, 2, 4, -4]],
         "3/4": [[-2, 2, 4, 4], [2, 2, 4, -4], [4, 2, 6], [2, 4, 2, -4]],
         "6/8": [[4, 2, 4, -2], [-4, 2, 4, 2], [4, 2, 6], [2, 2, 2, 4, -2]]}},
-    "Jazz": {moves: [-3, -2, -1, -1, 1, 1, 2, 3], near: 0.15, far: 7, same: 0.1, between: 1.5, orders: [[0, 1, 1], [0, 1, 0]], bars: {
+    "Jazz": {moves: [-3, -2, -1, -1, 1, 1, 2, 3], near: 0.15, far: 7, same: 0.1, between: 1.5, pair: 0.35, ring: 0.2, orders: [[0, 1, 1], [0, 1, 0]], bars: {
         "4/4": [[2, 2, 2, 2, 2, 2, 2, 2], [-2, 2, 2, 2, 2, 2, 4], [6, 2, -2, 2, 4], [2, 4, 4, 2, -4], [-4, 2, 2, 2, 4, 2], [2, 2, 2, 4, 2, 2, 2]],
         "3/4": [[2, 2, 2, 2, 2, 2], [-2, 2, 2, 2, 4], [6, 2, -2, 2], [2, 4, 4, 2]],
         "6/8": [[2, 2, 2, 2, 2, 2], [-2, 2, 2, 4, 2], [4, 2, -2, 2, 2], [2, 4, 2, 4]]}},
-    "Funk": {fine: true, five: true, moves: [-2, -1, 0, 0, 0, 1, 2], same: 1.5, orders: [[0, 1, 0, 1], [0, 0, 0, 1]], bars: {
+    "Funk": {fine: true, five: true, moves: [-2, -1, 0, 0, 0, 1, 2], same: 1.5, pair: 0.35, ring: 0, orders: [[0, 1, 0, 1], [0, 0, 0, 1]], bars: {
         "4/4": [[2, 1, -1, 2, 1, 1, -2, 2, 2, -2], [1, -1, 1, 2, 1, -2, 1, 1, 2, -4], [3, 3, -2, 1, 1, 2, -2, 2], [-2, 1, 1, 2, -2, 3, 1, 2, -2]],
         "3/4": [[2, 1, -1, 2, 1, 1, 2, -2], [3, 3, -2, 1, 1, 2], [-2, 1, 1, 2, -2, 2, 2]],
         "6/8": [[2, 1, 1, 2, -2, 2, 2], [1, 1, -1, 1, 2, 2, 1, 1, -2], [3, 1, 2, -2, 2, 2]]}},
-    "Hip hop": {fine: true, five: true, moves: [-1, 0, 0, 0, 0, 1], same: 2, high: -1, orders: [[0, 0, 1], [0, 1, 0]], bars: {
+    "Hip hop": {fine: true, five: true, moves: [-1, 0, 0, 0, 0, 1], same: 2, high: -1, pair: 0.2, ring: 0.1, orders: [[0, 0, 1], [0, 1, 0]], bars: {
         "4/4": [[2, 1, 1, 2, 2, 2, 1, 1, 4], [-2, 1, 1, 2, 2, 1, 1, 2, 4], [2, 2, 1, 1, 2, 3, 1, 4], [3, 1, 2, 2, -2, 2, 2, 2]],
         "3/4": [[2, 1, 1, 2, 2, 4], [-2, 1, 1, 2, 2, 2, 2], [3, 1, 2, 1, 1, 4]],
         "6/8": [[2, 1, 1, 2, 2, 2, 2], [-2, 1, 1, 2, 4, 2], [3, 1, 2, 2, 1, 1, 2]]}},
-    "Trap": {fine: true, moves: [-2, -1, 0, 0, 1, 2], same: 1.5, high: 1, orders: [[0, 0, 0, 1], [0, 1, 0, 1]], bars: {
+    "Trap": {fine: true, moves: [-2, -1, 0, 0, 1, 2], same: 1.5, high: 1, pair: 0.2, ring: 0.25, orders: [[0, 0, 0, 1], [0, 1, 0, 1]], bars: {
         "4/4": [[3, 3, 2, 3, 3, 2], [3, 3, 2, 1, 1, 1, 1, 4], [6, 2, 3, 3, 2], [-2, 1, 1, 4, 3, 3, 2], [3, 3, 3, 3, 4]],
         "3/4": [[3, 3, 2, 4], [3, 3, 3, 3], [1, 1, 1, 1, 4, 4], [6, 3, 3]],
         "6/8": [[3, 3, 3, 3], [3, 3, 2, 2, 2], [6, 1, 1, 1, 1, 2], [4, 2, 3, 3]]}},
-    "Lo-fi": {five: true, moves: [-2, -1, -1, 0, 1, 2], orders: [[0, 0, 1], [0, 1, 0]], bars: {
+    "Lo-fi": {five: true, moves: [-2, -1, -1, 0, 1, 2], pair: 0.4, ring: 0.4, orders: [[0, 0, 1], [0, 1, 0]], bars: {
         "4/4": [[-2, 2, 4, 2, 6], [6, 4, 2, -4], [2, 2, 4, 8], [-4, 2, 2, 6, 2], [4, 6, -2, 4]],
         "3/4": [[-2, 2, 2, 6], [6, 2, -4], [2, 2, 8], [4, 6, -2]],
         "6/8": [[-2, 2, 2, 6], [4, 2, 4, -2], [2, 4, 6], [6, 4, -2]]}},
-    "House": {fine: true, moves: [-4, -2, -2, 0, 2, 2, 4], near: 0.12, far: 7, between: 0.3, orders: [[0, 0, 0, 1], [0, 1, 0, 1]], bars: {
+    "House": {fine: true, moves: [-4, -2, -2, 0, 2, 2, 4], near: 0.12, far: 7, between: 0.3, pair: 0.5, ring: 0.1, orders: [[0, 0, 0, 1], [0, 1, 0, 1]], bars: {
         "4/4": [[3, 3, 3, 3, 4], [3, 3, 2, 3, 3, 2], [-2, 2, 2, 2, -2, 2, 2, 2], [3, 3, 4, 2, 4], [2, 1, 3, 2, 3, 3, 2]],
         "3/4": [[3, 3, 3, 3], [3, 3, 2, 4], [-2, 2, 2, 2, 2, 2], [2, 1, 3, 2, 4]],
         "6/8": [[3, 3, 3, 3], [2, 2, 2, 3, 3], [-2, 2, 2, -2, 2, 2], [4, 2, 3, 3]]}},
-    "Minimal techno": {fine: true, five: true, moves: [-1, 0, 0, 0, 0, 0, 1], near: 0.6, same: 2.5, between: 0.3, orders: [[0, 0, 0, 1], [0, 1, 0, 1]], bars: {
+    "Minimal techno": {fine: true, five: true, moves: [-1, 0, 0, 0, 0, 0, 1], near: 0.6, same: 2.5, between: 0.3, pair: 0.15, ring: 0, orders: [[0, 0, 0, 1], [0, 1, 0, 1]], bars: {
         "4/4": [[3, -3, 2, -2, 1, -5], [-2, 1, -3, 2, -2, 1, -1, 2, -2], [1, -2, 1, -2, 2, -2, 1, -2, 1, -2], [-4, 2, -1, 1, -4, 2, -2]],
         "3/4": [[3, -3, 2, -4], [-2, 1, -3, 2, -2, 2], [1, -2, 1, -2, 2, -2, 1, -1]],
         "6/8": [[3, -3, 2, -4], [-2, 1, -3, 1, -3, 2], [1, -2, 1, -2, 1, -2, 1, -2]]}},
-    "Progressive house": {fine: true, moves: [-2, -1, -1, 0, 1, 2, 4], near: 0.25, far: 7, same: 0.6, between: 0.6, high: 1, orders: [[0, 1, 0, 1], [0, 0, 0, 1]], bars: {
+    "Progressive house": {fine: true, moves: [-2, -1, -1, 0, 1, 2, 4], near: 0.25, far: 7, same: 0.6, between: 0.6, high: 1, pair: 0.35, ring: 0.4, orders: [[0, 1, 0, 1], [0, 0, 0, 1]], bars: {
         "4/4": [[3, 3, 3, 3, 2, 2], [6, 6, 4], [3, 3, 6, 4], [6, 2, 3, 3, 2], [2, 4, 2, 3, 3, 2]],
         "3/4": [[6, 6], [3, 3, 6], [3, 3, 2, 2, 2], [6, 3, 3]],
         "6/8": [[6, 6], [3, 3, 6], [4, 2, 3, 3], [6, 2, 2, 2]]}},
-    "Dubstep": {fine: true, five: true, moves: [-3, -1, 0, 0, 1, 3], near: 0.2, same: 1.2, between: 0.4, orders: [[0, 1, 0, 1], [0, 0, 0, 1]], bars: {
+    "Dubstep": {fine: true, five: true, moves: [-3, -1, 0, 0, 1, 3], near: 0.2, same: 1.2, between: 0.4, pair: 0.3, ring: 0.1, orders: [[0, 1, 0, 1], [0, 0, 0, 1]], bars: {
         "4/4": [[6, -2, 3, 3, 2], [3, 3, 2, -4, 2, 2], [2, 1, 1, 4, -2, 2, 4], [8, -4, 1, 1, 2], [4, 4, 3, 3, 2]],
         "3/4": [[6, -2, 2, 2], [3, 3, 2, -2, 2], [8, 1, 1, 2], [4, 3, 3, 2]],
         "6/8": [[6, 3, 3], [3, 3, -2, 2, 2], [4, 2, -2, 1, 1, 2], [6, 2, 2, 2]]}},
-    "Dreamy": {five: true, moves: [-2, -1, -1, 0, 1, 2, 3], same: 0.8, between: 0.5, high: 1, bars: {
+    "Dreamy": {five: true, moves: [-2, -1, -1, 0, 1, 2, 3], same: 0.8, between: 0.5, high: 1, pair: 0.4, ring: 0.7, bars: {
         "4/4": [[6, 2, 8], [-2, 6, 8], [4, 8, -4], [8, 2, 2, 4], [6, 6, 4]],
         "3/4": [[6, 6], [-2, 4, 6], [8, 2, 2], [4, 8]],
         "6/8": [[6, 4, 2], [-2, 4, 6], [10, 2], [4, 2, 6]]}},
-    "Rock ballad": {five: true, moves: [-2, -1, -1, 0, 1, 1, 3], near: 0.4, same: 0.8, high: 1, bars: {
+    "Rock ballad": {five: true, moves: [-2, -1, -1, 0, 1, 1, 3], near: 0.4, same: 0.8, high: 1, pair: 0.45, ring: 0.4, bars: {
         "4/4": [[4, 4, 2, 2, 4], [6, 2, 8], [-2, 2, 2, 2, 8], [2, 2, 4, 6, 2], [-4, 4, 2, 2, 4], [8, 4, 2, 2]],
         "3/4": [[4, 2, 2, 4], [6, 2, 4], [-2, 2, 2, 2, 4], [8, 2, 2]],
         "6/8": [[4, 2, 6], [2, 2, 2, 4, 2], [-2, 2, 2, 6], [6, 4, 2]]}},
-    "Reggae": {moves: [-1, -1, 0, 0, 1, 2], same: 1.2, orders: [[0, 0, 1], [0, 1, 0]], bars: {
+    "Reggae": {moves: [-1, -1, 0, 0, 1, 2], same: 1.2, pair: 0.4, ring: 0.05, orders: [[0, 0, 1], [0, 1, 0]], bars: {
         "4/4": [[-2, 2, 4, -2, 2, 4], [-2, 2, 2, 2, 4, -4], [4, -2, 2, 4, 4], [-4, 2, 2, 4, -2, 2]],
         "3/4": [[-2, 2, 4, 4], [-2, 2, -2, 2, 4], [4, -2, 2, 4]],
         "6/8": [[-2, 2, 2, 4, 2], [-2, 4, -2, 4], [4, 2, -2, 2, 2]]}},
-    "Latin": {fine: true, moves: [-2, -1, -1, 0, 1, 1, 2], orders: [[0, 0, 1], [0, 1, 0]], bars: {
+    "Latin": {fine: true, moves: [-2, -1, -1, 0, 1, 1, 2], pair: 0.5, ring: 0.1, orders: [[0, 0, 1], [0, 1, 0]], bars: {
         "4/4": [[3, 3, 4, 3, 3], [3, 3, 2, 4, 4], [-2, 2, 3, 3, 2, 4], [3, 1, 4, 3, 3, 2], [3, 3, 2, 2, 2, 4]],
         "3/4": [[3, 3, 2, 4], [3, 3, 2, 2, 2], [-2, 2, 3, 3, 2], [3, 1, 4, 4]],
         "6/8": [[2, 4, 4, 2], [3, 3, 2, 2, 2], [2, 2, 2, 4, 2], [-2, 4, 4, 2]]}},
-    "Folk": {moves: [-1, -1, -1, 1, 1, 1, 2], near: 0.5, same: 0.7, between: 1.5, bars: {
+    "Folk": {moves: [-1, -1, -1, 1, 1, 1, 2], near: 0.5, same: 0.7, between: 1.5, pair: 0.45, ring: 0.25, bars: {
         "4/4": [[4, 2, 2, 4, 4], [4, 4, 2, 2, 4], [2, 2, 2, 2, 4, 4], [6, 2, 4, 4], [4, 4, 8]],
         "3/4": [[4, 2, 2, 4], [4, 4, 4], [8, 4], [6, 2, 4], [2, 2, 4, 4]],
         "6/8": [[4, 2, 4, 2], [2, 2, 2, 4, 2], [4, 2, 2, 2, 2], [4, 2, 6]]}},
-    "Classical": {moves: [-2, -1, -1, 1, 1, 2], near: 0.25, far: 7, same: 0.2, between: 1.5, bars: {
+    "Classical": {moves: [-2, -1, -1, 1, 1, 2], near: 0.25, far: 7, same: 0.2, between: 1.5, pair: 0.4, ring: 0.25, bars: {
         "4/4": [[4, 4, 2, 2, 2, 2], [8, 2, 2, 2, 2], [2, 2, 2, 2, 4, 4], [6, 2, 2, 2, 4], [4, 2, 2, 4, 2, 2]],
         "3/4": [[4, 2, 2, 2, 2], [6, 2, 4], [2, 2, 2, 2, 2, 2], [4, 4, 4], [8, 2, 2]],
         "6/8": [[2, 2, 2, 2, 2, 2], [4, 2, 2, 2, 2], [6, 2, 2, 2], [4, 2, 4, 2]]}},
-    "Cinematic": {moves: [-2, -1, 1, 2, 3, 4], near: 0.1, far: 7, same: 0.3, between: 0.4, high: 1, bars: {
+    "Cinematic": {moves: [-2, -1, 1, 2, 3, 4], near: 0.1, far: 7, same: 0.3, between: 0.4, high: 1, pair: 0.45, ring: 0.6, bars: {
         "4/4": [[8, 8], [12, 4], [6, 2, 8], [4, 12], [4, 4, 8]],
         "3/4": [[12], [8, 4], [4, 8], [6, 2, 4]],
         "6/8": [[6, 6], [4, 2, 6], [12], [10, 2]]}},
-    "Ambient": {five: true, moves: [-3, -1, 0, 1, 3], near: 0.15, far: 7, between: 0.3, high: 1, bars: {
+    "Ambient": {five: true, moves: [-3, -1, 0, 1, 3], near: 0.15, far: 7, between: 0.3, high: 1, pair: 0.5, ring: 0.8, bars: {
         "4/4": [[16], [12, -4], [8, 8], [-4, 12], [-8, 8]],
         "3/4": [[12], [8, -4], [-4, 8]],
         "6/8": [[12], [-6, 6], [10, -2]]}},
-    "New age": {five: true, moves: [-2, -1, 1, 1, 2, 2], far: 6, same: 0.3, between: 0.7, high: 1, bars: {
+    "New age": {five: true, moves: [-2, -1, 1, 1, 2, 2], far: 6, same: 0.3, between: 0.7, high: 1, pair: 0.5, ring: 0.8, bars: {
         "4/4": [[2, 2, 4, 8], [4, 2, 2, 8], [12, -4], [2, 2, 2, 2, 8], [-4, 4, 8], [6, 2, 4, 4]],
         "3/4": [[2, 2, 8], [4, 8], [2, 2, 2, 2, 4], [12], [6, 2, 4]],
         "6/8": [[2, 2, 2, 6], [4, 2, 6], [12], [6, 2, 4]]}},
@@ -4482,7 +4486,89 @@ function inspiredNotes(chords, m = melody) {
         });
     }
 
-    return [...notesOf(melodyTrack(m), m), ...notes].sort((a, b) => a.s - b.s);
+    // By chance a melody with few rhythms can have nearly nothing that overlaps. Then try again,
+    // but not in a style that is mostly without
+    const wanted = style.pair < 0.2 ? 0 : notes.length * (style.pair + style.ring) / 4;
+    const long = list => list.reduce((sum, n) => sum + n.l, 0);
+    let voiced = withVoices(notes, chordAt, m);
+
+    for (let tries = 0; tries < 10 && voiced.length - notes.length < wanted / 2 && long(voiced) < long(notes) * 1.25; tries++) {
+        voiced = withVoices(notes, chordAt, m);
+    }
+
+    return [...notesOf(melodyTrack(m), m), ...voiced].sort(byPlace);
+}
+
+// The most notes of a random melody that sound at the same time
+const MOST_VOICES = 3;
+
+// A melody with notes that overlap, as often as its style has them. Some that stand out get another
+// note of the chord below, and some are held while the melody goes on above them. The melody
+// is still the highest. Bars with the same rhythm get it in the same places. Notes that "may"
+// is not true for are left alone
+function withVoices(notes, chordAt, m, may = () => true) {
+    const {bar} = METERS[m.meter];
+    const {pair, ring, ...style} = styleOf(m);
+    const spare = spareSteps(style, m);
+    const fits = (row, n) => [n.s, n.s + n.l - 0.5].every(tick => chordAt(tick) !== null && inChord(row, chordAt(tick), m));
+    const barOfNote = n => Math.floor(n.s / bar);
+    const rhythms = new Map();
+    const luck = new Map();
+
+    for (const n of notes) {
+        rhythms.set(barOfNote(n), (rhythms.get(barOfNote(n)) ?? "") + " " + quantized(n.s % bar, 1));
+    }
+
+    // The same number each time for the same place in the same rhythm
+    const chance = (what, n) => {
+        const key = [what, quantized(n.s % bar, 1), rhythms.get(barOfNote(n))].join();
+        luck.set(key, luck.get(key) ?? Math.random());
+        return luck.get(key);
+    };
+
+    const line = notes.map((n, i) => {
+
+        if (!may(n) || chance("ring", n) >= ring || !fits(n.d, n)) {
+            return n;
+        }
+
+        // Held to the end of the bar at most, and not into another chord, a lower note or one that
+        // is so near that the two would rub
+        const end = (barOfNote(n) + 1) * bar;
+        let l = n.l;
+
+        for (const next of notes.slice(i + 1, i + MOST_VOICES)) {
+
+            if (next.s >= end || next.s > n.s + l || next.d < n.d + 2 || !fits(n.d, next)) {
+                break;
+            }
+
+            l = Math.max(l, Math.min(next.s + next.l, end) - n.s);
+        }
+
+        return {...n, l};
+    });
+    const under = [];
+
+    line.forEach((n, i) => {
+        const strong = isOnBeat(n.s, m) || notes[i].l > 2;
+        const sounding = [...line.slice(0, i), ...under].filter(o => o.s < n.s + notes[i].l && o.s + o.l > n.s);
+
+        if (!may(n) || !strong || chance("pair", n) >= pair || sounding.length > MOST_VOICES - 2) {
+            return;
+        }
+
+        // A third or a sixth if there is one, and otherwise a fourth or a fifth
+        const own = {...n, l: notes[i].l};
+        const row = [2, 5, 3, 4].map(below => n.d - below).find(row => isMelodyRow(row) && fits(row, own) && !spare.includes(row % 7)
+            && sounding.every(o => Math.abs(o.d - row) > 1));
+
+        if (row !== undefined) {
+            under.push({d: row, s: own.s, l: own.l});
+        }
+    });
+
+    return [...line, ...under].sort(byPlace);
 }
 
 // The chords that a melody is refined to. Without any, those that suit it best
@@ -4501,7 +4587,8 @@ function refinedNotes(m = melody, {only = null, style = ""} = {}) {
     const all = notesOf(melodyTrack(m), m);
     const end = totalTicks(m);
     const heard = heardNotes(m).sort(byPlace);
-    const old = topLine(heard);
+    const top = topLine(heard);
+    const old = oneByOne(top);
     const {chords, given} = refineChords(m);
     const {bar} = METERS[m.meter];
     const may = n => only === null || Math.floor(n.s / bar) === only;
@@ -4512,7 +4599,13 @@ function refinedNotes(m = melody, {only = null, style = ""} = {}) {
     notes = style ? withStyle(notes, chords, only, styled) : notes;
     notes = withFewerClashes(notes, chords, may, style ? spareSteps(styleOf(styled), m) : [], m);
     notes = withHomeEnding(notes, chords, given, may, m);
-    notes = style ? notes : withOrnaments(notes, chords, only, m);
+
+    // Those under the melody. One that begins and ends with a note of the melody goes along with it
+    const under = heard.filter(n => !top.includes(n));
+    const partner = n => top.findIndex(o => o.s === n.s && o.l === n.l);
+    const isFree = n => !under.some(o => o.s < n.s + n.l && n.s < o.s + o.l);
+    notes = style ? withVoices(notes, chordFinder(chords, m), styled, n => may(n) && isFree(n))
+        : withOrnaments(notes, chords, only, m, isFree);
 
     // The end of a note that goes on past the melody is kept, though it is silent
     const last = notes.at(-1);
@@ -4522,34 +4615,42 @@ function refinedNotes(m = melody, {only = null, style = ""} = {}) {
         last.l += over;
     }
 
+    // A note that was held while the melody went on still is, up to where its row is needed
+    notes = notes.map(n => n.was === undefined || n.l !== old[n.was].l || top[n.was].l <= n.l ? n
+        : {...n, l: Math.max(n.l, Math.min(top[n.was].l, ...notes.filter(o => o.d === n.d && o.s > n.s).map(o => o.s - n.s)))});
+
     const kept = notes.filter(n => n.was !== undefined);
 
     // Notes under the melody stay, but not where the melody has the same note now
-    const under = heard.filter(n => !old.includes(n));
-    const still = under.filter(n => !notes.some(o => o.d === n.d && o.s < n.s + n.l && n.s < o.s + o.l));
+    const still = under.flatMap(n => {
+        const leader = partner(n);
+        const now = kept.find(o => o.was === leader);
+        return leader < 0 ? [n] : now ? [{d: n.d, s: now.s, l: now.l}] : [];
+    }).filter(n => !notes.some(o => o.d === n.d && o.s < n.s + n.l && n.s < o.s + o.l));
 
     return {
-        notes: [...notes.map(({d, s, l}) => ({d, s, l})), ...still, ...all.filter(n => n.s >= end)].sort(byPlace),
+        // Those of the melody last, as what is on the same row gives way to them
+        notes: [...[...still, ...notes].map(({d, s, l}) => ({d, s, l})).reduce((all, n) => withTrackNote(all, n), []),
+            ...all.filter(n => n.s >= end)].sort(byPlace),
         added: notes.length - kept.length,
         removed: old.length - kept.length + under.length - still.length,
         moved: kept.filter(n => n.d !== old[n.was].d || Math.abs(n.s - old[n.was].s) >= 0.5).length,
     };
 }
 
-// The melody among notes that sound together: the highest ones. Two that only
-// overlap a little, as when they are played, are one after the other
+// The melody among notes that sound together: those with no higher one where they begin. A
+// note that is held while the melody goes on above it is part of it. Two that only overlap a
+// little, as when they are played, are one after the other
 function topLine(notes) {
-    const top = [];
+    return notes.filter(n => !notes.some(o => {
+        const late = Math.min(LATE_FINGER, n.l / 2, o.l / 2);
+        return o.d > n.d && o.s <= n.s + late && o.s + o.l > n.s + late;
+    }));
+}
 
-    for (const n of [...notes].sort((a, b) => b.d - a.d)) {
-        const covered = o => Math.min(n.s + n.l, o.s + o.l) - Math.max(n.s, o.s) > Math.min(n.l, o.l) / 2;
-
-        if (!top.some(covered)) {
-            top.push(n);
-        }
-    }
-
-    return notes.filter(n => top.includes(n));
+// The notes of a melody without what is held on into the next one
+function oneByOne(notes) {
+    return notes.map((n, i) => ({...n, l: Math.min(n.l, notes.slice(i + 1).find(o => o.s > n.s)?.s - n.s || Infinity)}));
 }
 
 // How the notes of a bar become those of another rhythm, with as little change as
@@ -4792,7 +4893,7 @@ function withHomeEnding(notes, chords, given, may, m) {
 
 // The small changes that could be made at a note: what takes the place of it, or of it
 // and the next one when "size" is 2, and how good an idea it is
-function ornamentsAt(notes, i, chordAt, m) {
+function ornamentsAt(notes, i, chordAt, m, isFree) {
     const {bar, beat} = METERS[m.meter];
     const [a, b] = [notes[i], notes[i + 1]];
     const rows = notes.map(n => n.d);
@@ -4825,6 +4926,14 @@ function ornamentsAt(notes, i, chordAt, m) {
             ways.push({kind, weight, size: 1, notes: [{...a, l}, {d, s, l: long}]});
         }
     };
+
+    // Another note of the chord below one that stands out, a third or a sixth away
+    const second = [2, 5].map(below => a.d - below).find(d => isMelodyRow(d)
+        && [a.s, a.s + a.l - 0.5].every(tick => chordAt(tick) !== null && inChord(d, chordAt(tick), m)));
+
+    if (second !== undefined && isOnBeat(a.s, m) && a.l >= 2 && isFree(a)) {
+        ways.push({kind: "pair", weight: 1.5, size: 1, notes: [a, {d: second, s: a.s, l: a.l}]});
+    }
 
     if (breath) {
         // After a rest, a note before the beat. The breath stays
@@ -4883,13 +4992,13 @@ function ornamentsAt(notes, i, chordAt, m) {
 
 // About one small change in each bar, and two where there are many notes. Bars with the same rhythm
 // are changed in the same places. A bar that is the only one always gets a change
-function withOrnaments(notes, chords, only, m) {
+function withOrnaments(notes, chords, only, m, isFree) {
     const {bar} = METERS[m.meter];
     const chordAt = chordFinder(chords, m);
 
     // Nothing outside of the only bar, also when a note goes on into the next one
     const inOnly = n => only === null || Math.floor(n.s / bar) === only;
-    const ways = notes.map((_, i) => ornamentsAt(notes, i, chordAt, m)
+    const ways = notes.map((_, i) => ornamentsAt(notes, i, chordAt, m, isFree)
         .filter(way => notes.slice(i, i + way.size).every(inOnly) && way.notes.every(inOnly)));
     const alike = new Map();
 

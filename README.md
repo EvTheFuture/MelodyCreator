@@ -201,6 +201,8 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 - It keeps the notes that are there and goes on after them, with their rhythm and shape. Press again for
   another way to go on, or choose **All new instead** in the message.
 - When the melody already goes on to the end, it asks whether to make it longer or replace it.
+- Notes may overlap: some have another note of the chord below them, and some are held while the melody goes on above. It
+  depends on the style. Ambient, New age and Dreamy let many notes ring, and Minimal techno has mostly one at a time.
 - The list beside **Inspire melody** is the **melody style**, the kind of melody it makes, such as Pop, Blues, Jazz, Trap or Ambient. Each has its own
   rhythms, for every beat, and its own way of moving. Choose one and press **Inspire me**: choosing does not
   change the notes. **Any melody style** can become anything.
@@ -217,7 +219,8 @@ melodic but keeps its feel, whether you drew it, hummed it or got it from Inspir
 - The second list is the **genre**. **Its own style** makes the small changes below. A genre, such as Jazz, House or Ballad,
   gives each bar a rhythm of that genre, the one that is near to its own. Your notes keep their order and pitch as far as they
   fit, so this changes more. Genres with short notes change the squares to sixteenths.
-- When notes sound together, the highest ones are the melody and the others are left alone.
+- When notes sound together, the highest ones are the melody. The others stay, and one that begins and ends with a note of
+  the melody follows it. Both ways of refining can also add notes that overlap.
 - In its own style, most notes stay where they are. It adds some between others, and takes away or joins some, about one change in each bar.
   Bars with the same rhythm are changed in the same way.
 - Long notes and notes on a beat that clash with the chord move one step. Without chords it goes by those that would suit
