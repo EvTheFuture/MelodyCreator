@@ -319,9 +319,13 @@ that folder.
   fourth. There are also House, Techno, Latin, Charleston, Backbeat and Off the beat stabs. The chords under the grid stay
   as they are. Put the Chords track on the grid to see the stabs and change them one by one.
 - **Edit stabs** opens the rhythm as squares, one for each sixteenth, to make **your own stabs**. Press a square for a stab, and drag
-  to the right to hold it longer. Press a stab again to remove it. The rhythm is 1, 2 or 4 bars long and is played again
+  to the right to hold it longer. Press a stab again to remove it. The rhythm is 1 to 16 bars long and is played again
   through the section, with whatever chords are there. It begins as the rhythm that is chosen, so you can also change a ready-made one.
-- **Record stabs** plays one bar of clicks and then the music. Tap the rhythm on **Tap here**, or with Enter or a letter key, and hold
+- **Update stabs** is one button to press while the music plays. The chord that is heard then sounds as long as you hold it, and gets your
+  presses as its stabs, in place of those it had. The chords where you press nothing keep theirs, so you can go on until each
+  is right. Enter does the same. Each time the chord comes around you can do it again, and one Undo takes back one
+  chord. The rhythm is as long as the section after that, as the chords may differ.
+- **Record all anew** plays one bar of clicks and then the music. Tap a whole new rhythm on **Tap here**, or with Enter or a letter key, and hold
   for a longer stab. The stabs land on the nearest sixteenth. Each time round you can add more. The recording takes the
   place of the old rhythm when you tap the first stab, and Undo brings that back.
 - **Pitch close** on the same track is where the pitch goes from chord to chord. **Pitch up** has each new chord a little
@@ -432,7 +436,8 @@ The sounds are saved in the project and are in the MP3. A MIDI file has only the
 | --- | --- |
 | Space | Play or stop |
 | A to J, Q to I | Play the notes of the key |
-| Enter, or a letter | Tap a stab, while stabs are recorded |
+| Enter, or a letter | Tap a stab, while a new rhythm is recorded |
+| Enter | Update stabs, when Edit stabs is open and the music plays |
 | Enter, on a square of the stabs | Put a stab there or remove it |
 | Shift + left or right, on a stab | Change its length |
 | 1 to 7 | Play the chord pads, when they are open |

@@ -791,6 +791,10 @@ input[type="range"] {
     font-size: 12px;
 }
 
+#stabRows.long button {
+    height: 28px;
+}
+
 /* A finger may still scroll the page up and down from here */
 #stabRows button {
     min-width: 0;
@@ -841,12 +845,14 @@ input[type="range"] {
 
 #stabTools {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
-    margin-top: 12px;
+    margin-top: 10px;
 }
 
 #stabPad {
+    display: grid;
+    place-content: center;
     min-height: 64px;
     background: var(--raised);
     border: 1px solid var(--line-strong);
@@ -857,6 +863,11 @@ input[type="range"] {
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
+}
+
+#stabPad span {
+    font-size: 13px;
+    font-weight: 400;
 }
 
 #stabPad.recording {
@@ -1279,7 +1290,9 @@ input[type="range"] {
     flex-wrap: wrap;
 }
 
+/* What is under a message can still be pressed */
 #toast {
+    pointer-events: none;
     position: fixed;
     left: 50%;
     bottom: 22px;
@@ -1296,6 +1309,7 @@ input[type="range"] {
 }
 
 #toast button {
+    pointer-events: auto;
     flex: none;
     white-space: nowrap;
     background: none;
@@ -2434,14 +2448,15 @@ input[type="range"] {
                 <h2 id="stabTitle"></h2>
                 <select class="field" id="stabBars" aria-label="Length of the rhythm" title="How long the rhythm is before it is played again"></select>
                 <button class="btn" id="clearStabs">Clear</button>
+                <button class="btn" id="stabSound" title="The sound of this track begins too slowly for clear stabs">Use House stab</button>
                 <button class="btn push" id="closeStabs">Close</button>
+            </div>
+            <div id="stabTools">
+                <button id="stabPad" title="Press it while the music plays, as long as each stab is to be. Only the chord that is heard gets other stabs"><strong id="stabPadText"></strong><span id="stabPadHint"></span></button>
+                <button class="btn" id="recordStabs" aria-pressed="false" title="One bar of clicks, then tap a whole new rhythm. It takes the place of the one that is there">Record all anew</button>
             </div>
             <p class="dim" id="stabText"></p>
             <div id="stabRows"></div>
-            <div id="stabTools">
-                <button class="btn" id="recordStabs" aria-pressed="false" title="One bar of clicks, then tap the rhythm. It takes the place of the one that is there">Record stabs</button>
-                <button id="stabPad">Tap here</button>
-            </div>
         </div>
 
         <div id="synth" hidden>
@@ -2628,7 +2643,7 @@ const HELD = "";
 // The rhythm that is the user's own. It is kept in the track as "stabs": a text for each bar with
 // a letter for each sixteenth, where x begins a stab, - holds it and . is silence
 const MINE = "mine";
-const STAB_BARS = [1, 2, 4];
+const STAB_BARS = [1, 2, 4, 8, 16];
 const STAB_ROW = 16;
 
 // Those that are a number of stabs on each beat. They go on over the bar where it has fewer beats
@@ -5754,6 +5769,8 @@ function step(from, to) {
     }
 
     // What is being recorded becomes one change first, and is then undone
+    endUpdate();
+
     if (take || hum || stabTake) {
         stop();
     }
@@ -9178,6 +9195,11 @@ function play(from = startTick, recording = false, until = null, place = -1) {
     playing.timer = setInterval(schedule, 25);
     playing.frame = requestAnimationFrame(follow);
     $("play").textContent = hum ? "Play" : "Stop";
+
+    if (stabTrack) {
+        drawStabPad();
+    }
+
     $("playSong").textContent = place < 0 ? "Play song" : "Stop song";
 }
 
@@ -9188,6 +9210,7 @@ function stop() {
     }
 
     const {out, timer, frame, heard, wall, awake} = playing;
+    endUpdate();
 
     letGo();
     letGoChord();
@@ -9203,7 +9226,7 @@ function stop() {
     }
 
     $("recordStabs").setAttribute("aria-pressed", "false");
-    $("recordStabs").textContent = "Record stabs";
+    $("recordStabs").textContent = "Record all anew";
     $("stabPad").classList.remove("recording");
     $("record").setAttribute("aria-pressed", "false");
     $("names").classList.remove("recording");
@@ -9243,7 +9266,7 @@ function playBar(i) {
 // Further ahead when nothing is recorded, so that a page that is busy drawing
 // is not late with them
 function schedule() {
-    const ahead = document.hidden ? 1.5 : take || stabTake || SAFARI ? 0.12 + soundDelay() : 0.3;
+    const ahead = document.hidden ? 1.5 : take || stabTrack || SAFARI ? 0.12 + soundDelay() : 0.3;
 
     while (playing.at < audio.currentTime + ahead) {
         const inSong = playing.place >= 0;
@@ -9305,7 +9328,8 @@ function schedule() {
             }
 
             // And so are stabs. The old ones are silent while others are recorded
-            if (p.track === stabTake?.track && (!stabTake.tapped || heldStab || stabTake.fresh.has(p.s))) {
+            if (p.track === stabTake?.track && (stabTake.fresh.has(p.s)
+                || (stabTake.update ? heldStab && isWithin(p.s, stabTake.block) : heldStab || !stabTake.tapped))) {
                 continue;
             }
 
@@ -9393,6 +9417,7 @@ function follow() {
             markPlace(place);
 
             if (id && id !== melody.section) {
+                endUpdate();
                 showSection(id);
             }
         }
@@ -9412,6 +9437,7 @@ function follow() {
         }
 
         growChord();
+        endUpdateAfter(exact);
     }
 
     playing.frame = requestAnimationFrame(follow);
@@ -9482,6 +9508,11 @@ function heardTick() {
     const now = audio.currentTime - soundDelay();
     const {marks} = playing;
     const mark = marks.findLast(m => m.at <= now) ?? marks[0];
+
+    // Nothing is handed to the sound card in the very first moment
+    if (!mark) {
+        return {tick: playing.tick - playing.lead, counting: playing.lead > 0};
+    }
 
     return {tick: mark.tick + (now - mark.at) / mark.long, counting: mark.counting};
 }
@@ -10728,7 +10759,8 @@ let stabTrack = null;
 let emptyBars = 1;
 
 // Stabs that are being recorded: their track, the tracks as they were before, whether there is
-// any yet, and the ticks of those that were heard this time round, as they were tapped
+// any yet, and the ticks of those that were heard this time round, as they were tapped. With
+// "update" only those of one chord are changed, "block", from the moment "from" until it ends
 let stabTake = null;
 
 // The one that is held now: its key, where it begins in the rhythm and in the music, and what ends its sound
@@ -10746,7 +10778,13 @@ function stabsShown(name = stabTrack) {
         : stabLines(rhythm, melody.meter).map(line => line.padEnd(STAB_ROW, "."));
 }
 
+// Whether a whole new rhythm is being recorded
+function isRecordingStabs() {
+    return Boolean(stabTake) && !stabTake.update;
+}
+
 function showStabs(name) {
+    endUpdate();
 
     if (stabTake) {
         stop();
@@ -10778,18 +10816,24 @@ function drawStabs(lines = null) {
     const rows = $("stabRows");
     const shape = [melody.meter, lines.length].join();
     $("stabTitle").textContent = "Stabs of " + trackName(stabTrack);
+    $("stabBars").replaceChildren(...STAB_BARS.filter(bars => bars <= melody.bars || bars === lines.length)
+        .map(bars => new Option(bars + (bars === 1 ? " bar" : " bars"), bars)));
     $("stabBars").value = lines.length;
+    $("stabSound").hidden = melody.tracks[stabTrack].synth.attack <= SLOW_ATTACK;
     $("clearStabs").disabled = !text.includes("x");
-    $("stabText").textContent = stabTake ? "After the clicks, tap the rhythm "
+    $("stabText").textContent = isRecordingStabs() ? "After the clicks, tap the rhythm "
         + (fingers.matches ? "on the pad." : "on the pad, or with Enter or a letter key.") + " Hold for a longer stab."
         : isDrawn(stabTrack) ? "The track has your own notes now. A change here takes their place."
         : rhythm === MINE && !text.includes("x") ? "No stabs, so the chords are silent. Press a square, or record."
             : "Press a square for a stab, and drag to the right to hold it longer. Press it again to remove it.";
 
+    drawStabPad();
+
     if (rows.dataset.shape !== shape) {
         rows.dataset.shape = shape;
         rows.style.setProperty("--squares", bar);
         rows.classList.toggle("folded", bar === 16);
+        rows.classList.toggle("long", lines.length > 4);
         rows.replaceChildren(...lines.map((_, i) => {
             const row = document.createElement("div");
             const number = document.createElement("span");
@@ -10817,6 +10861,19 @@ function drawStabs(lines = null) {
     }
 }
 
+// The pad tells what a press on it does now
+function drawStabPad(tick = -1) {
+    const block = playing && tick >= 0 ? voicedChords(stabTrack).find(b => isWithin(tick, b)) : null;
+    const [text, hint] = isRecordingStabs() ? ["Tap here", "Hold for a longer stab"]
+        : ["Update stabs", !playing ? "Press to start the music" : block ? "Tap to change " + chordName(block.chord) : "Tap while a chord plays"];
+
+    // Only when it is another, as it is asked for all the time while the music plays
+    if ($("stabPadText").textContent !== text || $("stabPadHint").textContent !== hint) {
+        $("stabPadText").textContent = text;
+        $("stabPadHint").textContent = hint;
+    }
+}
+
 // The square that is heard now
 function markStab(tick) {
 
@@ -10827,6 +10884,7 @@ function markStab(tick) {
     const squares = $("stabRows").querySelectorAll("button");
     const at = tick < 0 ? -1 : stabPlace(stabTrack, Math.floor(tick), squares.length);
     squares.forEach((e, i) => e.classList.toggle("now", i === at));
+    drawStabPad(tick);
 }
 
 // Where in a rhythm a tick of the melody is. A track that loops begins it again each time
@@ -10846,10 +10904,14 @@ function changeStabs(lines) {
     }
 }
 
+function isWithin(tick, {s, l}) {
+    return s <= tick && tick < s + l;
+}
+
 // The chord of a track at a tick, or the first one where there is none
 function stabChord(name, tick) {
     const blocks = voicedChords(name);
-    return blocks.find(b => b.s <= tick && tick < b.s + b.l) ?? blocks[0];
+    return blocks.find(b => isWithin(tick, b)) ?? blocks[0];
 }
 
 function soundStab(name, tick, seconds = null) {
@@ -10865,8 +10927,8 @@ function pressStab(code) {
     letGoStab();
     const name = stabTrack;
 
-    if (!stabTake) {
-        heldStab = {code, release: soundStab(name, startTick)};
+    if (!isRecordingStabs()) {
+        updateStab(code);
         return;
     }
 
@@ -10896,6 +10958,117 @@ function pressStab(code) {
     writeStabs(name, track, stabBars(withStab(text, at, 1), lines, melody.meter));
 }
 
+// The rhythm of a track with every bar of the section on its own, so that one chord can have
+// other stabs than the rest. Chords that are held become stabs as long as they are
+function wholeRhythm(name) {
+
+    if (melody.tracks[name].rhythm !== HELD) {
+        const lines = stabsShown(name);
+        return Array.from({length: Math.max(melody.bars, lines.length)}, (_, i) => lines[i % lines.length]);
+    }
+
+    const text = voicedChords(name).reduce((all, {s, l}) => all.slice(0, s) + "x".padEnd(l, "-") + all.slice(s + l), ".".repeat(totalTicks()));
+    return stabBars(text, Array(melody.bars).fill(".".repeat(STAB_ROW)), melody.meter);
+}
+
+// A press while the music plays: the chord that is heard sounds as long as it lasts, and gets the
+// presses as its stabs. The first one takes those it had away, and the other chords keep theirs
+function updateStab(code) {
+    const name = stabTrack;
+
+    if (take || hum) {
+        return;
+    }
+
+    if (!heardChords(name).length) {
+        offerChords();
+        return;
+    }
+
+    if (!playing) {
+        letBeHeard(name);
+        play();
+        drawStabPad();
+        return;
+    }
+
+    const {tick} = heardTick();
+    const end = totalTicks();
+    const startsOver = melody.settings.loop && playing.place < 0 && playing.until === null;
+
+    // Just before the melody starts over, it is meant for the first beat
+    const over = Math.round(tick) >= end && startsOver;
+    const s = over ? 0 : Math.min(Math.round(tick), end - 1);
+    const from = over ? tick - end : tick;
+    const block = voicedChords(name).find(b => isWithin(s, b));
+
+    if (!block) {
+        return;
+    }
+
+    if (stabTake?.block.s !== block.s) {
+        endUpdate();
+    }
+
+    if (!stabTake) {
+        letBeHeard(name);
+        const lines = wholeRhythm(name);
+        const text = stabText(lines, melody.meter);
+        const at = stabPlace(name, block.s, text.length);
+        const after = at + block.l;
+
+        // One that was held on into the next chord begins there now
+        const rest = text[after] === "-" ? "x" + text.slice(after + 1) : text.slice(after);
+        stabTake = {track: name, before: melody.tracks, tapped: true, update: true, fresh: new Set(), block, from};
+        writeStabs(name, melody.tracks[name], stabBars(text.slice(0, at) + ".".repeat(block.l) + rest, lines, melody.meter));
+    }
+
+    const track = melody.tracks[name];
+    const text = stabText(track.stabs, melody.meter);
+    const at = stabPlace(name, s, text.length);
+    stabTake.fresh.add(s);
+    heldStab = {code, release: soundStab(name, s), at, from, most: block.s + block.l - s};
+    $("stabPad").classList.add("on");
+    writeStabs(name, track, stabBars(withStab(text, at, 1), track.stabs, melody.meter));
+}
+
+// Whether Enter is a stab: always while they are recorded, and otherwise on the pad, or while the
+// music plays when no other button is to be pressed with it. Play has the focus when it was just
+// pressed, and Space stops the music
+function isForStabs(target) {
+    return isRecordingStabs() || Boolean(stabTrack) && (target === $("stabPad")
+        || Boolean(playing) && (target === $("play") || !target.closest("button, a, [tabindex]")));
+}
+
+// The new stabs of a chord become one change, that one Undo takes back
+function endUpdate() {
+
+    if (stabTake?.update) {
+        letGoStab();
+        keepStabs();
+        stabTake = null;
+    }
+}
+
+// They do when the music has come to the end of the chord
+function endUpdateAfter(tick) {
+
+    if (!stabTake?.update) {
+        return;
+    }
+
+    const {block, from} = stabTake;
+    const end = totalTicks();
+
+    if (from + ((tick - from) % end + end) % end >= block.s + block.l) {
+        endUpdate();
+    }
+}
+
+function offerChords() {
+    toast("Stabs are made of the chords, and there are none yet.", "Inspire chords", () => $("inspireChords").click());
+}
+
 // What is recorded is in the melody at once, and becomes one change when the recording ends
 function writeStabs(name, track, stabs) {
     melody = {...melody, tracks: {...melody.tracks, [name]: {...track, rhythm: MINE, stabs, on: true, drawn: null}}};
@@ -10908,7 +11081,7 @@ function letGoStab() {
         return;
     }
 
-    const {release, at, from} = heldStab;
+    const {release, at, from, most = Infinity} = heldStab;
     heldStab = null;
     release();
     $("stabPad").classList.remove("on");
@@ -10923,7 +11096,7 @@ function letGoStab() {
 
     // The melody may have started over in between
     const end = totalTicks();
-    const long = Math.round(((tick - from) % end + end) % end);
+    const long = Math.min(most, Math.round(((tick - from) % end + end) % end));
     const text = track.stabs && stabText(track.stabs, melody.meter);
 
     // Something else may have been chosen while it was held
@@ -10948,6 +11121,7 @@ function keepStabs() {
 }
 
 $("recordStabs").onclick = () => {
+    endUpdate();
 
     if (stabTake) {
         stop();
@@ -10957,7 +11131,7 @@ $("recordStabs").onclick = () => {
     const name = stabTrack;
 
     if (!heardChords(name).length) {
-        toast("Stabs are made of the chords, and there are none yet.", "Inspire chords", () => $("inspireChords").click());
+        offerChords();
         return;
     }
 
@@ -10980,7 +11154,6 @@ $("stabPad").onpointerdown = e => {
 window.addEventListener("pointerup", e => heldStab?.code === "pad" + e.pointerId && letGoStab());
 window.addEventListener("pointercancel", e => heldStab?.code === "pad" + e.pointerId && letGoStab());
 $("stabPad").oncontextmenu = e => e.preventDefault();
-$("stabBars").append(...STAB_BARS.map(bars => new Option(bars + (bars === 1 ? " bar" : " bars"), bars)));
 
 // A longer rhythm begins as the shorter one, played again
 $("stabBars").onchange = () => {
@@ -10996,6 +11169,7 @@ $("stabBars").onchange = () => {
 };
 
 $("clearStabs").onclick = () => changeStabs(stabsShown().map(() => ".".repeat(STAB_ROW)));
+$("stabSound").onclick = () => changeTrack(stabTrack, {synth: clone(PRESETS["House stab"])});
 $("closeStabs").onclick = () => {
     const button = $(stabTrack + "Stabs");
     showStabs(null);
@@ -11005,6 +11179,7 @@ $("closeStabs").onclick = () => {
 // Press or drag over the squares. A press on a stab removes it, unless the drag gives it another length
 $("stabRows").onpointerdown = e => {
     const square = e.target.closest("button");
+    endUpdate();
 
     if (!square || e.button !== 0 || stabTake || drag) {
         return;
@@ -11067,6 +11242,7 @@ $("stabRows").onpointerdown = e => {
 // With the keyboard: Enter for a stab, and Shift with an arrow for its length
 $("stabRows").onclick = e => {
     const square = e.target.closest("button");
+    endUpdate();
 
     if (!square || e.detail || stabTake) {
         return;
@@ -11081,6 +11257,7 @@ $("stabRows").onclick = e => {
 $("stabRows").onkeydown = e => {
     const by = {ArrowLeft: -1, ArrowRight: 1}[e.key];
     const at = Number(e.target.dataset.at);
+    endUpdate();
 
     if (!by || stabTake || e.ctrlKey || e.metaKey || e.altKey) {
         return;
@@ -12331,6 +12508,7 @@ function openSection(id) {
         return;
     }
 
+    endUpdate();
     const goOn = playing && playing.place < 0 && !take && !hum && !stabTake;
     stop();
     showSection(id);
@@ -13729,12 +13907,13 @@ function chooseRhythm(name, rhythm) {
     tellIfWeak(name);
 }
 
-// Stabs need chords, and a sound that begins at once
+// Stabs need chords, and a sound that begins at once. When their panel is open the sound is
+// offered there, as a message could lie over the squares
 function tellIfWeak(name) {
 
     if (!heardChords(name).length) {
         tellIfSilent(name);
-    } else if (melody.tracks[name].rhythm !== HELD && melody.tracks[name].synth.attack > SLOW_ATTACK) {
+    } else if (stabTrack !== name && melody.tracks[name].rhythm !== HELD && melody.tracks[name].synth.attack > SLOW_ATTACK) {
         const {id} = melody;
         toast("This sound begins too slowly for clear stabs.", "Use House stab", () => {
 
@@ -14122,7 +14301,7 @@ window.addEventListener("keydown", e => {
         if (!e.repeat) {
             togglePlay();
         }
-    } else if (stabTake && (KEYS.includes(e.code) || e.key === "Enter")) {
+    } else if (isRecordingStabs() && KEYS.includes(e.code) || e.key === "Enter" && isForStabs(e.target)) {
         // Or Enter would press the button that has the focus too
         e.preventDefault();
 
