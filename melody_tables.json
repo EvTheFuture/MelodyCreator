@@ -1,0 +1,1278 @@
+{
+ "page": "2bc5c087fea2e07408e817a56dc3756405dc58e9c0c742b33a998f1a697e61e7",
+ "tables": {
+  "scales": {
+   "major": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "minor": [
+    0,
+    2,
+    3,
+    5,
+    7,
+    8,
+    10
+   ]
+  },
+  "roots": {
+   "major": [
+    "C",
+    "Db",
+    "D",
+    "Eb",
+    "E",
+    "F",
+    "F#",
+    "G",
+    "Ab",
+    "A",
+    "Bb",
+    "B"
+   ],
+   "minor": [
+    "C",
+    "C#",
+    "D",
+    "Eb",
+    "E",
+    "F",
+    "F#",
+    "G",
+    "G#",
+    "A",
+    "Bb",
+    "B"
+   ]
+  },
+  "meters": {
+   "4/4": {
+    "bar": 16,
+    "beat": 4,
+    "click": 4,
+    "strong": 16
+   },
+   "3/4": {
+    "bar": 12,
+    "beat": 4,
+    "click": 4,
+    "strong": 12
+   },
+   "6/8": {
+    "bar": 12,
+    "beat": 6,
+    "click": 2,
+    "strong": 6
+   }
+  },
+  "rows": {
+   "melody": [
+    0,
+    14
+   ],
+   "drawn": [
+    -21,
+    42
+   ]
+  },
+  "octaves": {
+   "melody": [
+    -1,
+    2
+   ],
+   "chords": [
+    -1,
+    1
+   ],
+   "arp": [
+    -1,
+    1
+   ],
+   "bass": [
+    0,
+    1
+   ],
+   "drums": [
+    0,
+    0
+   ]
+  },
+  "trackKinds": [
+   "melody",
+   "chords",
+   "arp",
+   "bass"
+  ],
+  "mostOfKind": 5,
+  "presets": [
+   "Voice",
+   "Soft pad",
+   "Pluck",
+   "Electric piano",
+   "Flute",
+   "Strings",
+   "Bright lead",
+   "Synth brass",
+   "Bell",
+   "Acid",
+   "Wobble",
+   "Pulsing pad",
+   "Random robot",
+   "Soft piano",
+   "Felt piano",
+   "Organ",
+   "Rock organ",
+   "Church organ",
+   "Harpsichord",
+   "Clavinet",
+   "Accordion",
+   "Guitar",
+   "Harp",
+   "Banjo",
+   "Marimba",
+   "Kalimba",
+   "Music box",
+   "Steel drum",
+   "Dream bells",
+   "Singing bowl",
+   "Clean guitar",
+   "Dreamy guitar",
+   "Power guitar",
+   "Lead guitar",
+   "Pan flute",
+   "Clarinet",
+   "Saxophone",
+   "Trumpet",
+   "Whistle",
+   "Violin",
+   "Cello",
+   "Staccato strings",
+   "Choir",
+   "Soft lead",
+   "Super saw",
+   "Game console",
+   "Laser",
+   "Theremin",
+   "Talking lead",
+   "Screech lead",
+   "Dubstep stab",
+   "House stab",
+   "Warm pad",
+   "Glass pad",
+   "Sweeping pad",
+   "Chopped pad",
+   "Dream pad",
+   "Shimmer pad",
+   "Breath pad",
+   "Finger bass",
+   "Slap bass",
+   "Upright bass",
+   "Pick bass",
+   "Fretless bass",
+   "Muted bass",
+   "Synth bass",
+   "Sub bass",
+   "808 bass",
+   "Reese bass",
+   "Wobble bass",
+   "Slow wobble bass",
+   "Growl bass"
+  ],
+  "presetGroups": {
+   "Keys": [
+    "Electric piano",
+    "Soft piano",
+    "Felt piano",
+    "Organ",
+    "Rock organ",
+    "Church organ",
+    "Harpsichord",
+    "Clavinet",
+    "Accordion"
+   ],
+   "Plucked and struck": [
+    "Pluck",
+    "Harp",
+    "Marimba",
+    "Kalimba",
+    "Music box",
+    "Bell",
+    "Dream bells",
+    "Singing bowl",
+    "Steel drum"
+   ],
+   "Guitars": [
+    "Guitar",
+    "Clean guitar",
+    "Dreamy guitar",
+    "Power guitar",
+    "Lead guitar",
+    "Banjo"
+   ],
+   "Winds": [
+    "Flute",
+    "Pan flute",
+    "Whistle",
+    "Clarinet",
+    "Saxophone",
+    "Trumpet",
+    "Synth brass"
+   ],
+   "Strings and voices": [
+    "Strings",
+    "Staccato strings",
+    "Violin",
+    "Cello",
+    "Voice",
+    "Choir"
+   ],
+   "Leads": [
+    "Bright lead",
+    "Soft lead",
+    "Super saw",
+    "Game console",
+    "Laser",
+    "Theremin",
+    "Talking lead",
+    "Screech lead",
+    "House stab",
+    "Dubstep stab",
+    "Acid",
+    "Wobble",
+    "Random robot"
+   ],
+   "Pads": [
+    "Soft pad",
+    "Warm pad",
+    "Glass pad",
+    "Dream pad",
+    "Shimmer pad",
+    "Breath pad",
+    "Sweeping pad",
+    "Pulsing pad",
+    "Chopped pad"
+   ],
+   "Basses": [
+    "Finger bass",
+    "Slap bass",
+    "Upright bass",
+    "Pick bass",
+    "Fretless bass",
+    "Muted bass",
+    "Synth bass",
+    "Sub bass",
+    "808 bass",
+    "Reese bass",
+    "Wobble bass",
+    "Slow wobble bass",
+    "Growl bass"
+   ]
+  },
+  "synth": {
+   "wave": {
+    "choices": {
+     "sine": "Sine, soft",
+     "triangle": "Triangle, mellow",
+     "sawtooth": "Saw, bright",
+     "square": "Square, hollow",
+     "string": "String, plucked"
+    }
+   },
+   "wave2": {
+    "choices": {
+     "off": "Off",
+     "sine": "Sine, soft",
+     "triangle": "Triangle, mellow",
+     "sawtooth": "Saw, bright",
+     "square": "Square, hollow",
+     "string": "String, plucked"
+    }
+   },
+   "octave2": {
+    "choices": {
+     "0": "Same octave",
+     "1": "Tone 2 an octave up",
+     "-1": "Tone 2 an octave down"
+    }
+   },
+   "detune": {
+    "low": 0,
+    "high": 50,
+    "unit": "cents"
+   },
+   "balance": {
+    "low": 0,
+    "high": 100,
+    "unit": "%"
+   },
+   "noise": {
+    "low": 0,
+    "high": 100,
+    "unit": "%"
+   },
+   "snap": {
+    "low": 0,
+    "high": 100,
+    "unit": "%"
+   },
+   "drive": {
+    "low": 0,
+    "high": 100,
+    "unit": "%"
+   },
+   "filter": {
+    "choices": {
+     "off": "Off",
+     "lowpass": "Low-pass, darker",
+     "highpass": "High-pass, thinner",
+     "bandpass": "Band-pass, narrow",
+     "vowel": "Vowel, like a voice"
+    }
+   },
+   "cutoff": {
+    "low": 60,
+    "high": 12000,
+    "unit": "Hz"
+   },
+   "resonance": {
+    "low": 0,
+    "high": 100,
+    "unit": "%"
+   },
+   "attack": {
+    "low": 2,
+    "high": 2000,
+    "unit": "ms"
+   },
+   "decay": {
+    "low": 10,
+    "high": 3000,
+    "unit": "ms"
+   },
+   "sustain": {
+    "low": 0,
+    "high": 100,
+    "unit": "%"
+   },
+   "release": {
+    "low": 10,
+    "high": 3000,
+    "unit": "ms"
+   }
+  },
+  "modulator": {
+   "target": {
+    "choices": {
+     "off": "Nothing",
+     "pitch": "Pitch",
+     "pitch2": "Pitch of tone 2",
+     "filter": "Filter cutoff",
+     "volume": "Volume"
+    }
+   },
+   "shape": {
+    "choices": {
+     "sine": "Smooth wave",
+     "triangle": "Straight up and down",
+     "square": "On and off",
+     "saw": "Falling, again and again",
+     "random": "Random steps",
+     "fall": "Falls once",
+     "envelope": "Follows the envelope"
+    }
+   },
+   "sync": {
+    "choices": {
+     "1": "Sixteenth note",
+     "2": "Eighth note",
+     "4": "Quarter note",
+     "8": "Half note",
+     "free": "Free",
+     "bar": "One bar"
+    }
+   },
+   "rate": {
+    "low": 0.1,
+    "high": 20,
+    "unit": "Hz"
+   },
+   "amount": {
+    "low": -100,
+    "high": 100,
+    "unit": "%"
+   },
+   "fade": {
+    "low": 0,
+    "high": 2000,
+    "unit": "ms"
+   }
+  },
+  "modulators": 3,
+  "arpPatterns": [
+   "up",
+   "down",
+   "updown",
+   "broken"
+  ],
+  "arpLengths": [
+   0,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "bassPatterns": [
+   "Long notes",
+   "Quarters",
+   "Eighths",
+   "Pop",
+   "Root and fifth",
+   "Walking",
+   "Funk",
+   "Disco octaves",
+   "Off the beat",
+   "Gallop",
+   "Reggae",
+   "Bossa nova",
+   "Latin",
+   "Minimal techno",
+   "Progressive house",
+   "Dubstep",
+   "Dreamy",
+   "Rock ballad",
+   "New age",
+   "Trap"
+  ],
+  "stabRhythms": [
+   "",
+   "1 1 1 1",
+   "2 2 2 2",
+   "2 1 2 2",
+   "2 1 2 1",
+   "2 1 1 2",
+   "1 2 1 2",
+   "1 2 2 1",
+   "1 1 2 2",
+   "Off the beat",
+   "Backbeat",
+   "House",
+   "Techno",
+   "Latin",
+   "Charleston",
+   "mine"
+  ],
+  "stabBars": [
+   1,
+   2,
+   4,
+   8,
+   16
+  ],
+  "stabTops": [
+   52,
+   91
+  ],
+  "moves": {
+   "near": "Pitch close",
+   "up": "Pitch up",
+   "down": "Pitch down"
+  },
+  "chordKinds": [
+   {
+    "label": "Plain",
+    "steps": [
+     0,
+     2,
+     4
+    ]
+   },
+   {
+    "label": "Seventh",
+    "steps": [
+     0,
+     2,
+     4,
+     6
+    ]
+   },
+   {
+    "label": "Sus2",
+    "steps": [
+     0,
+     1,
+     4
+    ]
+   },
+   {
+    "label": "Sus4",
+    "steps": [
+     0,
+     3,
+     4
+    ]
+   },
+   {
+    "label": "Added ninth",
+    "steps": [
+     0,
+     2,
+     4,
+     1
+    ]
+   }
+  ],
+  "chordOctaves": [
+   0,
+   1,
+   -1
+  ],
+  "chordMoved": 700,
+  "loops": [
+   0,
+   1,
+   2,
+   4,
+   8
+  ],
+  "sectionNames": [
+   "Intro",
+   "Verse",
+   "Pre-chorus",
+   "Chorus",
+   "Bridge",
+   "Build-up",
+   "Drop",
+   "Break",
+   "Solo",
+   "Outro"
+  ],
+  "mostSections": 12,
+  "mostPlaces": 40,
+  "drums": {
+   "crash": {
+    "label": "Crash",
+    "midi": 49
+   },
+   "ride": {
+    "label": "Ride",
+    "midi": 51
+   },
+   "openhat": {
+    "label": "Open hat",
+    "midi": 46
+   },
+   "hat": {
+    "label": "Hi-hat",
+    "midi": 42
+   },
+   "hightom": {
+    "label": "High tom",
+    "midi": 50
+   },
+   "lowtom": {
+    "label": "Low tom",
+    "midi": 45
+   },
+   "clap": {
+    "label": "Clap",
+    "midi": 39
+   },
+   "rim": {
+    "label": "Rim",
+    "midi": 37
+   },
+   "snare": {
+    "label": "Snare",
+    "midi": 38
+   },
+   "kick": {
+    "label": "Kick",
+    "midi": 36
+   }
+  },
+  "drumBar": 16,
+  "drumLetters": {
+   "1": "..x.",
+   "2": "..o.",
+   "3": "x.x.",
+   "4": "x.o.",
+   "5": "o.x.",
+   "6": "o.o.",
+   ".": "....",
+   "x": "x...",
+   "o": "o...",
+   "Ā": "...x",
+   "ā": "...o",
+   "Ă": "..xx",
+   "ă": "..xo",
+   "Ą": "..ox",
+   "ą": "..oo",
+   "Ć": ".x..",
+   "ć": ".x.x",
+   "Ĉ": ".x.o",
+   "ĉ": ".xx.",
+   "Ċ": ".xxx",
+   "ċ": ".xxo",
+   "Č": ".xo.",
+   "č": ".xox",
+   "Ď": ".xoo",
+   "ď": ".o..",
+   "Đ": ".o.x",
+   "đ": ".o.o",
+   "Ē": ".ox.",
+   "ē": ".oxx",
+   "Ĕ": ".oxo",
+   "ĕ": ".oo.",
+   "Ė": ".oox",
+   "ė": ".ooo",
+   "Ę": "x..x",
+   "ę": "x..o",
+   "Ě": "x.xx",
+   "ě": "x.xo",
+   "Ĝ": "x.ox",
+   "ĝ": "x.oo",
+   "Ğ": "xx..",
+   "ğ": "xx.x",
+   "Ġ": "xx.o",
+   "ġ": "xxx.",
+   "Ģ": "xxxx",
+   "ģ": "xxxo",
+   "Ĥ": "xxo.",
+   "ĥ": "xxox",
+   "Ħ": "xxoo",
+   "ħ": "xo..",
+   "Ĩ": "xo.x",
+   "ĩ": "xo.o",
+   "Ī": "xox.",
+   "ī": "xoxx",
+   "Ĭ": "xoxo",
+   "ĭ": "xoo.",
+   "Į": "xoox",
+   "į": "xooo",
+   "İ": "o..x",
+   "ı": "o..o",
+   "Ĳ": "o.xx",
+   "ĳ": "o.xo",
+   "Ĵ": "o.ox",
+   "ĵ": "o.oo",
+   "Ķ": "ox..",
+   "ķ": "ox.x",
+   "ĸ": "ox.o",
+   "Ĺ": "oxx.",
+   "ĺ": "oxxx",
+   "Ļ": "oxxo",
+   "ļ": "oxo.",
+   "Ľ": "oxox",
+   "ľ": "oxoo",
+   "Ŀ": "oo..",
+   "ŀ": "oo.x",
+   "Ł": "oo.o",
+   "ł": "oox.",
+   "Ń": "ooxx",
+   "ń": "ooxo",
+   "Ņ": "ooo.",
+   "ņ": "ooox",
+   "Ň": "oooo"
+  },
+  "drumLengths": [
+   1,
+   2,
+   4,
+   8,
+   16
+  ],
+  "drumKits": [
+   "Studio",
+   "Deep 808",
+   "Club",
+   "Lo-fi",
+   "Arena",
+   "Soft",
+   "Dubstep"
+  ],
+  "drumTemplates": {
+   "4/4": {
+    "Pop": {
+     "kit": "Studio",
+     "tempo": [
+      90,
+      125
+     ],
+     "bars": 1,
+     "hits": {
+      "hat": "x.o.x.o.x.o.x.o.",
+      "snare": "....x.......x...",
+      "kick": "x......xx......."
+     }
+    },
+    "Rock": {
+     "kit": "Studio",
+     "tempo": [
+      100,
+      150
+     ],
+     "bars": 2,
+     "hits": {
+      "crash": "x...............................",
+      "openhat": "..............................x.",
+      "hat": "..x.x.x.x.x.x.x.x.x.x.x.x.x.x...",
+      "snare": "....x.......x.......x.......x...",
+      "kick": "x.....x.x.......x.....x.x.x....."
+     }
+    },
+    "Ballad": {
+     "kit": "Studio",
+     "tempo": [
+      60,
+      85
+     ],
+     "bars": 1,
+     "hits": {
+      "hat": "x.o.x.o.x.o.x.o.",
+      "rim": "....x.......x...",
+      "kick": "x.........o....."
+     }
+    },
+    "Half time": {
+     "kit": "Studio",
+     "tempo": [
+      120,
+      160
+     ],
+     "bars": 1,
+     "hits": {
+      "ride": "x...x...x...x...",
+      "snare": "........x.......",
+      "kick": "x.....x.......x."
+     }
+    },
+    "Soul": {
+     "kit": "Studio",
+     "tempo": [
+      95,
+      130
+     ],
+     "bars": 1,
+     "hits": {
+      "hat": "x.o.x.o.x.o.x.o.",
+      "snare": "x...x...x...x...",
+      "kick": "x.....x.x.....x."
+     }
+    },
+    "Funk": {
+     "kit": "Studio",
+     "tempo": [
+      90,
+      115
+     ],
+     "bars": 2,
+     "hits": {
+      "openhat": "..............................x.",
+      "hat": "xoxoxoxoxoxoxoxoxoxoxoxoxoxoxo..",
+      "snare": "....x..o.o..x..o....x..o.o..x...",
+      "kick": "x.x.......x.....x.x.......x..x.."
+     }
+    },
+    "Disco": {
+     "kit": "Studio",
+     "tempo": [
+      110,
+      128
+     ],
+     "bars": 1,
+     "hits": {
+      "openhat": "..x...x...x...x.",
+      "hat": "xo..xo..xo..xo..",
+      "snare": "....x.......x...",
+      "kick": "x...x...x...x..."
+     }
+    },
+    "House": {
+     "kit": "Club",
+     "tempo": [
+      118,
+      128
+     ],
+     "bars": 1,
+     "hits": {
+      "openhat": "..x...x...x...x.",
+      "hat": "o..oo..oo..oo..o",
+      "clap": "....x.......x...",
+      "kick": "x...x...x...x..."
+     }
+    },
+    "Minimal techno": {
+     "kit": "Club",
+     "tempo": [
+      122,
+      132
+     ],
+     "bars": 4,
+     "hits": {
+      "openhat": "..............................................................x.",
+      "hat": "..x...x...x...x...x...x...x..ox...x...x...x...x...x...x...x..o..",
+      "lowtom": "..........................o..o............................o..x..",
+      "clap": "............x...............x...............x...............x...",
+      "rim": "...x..o....x.......x..o....x..o....x..o....x.......x..o..x.x....",
+      "kick": "x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...x..."
+     }
+    },
+    "Progressive house": {
+     "kit": "Club",
+     "tempo": [
+      122,
+      130
+     ],
+     "bars": 4,
+     "hits": {
+      "crash": "x...............................................................",
+      "ride": "....o.......o.......o.......o.......o.......o.......o.......o...",
+      "openhat": "..x...x...x...x...x...x...x...x...x...x...x...x...x...x...x.....",
+      "hat": "o..oo..oo..oo..oo..oo..oo..oo..oo..oo..oo..oo..oo..oo..oo..o....",
+      "clap": "....x.......x.......x.......x..o....x.......x.......x.......x...",
+      "snare": "..........................................................o.oxxx",
+      "kick": "x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...x..."
+     }
+    },
+    "Hip hop": {
+     "kit": "Studio",
+     "tempo": [
+      80,
+      100
+     ],
+     "bars": 2,
+     "hits": {
+      "hat": "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.",
+      "snare": "....x..o....x.......x..o....x..o",
+      "kick": "x......x..x.....x.x....x..x....."
+     }
+    },
+    "Trap": {
+     "kit": "Deep 808",
+     "tempo": [
+      130,
+      160
+     ],
+     "bars": 2,
+     "hits": {
+      "openhat": "..............................x.",
+      "hat": "x.x.x.xxx.x.x.x.x.x.xxx.x.xxx...",
+      "clap": "........x...............x.......",
+      "kick": "x.....x....x....x.........x..x.."
+     }
+    },
+    "Lo-fi": {
+     "kit": "Lo-fi",
+     "tempo": [
+      70,
+      90
+     ],
+     "bars": 2,
+     "hits": {
+      "hat": "x.o.x.o.x.o.x.oox.o.x.o.x.o.x.o.",
+      "snare": "....x.......x.......x.......x..o",
+      "kick": "x..o......x.....x......o..x....."
+     }
+    },
+    "Reggaeton": {
+     "kit": "Club",
+     "tempo": [
+      85,
+      105
+     ],
+     "bars": 1,
+     "hits": {
+      "hat": "x.o.x.o.x.o.x.o.",
+      "snare": "...x..x....x..x.",
+      "kick": "x...x...x...x..."
+     }
+    },
+    "Reggae": {
+     "kit": "Studio",
+     "tempo": [
+      65,
+      90
+     ],
+     "bars": 1,
+     "hits": {
+      "hat": "x.o.x.o.x.o.x.o.",
+      "rim": "........x.......",
+      "kick": "........x......."
+     }
+    },
+    "Bossa nova": {
+     "kit": "Studio",
+     "tempo": [
+      60,
+      80
+     ],
+     "bars": 1,
+     "hits": {
+      "hat": "xoxoxoxoxoxoxoxo",
+      "rim": "x..x..x...x..x..",
+      "kick": "x..ox..ox..ox..o"
+     }
+    },
+    "Dubstep": {
+     "kit": "Dubstep",
+     "tempo": [
+      136,
+      146
+     ],
+     "bars": 4,
+     "hits": {
+      "crash": "x...............................................................",
+      "openhat": "............................x...............................x...",
+      "hat": "x..x..x...x..x..x..x..x...x.....x..x..x...x..x..x..x..x...6.....",
+      "clap": "........x...............x...............x...............x.......",
+      "snare": "........x...............x.....o.........x...............x...o.xx",
+      "kick": "x.....x.........x.........x...x.x.....x.........x..x......x....."
+     }
+    },
+    "Dreamy": {
+     "kit": "Soft",
+     "tempo": [
+      70,
+      100
+     ],
+     "bars": 2,
+     "hits": {
+      "ride": "x...o...x...o...x...o...x...o...",
+      "hat": "..o...o...o...o...o...o...o...o.",
+      "snare": "....x.......x.......x.......x..o",
+      "kick": "x.......o.x.....x......o..x....."
+     }
+    },
+    "Rock ballad": {
+     "kit": "Arena",
+     "tempo": [
+      60,
+      84
+     ],
+     "bars": 4,
+     "hits": {
+      "crash": "x...............................................................",
+      "hat": "..o.x.o.x.o.x.o.x.o.x.o.x.o.x.o.x.o.x.o.x.o.x.o.x.o.x.o.x.......",
+      "hightom": "..........................................................xx....",
+      "lowtom": "............................................................x.xx",
+      "snare": "....x.......x.......x.......x.......x.......x.......x...x.......",
+      "kick": "x.....x.x.......x.......x.x...x.x.....x.x.......x.......x......."
+     }
+    },
+    "New age": {
+     "kit": "Soft",
+     "tempo": [
+      55,
+      80
+     ],
+     "bars": 2,
+     "hits": {
+      "ride": "x.......o.......x.......o...o...",
+      "lowtom": "x...............x.........o.o...",
+      "rim": "......o.....o.........o.........",
+      "kick": "x.......o.......x.......o......."
+     }
+    },
+    "Drum and bass": {
+     "kit": "Club",
+     "tempo": [
+      160,
+      178
+     ],
+     "bars": 2,
+     "hits": {
+      "hat": "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.",
+      "snare": "....x..o.o..x.......x..o.o..x..o",
+      "kick": "x.........x.....x.x.......x....."
+     }
+    }
+   },
+   "3/4": {
+    "Waltz": {
+     "kit": "Studio",
+     "tempo": [
+      80,
+      180
+     ],
+     "bars": 1,
+     "hits": {
+      "hat": "....x...x.......",
+      "snare": "....o...o.......",
+      "kick": "x..............."
+     }
+    },
+    "Pop in three": {
+     "kit": "Studio",
+     "tempo": [
+      80,
+      130
+     ],
+     "bars": 1,
+     "hits": {
+      "hat": "x.o.x.o.x.o.....",
+      "snare": "........x.......",
+      "kick": "x.....x........."
+     }
+    },
+    "Rock in three": {
+     "kit": "Studio",
+     "tempo": [
+      100,
+      160
+     ],
+     "bars": 2,
+     "hits": {
+      "ride": "x.x.x.x.x.x.....x.x.x.x.x.x.....",
+      "snare": "....x...x...........x...x.x.....",
+      "kick": "x.........x.....x....x.........."
+     }
+    },
+    "Lo-fi in three": {
+     "kit": "Lo-fi",
+     "tempo": [
+      70,
+      100
+     ],
+     "bars": 1,
+     "hits": {
+      "hat": "x.o.x.o.x.oo....",
+      "rim": "....x...x.......",
+      "kick": "x......o........"
+     }
+    },
+    "Dreamy in three": {
+     "kit": "Soft",
+     "tempo": [
+      75,
+      110
+     ],
+     "bars": 1,
+     "hits": {
+      "ride": "x...o...o.......",
+      "rim": "........x.......",
+      "kick": "x.....o........."
+     }
+    },
+    "Rock ballad in three": {
+     "kit": "Arena",
+     "tempo": [
+      70,
+      110
+     ],
+     "bars": 2,
+     "hits": {
+      "crash": "x...............................",
+      "hat": "..o.x.o.x.o.....x.o.x.o.x.o.....",
+      "snare": "........x...............x.xx....",
+      "kick": "x.....x.........x...x..........."
+     }
+    },
+    "New age in three": {
+     "kit": "Soft",
+     "tempo": [
+      60,
+      90
+     ],
+     "bars": 2,
+     "hits": {
+      "ride": "x...............x.......o.......",
+      "lowtom": "x...............x.....o.o.......",
+      "rim": "....o...o...........o...........",
+      "kick": "x...............x..............."
+     }
+    }
+   },
+   "6/8": {
+    "Slow ballad": {
+     "kit": "Studio",
+     "tempo": [
+      45,
+      75
+     ],
+     "bars": 1,
+     "hits": {
+      "hat": "x.o.o.x.o.o.....",
+      "snare": "......x.........",
+      "kick": "x.........x....."
+     }
+    },
+    "Blues shuffle": {
+     "kit": "Studio",
+     "tempo": [
+      55,
+      100
+     ],
+     "bars": 1,
+     "hits": {
+      "ride": "x...x.x...x.....",
+      "snare": "......x.........",
+      "kick": "x...x.....x....."
+     }
+    },
+    "African six": {
+     "kit": "Studio",
+     "tempo": [
+      60,
+      110
+     ],
+     "bars": 1,
+     "hits": {
+      "hat": "o.o.o.o.o.o.....",
+      "lowtom": "......x.o.......",
+      "rim": "x.x.xx.x.x.x....",
+      "kick": "x.....x........."
+     }
+    },
+    "Trap in six": {
+     "kit": "Deep 808",
+     "tempo": [
+      60,
+      80
+     ],
+     "bars": 2,
+     "hits": {
+      "hat": "x.x.x.xxx.x.....x.x.xxx.xxxx....",
+      "clap": "......x...............x.........",
+      "kick": "x.........x.....x...x..........."
+     }
+    },
+    "Dreamy in six": {
+     "kit": "Soft",
+     "tempo": [
+      45,
+      70
+     ],
+     "bars": 1,
+     "hits": {
+      "ride": "x.....o.........",
+      "hat": "..o.o...o.o.....",
+      "snare": "......x.........",
+      "kick": "x.......o......."
+     }
+    },
+    "Rock ballad in six": {
+     "kit": "Arena",
+     "tempo": [
+      48,
+      75
+     ],
+     "bars": 2,
+     "hits": {
+      "crash": "x...............................",
+      "hat": "..x.x.x.x.x.....x.x.x.x.x.x.....",
+      "snare": "......x...............x...xx....",
+      "kick": "x.........x.....x...x..........."
+     }
+    },
+    "New age in six": {
+     "kit": "Soft",
+     "tempo": [
+      40,
+      65
+     ],
+     "bars": 2,
+     "hits": {
+      "ride": "x.....o.........x.....o...o.....",
+      "lowtom": "x...............x.....o.o.......",
+      "rim": "....o.....o.........o...........",
+      "kick": "x...............x..............."
+     }
+    }
+   }
+  },
+  "melodyStyles": [
+   "Pop",
+   "Ballad",
+   "Rock",
+   "Soul",
+   "Blues",
+   "Jazz",
+   "Funk",
+   "Hip hop",
+   "Trap",
+   "Lo-fi",
+   "House",
+   "Minimal techno",
+   "Progressive house",
+   "Dubstep",
+   "Dreamy",
+   "Rock ballad",
+   "Reggae",
+   "Latin",
+   "Folk",
+   "Classical",
+   "Cinematic",
+   "Ambient",
+   "New age"
+  ],
+  "chordStyles": [
+   "Simplest",
+   "Pop",
+   "Ballad",
+   "Rock",
+   "Soul",
+   "Blues",
+   "Jazz",
+   "Funk",
+   "Hip hop",
+   "Trap",
+   "Lo-fi",
+   "House",
+   "Minimal techno",
+   "Progressive house",
+   "Dubstep",
+   "Dreamy",
+   "Rock ballad",
+   "Reggae",
+   "Latin",
+   "Folk",
+   "Classical",
+   "Cinematic",
+   "Ambient",
+   "New age"
+  ],
+  "forms": [
+   "Pop",
+   "Ballad",
+   "Rock",
+   "Rock ballad",
+   "Soul",
+   "Blues",
+   "Jazz",
+   "Funk",
+   "Disco",
+   "Hip hop",
+   "Trap",
+   "Lo-fi",
+   "House",
+   "Progressive house",
+   "Minimal techno",
+   "Drum and bass",
+   "Dubstep",
+   "Dreamy",
+   "Reggae",
+   "Reggaeton",
+   "Latin",
+   "Bossa nova",
+   "Folk",
+   "Classical",
+   "Cinematic",
+   "Ambient",
+   "New age",
+   "Trap and hip hop",
+   "Pop and rock",
+   "Ballad and folk",
+   "Jazz and blues",
+   "Cinematic and ambient"
+  ]
+ }
+}

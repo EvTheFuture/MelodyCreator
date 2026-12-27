@@ -3901,8 +3901,14 @@ function readControls(table, raw, other) {
     }));
 }
 
-// Melodies from before there were synthesizers get the sounds they had
+// Melodies from before there were synthesizers get the sounds they had. A project that was
+// not made by this page may have the name of a ready-made sound instead
 function readSynth(raw, other) {
+
+    if (typeof raw === "string") {
+        return clone(Object.hasOwn(PRESETS, raw) ? PRESETS[raw] : other);
+    }
+
     const mods = other.mods.map((m, i) => readControls(MODULATOR, raw?.mods?.[i], m));
     return {...readControls(SYNTH, raw, other), mods};
 }
@@ -14835,10 +14841,101 @@ function placeParts() {
 placeParts();
 smallScreen.addEventListener("change", placeParts);
 
+/* ------------------------------------------------------------ without a user */
+
+// What a project can be made of, for melody_schema.py. It is saved in melody_tables.json, so
+// that a project can be checked without a browser
+function pageTables() {
+    const controls = table => Object.fromEntries(Object.entries(table).map(([name, {choices, low, high, unit}]) =>
+        [name, choices ? {choices} : {low, high, unit}]));
+
+    return {
+        scales: SCALES,
+        roots: ROOTS,
+        meters: METERS,
+        rows: {melody: [0, ROWS - 1], drawn: [LOWEST_ROW, HIGHEST_ROW]},
+        octaves: OCTAVES,
+        trackKinds: Object.keys(TRACK_KINDS),
+        mostOfKind: MOST_OF_KIND,
+        presets: Object.keys(PRESETS),
+        presetGroups: PRESET_GROUPS,
+        synth: controls(SYNTH),
+        modulator: controls(MODULATOR),
+        modulators: MODULATORS,
+        arpPatterns: Object.keys(PATTERNS),
+        arpLengths: ARP_LENGTHS,
+        bassPatterns: Object.keys(BASS_PATTERNS["4/4"]),
+        stabRhythms: [HELD, ...STAB_COUNTS, ...Object.keys(STAB_RHYTHMS), MINE],
+        stabBars: STAB_BARS,
+        stabTops: [LOWEST_STAB, HIGHEST_STAB],
+        moves: MOVES,
+        chordKinds: KINDS,
+        chordOctaves: CHORD_OCTAVES.map(({octave}) => octave),
+        chordMoved: MOVED,
+        loops: LOOP_LENGTHS,
+        sectionNames: SECTION_NAMES,
+        mostSections: MOST_SECTIONS,
+        mostPlaces: MOST_PLACES,
+        drums: DRUMS,
+        drumBar: DRUM_BAR,
+        drumLetters: HIT_PARTS,
+        drumLengths: DRUM_LENGTHS,
+        drumKits: Object.keys(KITS),
+        drumTemplates: Object.fromEntries(Object.entries(DRUM_TEMPLATES).map(([meter, some]) => [meter,
+            Object.fromEntries(Object.entries(some).map(([name, one]) =>
+                [name, {kit: one.kit, tempo: one.tempo, ...templatePattern(one)}]))])),
+        melodyStyles: Object.keys(MELODY_STYLES),
+        chordStyles: Object.keys(CHORD_STYLES),
+        forms: [...Object.keys(FORMS), ...Object.keys(OLD_FORMS)],
+    };
+}
+
+// The program has opened the page by itself, to have a project made into files. They are made
+// in the same way as with the export buttons, and are given back to the program
+async function doJob() {
+    const give = (what, body) => send("/api/job/" + what, {method: "POST", body});
+    let answer;
+
+    try {
+        const {want, project} = await (await send("/api/job")).json();
+
+        if (want.includes("tables")) {
+            answer = {tables: pageTables()};
+        } else {
+            openMelody(readMelody(project));
+            const {parts, bars, seconds} = exportPlan();
+
+            if (!parts.length) {
+                throw new Error($("length").textContent);
+            }
+
+            if (want.includes("midi")) {
+                await give("midi", makeMidi());
+            }
+
+            if (want.includes("mp3")) {
+                await give("wav", await renderWav());
+            }
+
+            answer = {project: melody, name: fileName("mp3").replace(/\.mp3$/, ""), bars, seconds};
+        }
+    } catch (e) {
+        answer = {error: e.message};
+    }
+
+    await give("done", JSON.stringify(answer));
+}
+
 // A tablet may get a mouse, or lose it
 fingers.addEventListener("change", () => melody && !drag && draw());
 
 (async () => {
+
+    if (location.hash === "#job") {
+        await doJob();
+        return;
+    }
+
     let last = null;
 
     try {

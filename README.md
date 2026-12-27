@@ -12,7 +12,7 @@ python3 melody_creator.py
 ```
 
 This starts a small web server, on this computer only, and opens the page in the browser. Keep
-`melody_creator.py` and `melody_creator.html` in the same folder. Ctrl+C stops it.
+`melody_creator.py`, `melody_schema.py`, `melody_tables.json` and `melody_creator.html` in the same folder. Ctrl+C stops it.
 
 - `--host 0.0.0.0` lets phones and other computers on your network in, see below
 - `--port N` uses another port than 8775
@@ -20,6 +20,8 @@ This starts a small web server, on this computer only, and opens the page in the
 - `--projects DIR` saves the projects in another folder than `projects`, next to the program
 - `--melodies DIR` is where melodies from version 0.3.0 or older are, if not in `melodies`
 - `--no-browser` only prints the address
+
+Programs and AI agents can make songs without the page, see [Without the page](#without-the-page).
 
 ## On a phone
 
@@ -473,3 +475,70 @@ The export has the tracks you hear, without those that are off or muted, or only
 the metronome. In the MIDI file each track is its own. Empty bars at the end are left out. **Repeat** makes a
 short melody longer. The MP3 sounds as when you press Play, and is as loud, so the volume of each track counts there too.
 In 6/8 the tempo counts two beats to a bar.
+
+## Without the page
+
+An AI agent, or any program, can write a song as a `project.json`, check it, and make it into MP3 and MIDI. It is the same format as in
+`projects`, so the songs can be opened in the page too. The sound is made by the page itself in a browser without a window, so a song
+sounds the same as when it is exported there. That needs Chromium or Firefox:
+
+```sh
+doas apk add python3 ffmpeg chromium
+```
+
+The first one found of Chromium, Chrome, Edge and Firefox is used. `MELODY_BROWSER=/path/to/browser` chooses another.
+`schema` and `validate` need no browser.
+
+### Commands
+
+```sh
+# The format, all sounds, scales and drum patterns, and two examples, as JSON
+python3 melody_creator.py schema > schema.json
+
+# Exit code 0 if it is valid. If not, 1 and a line for each error
+python3 melody_creator.py validate song.json
+
+# Either file, or both. - in place of song.json reads standard input
+python3 melody_creator.py render song.json --mp3 song.mp3 --midi song.mid
+```
+
+A small project that works:
+
+```json
+{"title": "Small", "root": 9, "scale": "minor", "tempo": 100, "meter": "4/4", "bars": 4,
+ "notes": [{"d": 7, "s": 0, "l": 8}, {"d": 9, "s": 8, "l": 8}, {"d": 11, "s": 16, "l": 16}],
+ "chords": [0, 5, 2, 6],
+ "tracks": {"bass": {"on": true, "synth": "Slap bass", "pattern": "Funk"}},
+ "drums": {"kit": "Studio", "bars": 1, "hits": {"kick": "x.......x.......", "snare": "....x.......x..."}}}
+```
+
+A `synth` can be the name of a ready-made sound, or an object with all its settings, as the page saves it. Errors are things the page would
+leave out or change. Warnings, such as a name that is not known, do not stop a project from being used.
+
+### Over HTTP
+
+The same is on the port of the page while the program is running:
+
+```sh
+curl http://127.0.0.1:8775/api/schema
+
+curl -H "Content-Type: application/json" --data-binary @song.json http://127.0.0.1:8775/api/validate
+
+# The MP3 itself
+curl -H "Content-Type: application/json" --data-binary @song.json -o song.mp3 http://127.0.0.1:8775/api/render
+
+# Both files, also saved as a project that the page can open
+curl -H "Content-Type: application/json" --data-binary @song.json "http://127.0.0.1:8775/api/render?format=both&save=true"
+```
+
+- `validate` answers `{"ok": true}` or `{"ok": false, "errors": [...]}`, and has `warnings` if there are any.
+- `render` takes `format`, which is `mp3`, `midi` or `both`, and `save`. One file that is not saved is the answer itself. Otherwise the
+  answer is JSON with a `url` for each file, and with `save=true` also the `id` of the project and the `path` of each file.
+- Files that are not saved can be fetched until ten newer ones are made, or the program is stopped.
+- A project that cannot be used gives the status 422 with `errors`. The header `Content-Type: application/json` is needed.
+- A saved song gets an `id` of its own. Send the `id` of a saved project to **replace** it, and its steps for Undo with it.
+  Reload the page to see what was saved.
+- One song is made at a time. Most take a few seconds, but a long one with many tracks can take a minute or two.
+
+If you change `melody_creator.html`, run `python3 melody_creator.py schema --update` afterwards. It writes `melody_tables.json`, which is
+what `schema` and `validate` go by.
