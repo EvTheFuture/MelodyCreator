@@ -44,7 +44,7 @@ network you trust, and never open the port to the internet.
   **Inspire song** and **Auto arrange**.
 - Each track is one row with its volume, **M** for Mute and **S** for Solo. The arrow unfolds the rest, such as the sound
   and the Inspire buttons.
-- **More** also has Quantize and the volume of the metronome.
+- **More** also has Human feel, Quantize and the volume of the metronome.
 - An iPhone can turn off the sound of the browser as a whole, so that a reload does not help. Press **Play** again. If it is still
   silent, play something in another app for a moment and come back.
 - The melodies are the same as on the computer. Do not change one in both places at once, as the last change
@@ -181,9 +181,24 @@ what else the style has. Make that section first, with the drums, bass and chord
 - **Riser** is a noise that rises through the whole section. It follows the volume and Mute of the drums, and is in the
   MP3 but not in the MIDI file.
 
+## Human feel
+
+**Human feel**, under **More**, lets each note come a little late, by chance, so that it sounds as if somebody plays it. It is
+for the whole song.
+
+- **Subtle** is up to 10 ms, **Natural** 20 ms and **Loose** 30 ms. **Sloppy**, 50 ms, is heard as bad timing on purpose. Short notes
+  are less late than that.
+- Each track drifts slowly, as people do, and each note has a little of its own on top. So the notes of a chord do not begin at quite the
+  same time.
+- The drums stay on the beat, for the others to move around. Notes that were recorded without Quantize keep the timing they were
+  played with.
+- Each time round in a loop or a song is a little different. The MP3 and the MIDI file have the same timing as when you press Play
+  from the beginning.
+- The notes on the grid stay where they are, and **Off** puts everything back on the beat.
+
 ## Undo and redo
 
-**Undo** and **Redo** step through every change to the melody: notes, chords, drums, key, tempo, beat, length,
+**Undo** and **Redo** step through every change to the melody: notes, chords, drums, key, tempo, human feel, beat, length,
 tracks, sounds and name. A line at the bottom says what was undone, and holding the mouse over the button says what is next.
 
 - On a phone they are the two arrows in the bar at the bottom.

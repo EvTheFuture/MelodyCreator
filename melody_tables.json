@@ -1,5 +1,5 @@
 {
- "page": "2bc5c087fea2e07408e817a56dc3756405dc58e9c0c742b33a998f1a697e61e7",
+ "page": "3297eabb3d4da76bfe4d08a7e87d506603305cd1ed56551e005f59489963154d",
  "tables": {
   "scales": {
    "major": [
@@ -600,6 +600,13 @@
    }
   },
   "drumBar": 16,
+  "feels": [
+   0,
+   10,
+   20,
+   30,
+   50
+  ],
   "drumLetters": {
    "1": "..x.",
    "2": "..o.",

@@ -220,6 +220,8 @@ def project_schema(t):
             "root": between(0, 11, "root note as semitones above C, 0 is C and 9 is A", "integer"),
             "scale": choice(t["scales"]),
             "tempo": between(40, 220, "beats a minute, whole numbers. In 6/8 a beat is three eighths"),
+            "feel": choice(t["feels"], "human feel: the most milliseconds that a note may be late, by chance. 0 is exactly on the beat, "
+                                       "20 is natural. The drums stay on the beat"),
             "meter": choice(t["meters"]),
             **content,
             "sections": described("the parts of a song. Leave it out for one section", type="array", maxItems=t["mostSections"], items={
@@ -310,7 +312,7 @@ def description(t, version):
                       "scale does not have on that step is played as a plain chord." % t["chordMoved"],
             "sections": "The section named by \"section\" has its music at the top of the project and content null. The others "
                         "have theirs in content. Name every track in content.tracks with \"on\", as one left out is on. root, "
-                        "scale, tempo, meter, sounds, volumes and the drum kit are shared. \"song\" is the order they are played in.",
+                        "scale, tempo, feel, meter, sounds, volumes and the drum kit are shared. \"song\" is the order they are played in.",
             "tracks": "chords, arp and bass make their notes from \"chords\" unless they have \"drawn\" notes. Left out, melody and "
                       "chords are on, and arp and bass are off.",
             "drums": "Letters: " + ", ".join("%s is %s" % (letter, parts) for letter, parts in t["drumLetters"].items() if letter < "\x7f")

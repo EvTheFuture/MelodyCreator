@@ -2261,6 +2261,10 @@ input[type="range"] {
                 <button class="btn" id="lower" title="All notes on the grid an octave down">Lower</button>
                 <button class="btn" id="higher" title="All notes on the grid an octave up">Higher</button>
             </div>
+            <div class="group" title="Each note comes a little late, by chance, as when somebody plays it. The drums keep the beat">
+                <label for="feel">Human feel</label>
+                <select class="field" id="feel"></select>
+            </div>
             <div class="group" title="What you hear while you hum a melody">
                 <label for="humHear">Hum to</label>
                 <select class="field" id="humHear">
@@ -3883,7 +3887,7 @@ function freshMelody() {
     }
 
     return {id, title: "Melody " + number, root: 9, scale: "minor", tempo: 90, meter: "4/4", bars: 8, step: 2,
-        octave: 0, notes: [], chords: Array(16).fill(null), rise: false, tracks: freshTracks(),
+        feel: melody?.feel ?? 0, octave: 0, notes: [], chords: Array(16).fill(null), rise: false, tracks: freshTracks(),
         drums: freshDrums(), sections: [{id: FIRST_SECTION, name: "Verse", content: null}], section: FIRST_SECTION, song: [FIRST_SECTION],
         settings: {...freshSettings(), grid: "melody", shown: [], padTrack: "chords", mute: [], solo: []}, updated: 0};
 }
@@ -4023,6 +4027,9 @@ function readMelody(raw) {
         root: whole(raw.root, 0, 11, base.root),
         scale: Object.hasOwn(SCALES, raw.scale) ? raw.scale : base.scale,
         tempo: whole(raw.tempo, 40, 220, base.tempo),
+
+        // Those from before there was a human feel stay as they were
+        feel: Object.hasOwn(FEELS, raw.feel) ? Number(raw.feel) : 0,
         meter: Object.hasOwn(METERS, raw.meter) ? raw.meter : base.meter,
         bars: [4, 8, 16].includes(raw.bars) ? raw.bars : base.bars,
         step: [0.25, 0.5, 1, 2].includes(raw.step) ? raw.step : base.step,
@@ -4045,6 +4052,55 @@ function totalTicks(m = melody) {
 
 function tickSeconds(m = melody) {
     return 60 / m.tempo / METERS[m.meter].beat;
+}
+
+/* ------------------------------------------------------------ human feel */
+
+// The most that a note may be late, in milliseconds
+const FEELS = {0: "Off", 10: "Subtle, 10 ms", 20: "Natural, 20 ms", 30: "Loose, 30 ms", 50: "Sloppy, 50 ms"};
+
+// A number from 0 to 1 that looks like chance, but is the same each time for the
+// same whole numbers. So the export has the notes where they were heard
+function chanceOf(...numbers) {
+    let mixed = 0x9e3779b9;
+
+    for (const number of numbers) {
+        mixed = Math.imul(mixed ^ number, 0x85ebca6b);
+        mixed ^= mixed >>> 13;
+        mixed = Math.imul(mixed, 0xc2b2ae35);
+        mixed ^= mixed >>> 16;
+    }
+
+    return (mixed >>> 0) / 2 ** 32;
+}
+
+// How many seconds late a note is played. People drift slowly behind the beat and
+// back, which sounds better than pure chance, so most of it is such a drift for each
+// track. The rest is for each note, which also spreads the notes of a chord. "turn" is
+// the place in the song, or how many times the section was played before
+function lateOf(p, turn, m = melody) {
+
+    // Drums keep the beat. A note between the finest squares was played by hand, and has its own feel
+    if (!m.feel || p.track === "drums" || !Number.isInteger(p.s * 4)) {
+        return 0;
+    }
+
+    const track = Object.keys(m.tracks).indexOf(p.track);
+    const {bar, beat} = METERS[m.meter];
+
+    const drift = long => {
+        const from = Math.floor(p.s / long);
+        const part = p.s / long - from;
+        const smooth = part * part * (3 - 2 * part);
+        return chanceOf(track, turn, long, from) * (1 - smooth) + chanceOf(track, turn, long, from + 1) * smooth;
+    };
+
+    // The middle is the most likely when several are added, so spread them out a little
+    const all = 0.35 * drift(bar) + 0.3 * drift(beat) + 0.35 * chanceOf(track, turn, p.s * 4, p.pitch);
+    const late = clamp((all - 0.5) * 1.5 + 0.5, 0, 1) * m.feel / 1000;
+
+    // Short notes are not that late, or they would run into the next
+    return Math.min(late, p.l * tickSeconds(m) * 0.4);
 }
 
 function midiOf(row, m = melody, octave = octaveOf("melody", m)) {
@@ -5786,7 +5842,7 @@ function stepName({section, was = FIRST_SECTION, ...parts}) {
         return parts.sections?.length === melody.sections.length ? "section" : "sections";
     }
 
-    const words = {title: "name", root: "key", scale: "key", tempo: "tempo", meter: "beat", bars: "length",
+    const words = {title: "name", root: "key", scale: "key", tempo: "tempo", feel: "human feel", meter: "beat", bars: "length",
         step: "squares", octave: "octave", notes: "notes", chords: "chords", drums: "drums", rise: "riser", sections: "sections", song: "song order"};
     const inTrack = {on: "on or off", rate: "speed", synth: "sound", follows: "chords", drawn: "notes", loop: "loop"};
 
@@ -6236,7 +6292,7 @@ function draw() {
     $("root").replaceChildren(...ROOTS[m.scale].map((name, i) => new Option(pretty(name), i)));
     $("root").value = m.root;
 
-    for (const id of ["scale", "tempo", "meter", "bars"]) {
+    for (const id of ["scale", "tempo", "feel", "meter", "bars"]) {
         $(id).value = m[id];
     }
 
@@ -9387,7 +9443,7 @@ function play(from = startTick, recording = false, until = null, place = -1) {
     const {bar} = METERS[melody.meter];
     const lead = recording ? bar : 0;
     from = recording ? from - from % bar : from;
-    playing = {out, mixer: makeMixer(audio, out), from, lead, until, tick: from, first: true, place,
+    playing = {out, mixer: makeMixer(audio, out), from, lead, until, tick: from, first: true, place, turn: 0,
         at: audio.currentTime + 0.15, marks: []};
 
     for (const [name, gain] of Object.entries(playing.mixer)) {
@@ -9506,6 +9562,7 @@ function schedule() {
             // Loop may have been turned on while they did
             playing.end = null;
             playing.tick = 0;
+            playing.turn++;
             take?.fresh.clear();
             take?.freshChords.clear();
             stabTake?.fresh.clear();
@@ -9559,7 +9616,8 @@ function schedule() {
             // What was just recorded has been heard already this time round.
             // A note that is not quantized starts between two ticks
             if (Math.floor(p.s) === tick && !(p.track === take?.track && take.fresh.has(p.s + ":" + p.pitch))) {
-                playNote(audio, mixer[p.track], p.track, p.pitch, at + (p.s - tick) * long, (endOf(p) - p.s) * long, long, seedOf(p));
+                const late = lateOf(p, inSong ? playing.place : playing.turn, view);
+                playNote(audio, mixer[p.track], p.track, p.pitch, at + (p.s - tick) * long + late, (endOf(p) - p.s) * long - late, long, seedOf(p));
             }
         }
 
@@ -11801,7 +11859,7 @@ function exportPlan() {
         marks.push({s: bars * bar, name: sectionName(m.section)});
 
         for (const p of plan.parts) {
-            parts.push({...p, s: p.s + bars * bar});
+            parts.push({...p, s: p.s + bars * bar, late: lateOf(p, i, m)});
         }
 
         bars += plan.bars;
@@ -11932,7 +11990,7 @@ async function renderWav() {
             if (p.track === "drums") {
                 playDrum(ctx, mixer.drums, p, at, long);
             } else {
-                playNote(ctx, mixer[p.track], p.track, p.pitch, at, p.l * long, long, seedOf(p));
+                playNote(ctx, mixer[p.track], p.track, p.pitch, at + p.late, p.l * long - p.late, long, seedOf(p));
             }
         }
 
@@ -12029,7 +12087,7 @@ function makeMidi() {
         let last = 0;
 
         for (const p of parts.filter(p => p.track === track)) {
-            all.push({at: Math.round(p.s * perTick), on: 1, pitch: p.pitch, soft: p.soft});
+            all.push({at: Math.round((p.s + p.late / tickSeconds()) * perTick), on: 1, pitch: p.pitch, soft: p.soft});
             all.push({at: Math.round((p.s + p.l) * perTick), on: 0, pitch: p.pitch});
         }
 
@@ -13923,6 +13981,8 @@ $("clear").onclick = () => gridTrack() === "drums" ? $("clearDrums").click() : c
 $("tempo").onchange = () => change({tempo: clamp(Math.round(Number($("tempo").value)) || melody.tempo, 40, 220)});
 $("tempoSlide").oninput = () => $("tempo").value = $("tempoSlide").value;
 $("tempoSlide").onchange = () => change({tempo: Number($("tempoSlide").value)});
+$("feel").append(...Object.entries(FEELS).map(([ms, label]) => new Option(label, ms)));
+$("feel").onchange = () => change({feel: Number($("feel").value)});
 $("times").onchange = () => changeSettings({exportTimes: Number($("times").value)});
 $("exportPart").onchange = () => changeSettings({exportPart: $("exportPart").value});
 $("what").onchange = () => changeSettings({exportWhat: $("what").value});
@@ -14878,6 +14938,7 @@ function pageTables() {
         mostPlaces: MOST_PLACES,
         drums: DRUMS,
         drumBar: DRUM_BAR,
+        feels: Object.keys(FEELS).map(Number),
         drumLetters: HIT_PARTS,
         drumLengths: DRUM_LENGTHS,
         drumKits: Object.keys(KITS),
