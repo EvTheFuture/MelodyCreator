@@ -249,6 +249,7 @@ def project_schema(t):
                 "quantize": choice([0, 0.25, 0.5, 1, 2, 4]),
                 "style": choice(["", *t["melodyStyles"]]),
                 "refineStyle": choice(["", *t["melodyStyles"]]),
+                "harmony": choice(["light", "some", "full"], "how much harmony the button Add harmony gives a melody"),
                 "chordStyle": choice(["", *t["chordStyles"]]),
                 "form": choice(["", *t["forms"]]),
                 "padKind": between(0, len(t["chordKinds"]) - 1, kind="integer"),

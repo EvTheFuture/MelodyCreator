@@ -1678,6 +1678,10 @@ input[type="range"] {
         gap: 6px;
     }
 
+    #harmony {
+        grid-column: span 2;
+    }
+
     /* Equal columns under the words, as many as there are buttons */
     #area > span {
         flex-basis: 100%;
@@ -2338,14 +2342,16 @@ input[type="range"] {
         <div class="line" id="gridLine">
             <div class="line" id="gridTabs" role="group" aria-label="The tracks on the grid"></div>
             <button class="btn solo" id="gridSolo" title="Hear only the tracks that are chosen here (O). Goes along when you choose others">Solo</button>
-            <button class="btn" id="refine" aria-expanded="false" aria-controls="refinePanel" title="Makes the melody more melodic, the whole or a single bar, also in a genre">Refine<span class="large"> melody</span></button>
+            <button class="btn" id="refine" aria-expanded="false" aria-controls="refinePanel" title="Makes the melody more melodic, the whole or a single bar, also in a genre, or adds harmony to it">Refine<span class="large"> melody</span></button>
             <button class="btn" id="gridSelect" title="Choose an area on the grid, to move its notes up or down or copy it somewhere else">Select</button>
         </div>
 
-        <div class="line" id="refinePanel" role="group" aria-label="Refine melody" hidden>
-            <select class="field" id="refineBar" aria-label="What to refine" title="The whole melody, or only the notes that begin in one bar"></select>
+        <div class="line" id="refinePanel" role="group" aria-label="Refine melody or add harmony" hidden>
+            <select class="field" id="refineBar" aria-label="What to refine" title="The whole melody, or only the notes that begin in one bar. Goes for harmony too"></select>
             <select class="field" id="refineStyle" aria-label="Genre" title="Gives the melody the rhythms of a genre, and keeps its notes as far as they fit"></select>
             <button class="btn main" id="refineNow" title="Adds, takes away or moves a few notes. Press again for another way">Refine it</button>
+            <select class="field" id="harmony" aria-label="How much harmony" title="Which notes of the melody get other notes at the same time"></select>
+            <button class="btn" id="harmonize" title="Adds notes below the melody that fit the chords, and leaves the melody as it is. Press again for another way">Add harmony</button>
         </div>
 
         <div class="line" id="area" role="group" aria-label="The chosen area" hidden>
@@ -3885,6 +3891,7 @@ function freshSettings() {
         shown: [],
         style: "",
         refineStyle: "",
+        harmony: "some",
         chordStyle: "",
         form: "",
         padKind: 0,
@@ -4025,6 +4032,7 @@ function readMelody(raw) {
     settings.exportPart = ["song", "section"].includes(saved.exportPart) ? saved.exportPart : settings.exportPart;
     settings.style = saved.style === "" || Object.hasOwn(MELODY_STYLES, saved.style) ? saved.style : "";
     settings.refineStyle = Object.hasOwn(MELODY_STYLES, saved.refineStyle) ? saved.refineStyle : "";
+    settings.harmony = Object.hasOwn(HARMONIES, saved.harmony) ? saved.harmony : "some";
     settings.chordStyle = Object.hasOwn(CHORD_STYLES, saved.chordStyle) ? saved.chordStyle : "";
     const form = OLD_FORMS[saved.form] ?? saved.form;
     settings.form = Object.hasOwn(FORMS, form) ? form : "";
@@ -5493,6 +5501,113 @@ function refinedNotes(m = melody, {only = null, style = ""} = {}) {
         removed: old.length - kept.length + under.length - still.length,
         moved: kept.filter(n => n.d !== old[n.was].d || Math.abs(n.s - old[n.was].s) >= 0.5).length,
     };
+}
+
+// How much harmony a melody can get, by what it is called in the list
+const HARMONIES = {light: "Long notes only", some: "Where it suits", full: "Every note, up to three"};
+
+// How good each distance below the melody sounds, in rows. Lower is better: thirds and sixths, then
+// fourths, fifths and the octave. Seconds and sevenths rub and are left out
+const HARMONY_COSTS = {2: 0, 5: 0.2, 3: 0.8, 4: 0.9, 7: 1.6};
+
+// What a harmony note may cost at most. Otherwise the melody is better alone there
+const MOST_HARMONY_COST = 3;
+
+// How many notes a note of the melody should have at the same time, itself included
+function voicesFor(n, amount, ends, isHome, m) {
+    const {beat} = METERS[m.meter];
+
+    if (amount === "full") {
+        return n.l < 0.5 ? 1 : isHome && (ends || n.l >= beat) ? 3 : 2;
+    }
+
+    if (ends || n.l >= beat) {
+        return isHome && amount === "some" && ends && n.l >= 2 * beat ? 3 : isHome || amount === "some" ? 2 : 1;
+    }
+
+    return amount === "some" && isOnBeat(n.s, m) && n.l >= beat / 2 ? 2 : 1;
+}
+
+// The notes to add under a melody, so that it sounds in two or three parts. The melody itself is
+// not changed and stays the highest. Each note fits the chord and the key, goes along with a note
+// of the melody, and lies near the harmony note before it. With a bar in "only", just the
+// notes that begin in that bar get any. With more in "wild", it chooses less strictly
+function harmonyNotes(m = melody, {only = null, amount = "some", wild = 0} = {}) {
+    const {bar, beat} = METERS[m.meter];
+    const heard = heardNotes(m).sort(byPlace);
+    const line = oneByOne(topLine(heard));
+    const chordAt = chordFinder(refineChords(m).chords, m);
+    const added = [];
+    const luck = new Map();
+    let before = null;
+
+    // The same each time for the same place in a bar, so that bars that are alike stay alike
+    const chance = (...what) => {
+        const key = what.join();
+        luck.set(key, luck.get(key) ?? Math.random() * wild);
+        return luck.get(key);
+    };
+
+    line.forEach((n, i) => {
+        const chord = chordAt(n.s);
+        const isHome = chord !== null && inChord(n.d, chord, m);
+        const ends = endsPhrase(line, i, m);
+
+        if (chord === null || only !== null && Math.floor(n.s / bar) !== only) {
+            return;
+        }
+
+        // What sounds there already. Those that only overlap a little are one after the other
+        const near = [...heard, ...added].filter(o => !(o.d === n.d && o.s === n.s)
+            && Math.min(o.s + o.l, n.s + n.l) - Math.max(o.s, n.s) > Math.min(LATE_FINGER, n.l / 2));
+
+        // On the same row even those would be cut
+        const isFree = row => near.every(o => Math.abs(o.d - row) > 1)
+            && ![...heard, ...added].some(o => o.d === row && o.s < n.s + n.l && n.s < o.s + o.l);
+        const later = chordAt(n.s + n.l - Math.min(0.5, n.l / 2));
+
+        const cost = below => {
+            const row = n.d - below;
+            const fits = inChord(row, chord, m);
+
+            // A short note between two others can have one that only goes along with it
+            const passing = !isHome && n.l <= beat / 2 && (below === 2 || below === 5);
+
+            if (!isMelodyRow(row) || !isFree(row) || !fits && !passing) {
+                return Infinity;
+            }
+
+            const apart = pitchOf(melodyTrack(m), n.d, m) - pitchOf(melodyTrack(m), row, m);
+
+            // Two parts that move in step a fifth or an octave apart sound hollow
+            const hollow = before && below === before.d - before.row && (below === 4 || below === 7) && n.d !== before.d;
+
+            return HARMONY_COSTS[below] + (apart === 6 ? 1.5 : 0) + (fits ? 0 : 0.3) + (hollow ? 1.5 : 0)
+                + (later !== chord && !inChord(row, later, m) ? 1.5 : 0)
+                + (before ? 0.12 * Math.abs(row - before.row) : 0) + chance(quantized(n.s % bar, 1), n.d, chord, below);
+        };
+
+        const wanted = voicesFor(n, amount, ends, isHome, m);
+        let first = null;
+
+        for (let voices = near.length + 1; voices < Math.min(wanted, MOST_VOICES); voices++) {
+            const ways = Object.keys(HARMONY_COSTS).map(Number).map(below => ({below, cost: cost(below)}));
+            const best = ways.reduce((a, b) => b.cost < a.cost ? b : a);
+
+            if (best.cost > MOST_HARMONY_COST) {
+                break;
+            }
+
+            const row = n.d - best.below;
+            added.push({d: row, s: n.s, l: n.l});
+            near.push(added.at(-1));
+            first ??= row;
+        }
+
+        before = first === null ? null : {d: n.d, row: first};
+    });
+
+    return added;
 }
 
 // The melody among notes that sound together: those with no higher one where they begin. A
@@ -10703,7 +10818,7 @@ function drawHumButton() {
     $("humWord").textContent = on ? "Stop" : "Hum";
     $("humButton").setAttribute("aria-pressed", on);
 
-    for (const id of ["play", "inspire", "refineNow", "record", "humHear"]) {
+    for (const id of ["play", "inspire", "refineNow", "harmonize", "record", "humHear"]) {
         $(id).disabled = on;
     }
 }
@@ -14545,6 +14660,82 @@ function refine() {
 
 $("refineNow").onclick = refine;
 
+// The notes that were added under each melody, by the melody it became. Pressing again, or with
+// another choice, puts others in their place instead of adding more and more
+const harmonized = new Map();
+
+// Give the melody on the grid more notes at the same time, where that suits it
+function harmonize() {
+
+    if (drag) {
+        return;
+    }
+
+    // A bar that loops goes on with that. What is being recorded becomes a change of its own first
+    const looped = playing?.repeats ? playing.only : null;
+    stop();
+    const track = gridTrack();
+
+    if (kindOf(track) !== "melody") {
+        return;
+    }
+
+    const {bar} = METERS[melody.meter];
+    const only = refineOnly.bar;
+    const amount = melody.settings.harmony;
+    const plain = list => JSON.stringify(list.map(({d, s, l}) => [s, d, l]).sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+    const isSame = (a, b) => a.d === b.d && a.s === b.s && a.l === b.l;
+
+    // Of a loop, only its own bars get harmony, and it is then heard in every repeat
+    const loop = loopOf(track);
+    const inside = loop && only !== null ? only % loop : only;
+    const isAsked = n => only === null || Math.floor((loop ? n.s % (loop * bar) : n.s) / bar) === inside;
+    const earlier = harmonized.get(inspiredKey()) ?? [];
+    const from = notesOf().filter(n => !(isAsked(n) && earlier.some(o => isSame(o, n))));
+    const m = loopView(track, {...melody, ...trackParts({notes: from})});
+
+    if (!heardNotes(m).length) {
+        toast("There is no melody to add harmony to yet. Draw one, hum it, or press Inspire.");
+        return;
+    }
+
+    // The best way first, and when that is what there is, others that are nearly as good
+    const now = plain(notesOf());
+    const made = Array.from({length: 30}, (_, i) => harmonyNotes(m, {only: inside, amount, wild: i ? 1 : 0}))
+        .map(added => ({count: added.length, added: repeated(added, loop)}))
+        .find(({count, added}) => count && plain([...from, ...added]) !== now);
+
+    if (!made) {
+        const where = only === null ? "here" : "in bar " + (only + 1);
+        toast(earlier.some(isAsked) ? `Found no other harmony ${where}.`
+            : notesOf().some(n => isAsked(n) && !topLine(heardNotes()).some(o => isSame(o, n)))
+                ? `The melody has harmony already ${where}, and no more suits it.` + (amount === "full" ? "" : " Choose every note for more.")
+            : `Found no place for harmony ${where}. It goes below the melody, so a low melody may need to move up first.`);
+        return;
+    }
+
+    // Turned on, or nothing new would be heard
+    const parts = trackParts({notes: [...from, ...made.added].sort(byPlace)});
+    const tracks = parts.tracks ?? melody.tracks;
+    letBeHeard(track);
+    change({...parts, tracks: {...tracks, [track]: {...tracks[track], on: true}}});
+    harmonized.set(inspiredKey(), [...earlier.filter(n => !isAsked(n)), ...made.added]);
+
+    if (only === null) {
+        startTick = 0;
+        play();
+    } else {
+        playBar(only, looped === only);
+    }
+
+    toast(`Harmony${only === null ? "" : ` in bar ${only + 1}`}: ${made.count} ${made.count === 1 ? "note" : "notes"} added`
+        + " below the melody. Press again for another way, or Undo.");
+}
+
+$("harmonize").onclick = harmonize;
+$("harmony").append(...Object.entries(HARMONIES).map(([value, name]) => new Option(name, value)));
+$("harmony").onchange = () => changeSettings({harmony: $("harmony").value});
+
 $("inspire").onclick = () => {
 
     if (drag) {
@@ -15041,6 +15232,7 @@ function drawSettings() {
     $("quantize").value = settings.quantize;
     $("style").value = settings.style;
     $("refineStyle").value = settings.refineStyle;
+    $("harmony").value = settings.harmony;
     $("chordStyle").value = settings.chordStyle;
     $("quantizeNow").hidden = !settings.quantize;
     $("humHear").value = settings.humMusic ? "music" : "clicks";

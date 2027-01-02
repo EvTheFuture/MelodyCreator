@@ -260,6 +260,19 @@ melodic but keeps its feel, whether you drew it, hummed it or got it from Inspir
   change a note yourself, it begins from the melody as it is then. **Undo** goes back.
 - The notes it adds are never shorter than a square, so 1/16 in the corner of the grid gives it more to work with.
 
+## Add harmony
+
+**Add harmony** makes a melody with one note at a time into one with two or three, where that suits it. It is in the same
+line as **Refine it**, under **Refine melody**. The first list there, the whole melody or a single bar, goes for this too.
+
+- **Where it suits** adds a note to long notes, to notes on a beat that are not too short, and where a phrase ends. A long
+  note at the end of a phrase can get two. **Long notes only** is more careful, and **Every note, up to three** is the fullest.
+- Your melody is not changed and is always the highest. The new notes are below it, mostly a third or a sixth, fit
+  the chord and begin and end together with it. Without chords it goes by those that would suit the melody.
+- Where nothing fits, the melody is left alone. A very low melody has no room below it, so move it up first with **Select**.
+- Press it again for another way, or choose another amount first. The new harmony takes the place of the one before.
+  **Undo** goes back.
+
 ## Project folders
 
 Each melody is a project with a folder of its own, `projects/<id>-<title>`. The file `project.json` in it
