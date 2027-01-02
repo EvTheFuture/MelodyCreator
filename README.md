@@ -56,8 +56,11 @@ network you trust, and never open the port to the internet.
   to make it longer. Notes on different rows can overlap, to sound together.
 - Changing the key moves the melody along and keeps its shape.
 - Click the line with the bar numbers to play from there. The arrow beside a number plays only that bar, and so does a
-  long press on the line. The number and the arrow stay in sight while you scroll in the bar.
-- The list in the corner of the grid, beside the bar number and its arrow, is how short a note a square is: 1/8, 1/16, 1/32 or
+  long press on the line. While the bar plays, the arrow is a square that stops it.
+- The two bent arrows after it loop only that bar. Press them while the bar is heard, also when all of the melody plays, and it
+  loops without a break. Press them again to let the bar play to its end and stop. The number and the buttons stay in sight
+  while you scroll in the bar.
+- The list in the corner of the grid, beside the bar number and its buttons, is how short a note a square is: 1/8, 1/16, 1/32 or
   1/64. The drums have all but 1/8.
 - **More** has the octave and Clear all notes.
 - Every change is saved by itself.
@@ -232,7 +235,7 @@ melodic but keeps its feel, whether you drew it, hummed it or got it from Inspir
 **Refine it**.
 
 - The first list is what to refine: the **whole melody** or a single bar. Only notes that begin in that bar are changed, and
-  only that bar is played afterwards.
+  only that bar is played afterwards. If you loop the bar, it goes on looping while you refine it.
 - The second list is the **genre**. **Its own style** makes the small changes below. A genre, such as Jazz, House or Ballad,
   gives each bar a rhythm of that genre, the one that is near to its own. Your notes keep their order and pitch as far as they
   fit, so this changes more. Genres with short notes change the squares to sixteenths.

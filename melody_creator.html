@@ -477,8 +477,11 @@ input[type="range"] {
     font-weight: 600;
 }
 
-/* Plays only the bar it stands in */
+/* Play or stop only the bar they stand in, and loop it */
 #ruler button {
+    display: grid;
+    place-items: center;
+    margin-right: 4px;
     height: calc(var(--ruler) - 6px);
     padding: 0 7px;
     background: var(--raised);
@@ -492,6 +495,21 @@ input[type="range"] {
 #ruler button:hover {
     border-color: var(--dim);
     color: var(--text);
+}
+
+#ruler button.on {
+    border-color: var(--copper);
+    color: var(--copper);
+}
+
+#ruler svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 /* The right end of a chord, to drag. It lies on top of the list of the chord */
@@ -6813,19 +6831,22 @@ function drawBoard() {
         const label = document.createElement("div");
         const number = document.createElement("span");
         const only = document.createElement("button");
+        const again = document.createElement("button");
         place.className = "bar";
         place.style.left = i * meter.bar * tickWidth() + "px";
         place.style.width = meter.bar * tickWidth() + "px";
         number.textContent = i + 1;
-        only.textContent = "▶\ufe0e";
-        only.title = "Play only bar " + (i + 1);
-        only.setAttribute("aria-label", only.title);
-        only.tabIndex = -1;
-        only.onclick = () => playBar(i);
-        label.append(number, only);
+        only.className = "only";
+        again.className = "again";
+        again.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13 1 4 4-4 4M17 5H6a4 4 0 0 0-4 4v1M7 19l-4-4 4-4M3 15h11a4 4 0 0 0 4-4v-1"/></svg>`;
+        only.tabIndex = again.tabIndex = -1;
+        only.onclick = () => toggleBar(i);
+        again.onclick = () => toggleBarLoop(i);
+        label.append(number, only, again);
         place.append(label);
         return place;
     }));
+    markBars();
 
     drawLanes();
     $("beats").replaceChildren(...Array.from({length: meter.bar / meter.click}, () => document.createElement("i")));
@@ -7036,7 +7057,7 @@ function drawPicked() {
     $("pickedWhere").textContent = (picked.name === "chords" ? "Chord in bar " : trackName(picked.name) + ", bar ") + number
         + (s % bar ? ", beat " + (s % bar / click + 1) : "");
     $("pickedChord").setAttribute("aria-label", $("pickedWhere").textContent);
-    $("playBar").textContent = "Play bar " + number;
+    markBars();
 }
 
 // Open the list of the chord that is picked. Where the browser can't, it is ready to be pressed
@@ -8630,13 +8651,16 @@ function watchAudio() {
         audio.resume().catch(() => {});
     } else if (cures === 2 && !take && !hum) {
         const tick = Math.floor(shownTick);
-        const {until, place} = playing;
+        const {only, repeats, place} = playing;
+        const end = barEnd();
         stop();
         makeAudio();
 
         // A single bar may have come to its end
-        if (until === null || tick < until) {
-            play(tick, false, until, place);
+        if (only === null || tick < end) {
+            play(tick, false, only, place, repeats);
+        } else if (repeats) {
+            playBar(only, true);
         }
     } else {
         cures = 0;
@@ -9425,9 +9449,10 @@ let startTick = 0;
 let shownTick = 0;
 
 // Play from a tick. A recording begins with one bar of clicks before it, whose
-// ticks are below the first. It ends at a tick when one is given, whatever Loop says.
+// ticks are below the first. With "only", the number of a bar, it ends with that bar,
+// whatever Loop says, or plays it again and again if it "repeats".
 // With a place in the song, it goes on from there to the end of the song
-function play(from = startTick, recording = false, until = null, place = -1) {
+function play(from = startTick, recording = false, only = null, place = -1, repeats = false) {
     endTrial();
     stop();
     letGoChord();
@@ -9443,7 +9468,7 @@ function play(from = startTick, recording = false, until = null, place = -1) {
     const {bar} = METERS[melody.meter];
     const lead = recording ? bar : 0;
     from = recording ? from - from % bar : from;
-    playing = {out, mixer: makeMixer(audio, out), from, lead, until, tick: from, first: true, place, turn: 0,
+    playing = {out, mixer: makeMixer(audio, out), from, lead, only, repeats, tick: from, first: true, place, turn: 0,
         at: audio.currentTime + 0.15, marks: []};
 
     for (const [name, gain] of Object.entries(playing.mixer)) {
@@ -9473,6 +9498,7 @@ function play(from = startTick, recording = false, until = null, place = -1) {
     }
 
     $("playSong").textContent = place < 0 ? "Play song" : "Stop song";
+    markBars();
 }
 
 function stop() {
@@ -9511,6 +9537,7 @@ function stop() {
     awake?.stop(audio.currentTime + 0.15);
     $("play").textContent = "Play";
     $("playSong").textContent = "Play song";
+    markBars();
     markPlace(-1);
     lightBeat(-1);
     markSounding(-1);
@@ -9527,10 +9554,65 @@ function viewAt(place) {
     return sectionViews().find(m => m.section === melody.song[place]);
 }
 
-// One bar and no more. Play goes on from where it would have
-function playBar(i) {
+// One bar and no more, or that bar again and again. Play goes on from where it would have
+function playBar(i, repeats = false) {
+    play(i * METERS[melody.meter].bar, false, i, -1, repeats);
+}
+
+// The tick after the bar that is played by itself, or null when it is not only one
+function barEnd() {
+    return playing.only === null ? null : (playing.only + 1) * METERS[melody.meter].bar;
+}
+
+// Play a bar by itself, or stop it
+function toggleBar(i) {
+
+    if (playing?.only === i) {
+        stop();
+    } else {
+        playBar(i);
+    }
+}
+
+// Loop a bar, or let it end after this time. One that is heard already goes on without a break,
+// also when all of the melody was playing
+function toggleBarLoop(i) {
     const {bar} = METERS[melody.meter];
-    play(i * bar, false, (i + 1) * bar);
+
+    if (playing?.only === i) {
+        playing.repeats = !playing.repeats;
+    } else if (playing && playing.place < 0 && playing.only === null && !take && !hum && !stabTake
+        && Math.floor(heardTick().tick / bar) === i && playing.tick <= (i + 1) * bar && playing.tick > i * bar) {
+        playing.only = i;
+        playing.repeats = true;
+    } else {
+        playBar(i, true);
+    }
+
+    markBars();
+}
+
+// Show which bar is played by itself, with a button to stop it, and whether it loops
+function markBars() {
+    [...$("ruler").children].forEach((place, i) => {
+        const only = place.querySelector(".only");
+        const again = place.querySelector(".again");
+        const plays = playing?.only === i;
+        const loops = plays && playing.repeats;
+        only.textContent = plays ? "■\ufe0e" : "▶\ufe0e";
+        only.title = (plays ? "Stop bar " : "Play only bar ") + (i + 1);
+        again.title = loops ? `Stop looping bar ${i + 1}, and let it play to its end` : "Loop only bar " + (i + 1);
+        only.classList.toggle("on", plays);
+        again.classList.toggle("on", loops);
+        only.setAttribute("aria-label", only.title);
+        again.setAttribute("aria-label", "Loop only bar " + (i + 1));
+        again.setAttribute("aria-pressed", loops);
+    });
+
+    if (picked) {
+        const i = Math.floor(picked.s / METERS[melody.meter].bar);
+        $("playBar").textContent = (playing?.only === i ? "Stop bar " : "Play bar ") + (i + 1);
+    }
 }
 
 // Hand the next moment's notes and clicks to the sound card ahead of time.
@@ -9551,9 +9633,11 @@ function schedule() {
             playing.parts = null;
         }
 
-        if (!view || !playing.lead && playing.tick >= (playing.until ?? totalTicks(view))) {
+        if (!view || !playing.lead && playing.tick >= (barEnd() ?? totalTicks(view))) {
+            const {only} = playing;
 
-            if (inSong || playing.until !== null || !melody.settings.loop) {
+            // Humming is once through. A bar may be gone, if the melody was made shorter
+            if (inSong || hum || (only === null ? !melody.settings.loop : !playing.repeats || only >= view.bars)) {
                 // The last notes may ring out
                 playing.end ??= playing.at + longestTail(Object.keys(playing.mixer).filter(name => trackLevel(name)));
                 return;
@@ -9561,8 +9645,11 @@ function schedule() {
 
             // Loop may have been turned on while they did
             playing.end = null;
-            playing.tick = 0;
+            playing.tick = only === null ? 0 : only * METERS[melody.meter].bar;
             playing.turn++;
+
+            // A chord from the bar before is heard each time
+            playing.first = only !== null;
             take?.fresh.clear();
             take?.freshChords.clear();
             stabTake?.fresh.clear();
@@ -9576,7 +9663,7 @@ function schedule() {
         const tick = playing.tick - lead;
 
         // Nothing is held longer than what is to be played
-        const endOf = p => Math.min(p.s + p.l, playing.until ?? Infinity);
+        const endOf = p => Math.min(p.s + p.l, barEnd() ?? Infinity);
 
         // In a song, only the tracks that take part in the section are played. They may
         // change in the middle of it, with Solo or when one is turned on or off
@@ -10567,7 +10654,7 @@ async function startHum() {
         mine.frames.push(...listen(samples));
     };
 
-    play(startTick, true, totalTicks());
+    play(startTick, true);
     drawHumButton();
     tellHum("Get ready");
 }
@@ -10968,7 +11055,7 @@ $("padTrack").onchange = () => {
 
 $("pickedChord").onchange = () => changeChord(picked.name, picked.s, $("pickedChord").value);
 $("hearPicked").onclick = () => hearLaneChord(picked.name, picked.s, chordBlocks(chordsOf(picked.name)).find(b => b.s === picked.s).chord, true);
-$("playBar").onclick = () => playBar(Math.floor(picked.s / METERS[melody.meter].bar));
+$("playBar").onclick = () => toggleBar(Math.floor(picked.s / METERS[melody.meter].bar));
 $("closePicked").onclick = () => {
     const {name, s} = picked;
     picked = null;
@@ -11518,13 +11605,15 @@ function updateStab(code) {
     }
 
     const {tick} = heardTick();
-    const end = totalTicks();
-    const startsOver = melody.settings.loop && playing.place < 0 && playing.until === null;
+    const {only, repeats} = playing;
+    const end = barEnd() ?? totalTicks();
+    const first = only === null ? 0 : only * METERS[melody.meter].bar;
+    const startsOver = only === null ? melody.settings.loop && playing.place < 0 : repeats;
 
-    // Just before the melody starts over, it is meant for the first beat
+    // Just before the melody starts over, or the bar that loops, it is meant for the first beat
     const over = Math.round(tick) >= end && startsOver;
-    const s = over ? 0 : Math.min(Math.round(tick), end - 1);
-    const from = over ? tick - end : tick;
+    const s = over ? first : Math.min(Math.round(tick), end - 1);
+    const from = over ? tick - end + first : tick;
     const block = voicedChords(name).find(b => isWithin(s, b));
 
     if (!block) {
@@ -14173,7 +14262,8 @@ function refine() {
         return;
     }
 
-    // What is being recorded becomes a change of its own first
+    // A bar that loops goes on with that. What is being recorded becomes a change of its own first
+    const looped = playing?.repeats ? playing.only : null;
     stop();
     const track = gridTrack();
 
@@ -14223,7 +14313,7 @@ function refine() {
         startTick = 0;
         play();
     } else {
-        playBar(only);
+        playBar(only, looped === only);
     }
 
     const {added, removed, moved} = made;
@@ -14680,11 +14770,18 @@ for (const [from, to] of [["scroll", "rulerView"], ["rulerView", "scroll"]]) {
     });
 }
 
-// A long press plays only the bar that is pressed. On an iPhone the first sound can
+// A long press plays only the bar that is pressed, or does what its button there does. On an iPhone the first sound can
 // only begin when the finger is lifted
 let barHeard = false;
 
 function playPressedBar(e) {
+    const button = e.target.closest("button");
+
+    if (button) {
+        button.onclick();
+        return;
+    }
+
     playBar(Math.floor(placeOf(e).square * gridStep() / METERS[melody.meter].bar));
 }
 
@@ -14698,7 +14795,7 @@ whenHeld($("ruler"), e => {
 
 $("ruler").onclick = e => {
 
-    // The buttons there play a single bar
+    // The buttons there play, stop or loop a single bar
     if (e.target.closest("button")) {
         return;
     }
