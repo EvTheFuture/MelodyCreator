@@ -316,9 +316,11 @@ that folder.
 ## Chords and arpeggio
 
 - **Inspire chords** makes a random progression and plays it. Most styles mix plain chords with sevenths, sus chords
-  and added ninths, all from the notes of the key. If there is a melody, it picks one that suits it.
-- Or choose a chord for each bar under the grid, or let **Suggest chords** find those that fit the
-  melody. They follow along when the key is changed.
+  and added ninths, all from the notes of the key. If there is a melody, its
+  notes lead the way: chords that clash with them are left out, and where the melody comes back the chords most often do too.
+- Or choose a chord for each bar under the grid, or let **Suggest chords** find those that go best
+  with the melody and with one another. Long notes and those on the beat count the most, for both buttons. Melodies that
+  are turned off do not count, unless all of them are. They follow along when the key is changed.
 - The list beside them is the **chord style**, for both. **Simplest** has plain chords that last whole bars. In the
   others some bars have several chords: now and then in Pop, Rock and Folk, and in most bars in Jazz.
   **Minimal techno** often holds a chord for two bars or more. Choosing a style

@@ -36,7 +36,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import melody_schema
 
-VERSION = "0.6.63"
+VERSION = "0.6.64"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "melody_creator.html")
 

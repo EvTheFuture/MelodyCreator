@@ -2483,8 +2483,8 @@ input[type="range"] {
                     <button class="btn" id="chordsStabs" aria-expanded="false" aria-controls="stabPanel" title="Make a rhythm of your own: choose where the stabs come, or tap them while the music plays">Edit stabs</button>
                     <select class="field" id="chordsFollows" title="Which chords this track plays" hidden></select>
                     <select class="field" id="chordStyle" data-only aria-label="Chord style" title="The kind of chords that Inspire chords and Suggest chords make, and how often they change"></select>
-                    <button class="btn" id="suggest" data-only title="The chords of this style that fit the melody best">Suggest chords</button>
-                    <button class="btn" id="inspireChords" data-only title="A random progression in this style, one that suits the melody if there is one. Press again for another">Inspire chords</button>
+                    <button class="btn" id="suggest" data-only title="The chords of this style that go best with the notes of the melody and with one another">Suggest chords</button>
+                    <button class="btn" id="inspireChords" data-only title="A random progression in this style, led by the notes of the melody if there is one. Press again for another">Inspire chords</button>
                     <button class="btn" id="openPads" data-only aria-expanded="false" aria-controls="padPanel" title="Play the chords of the key live, and record them">Chord pads</button>
                     <button class="btn" id="noChords" data-only>Clear</button>
                     <button class="btn" id="chordsRemove" hidden>Remove</button>
@@ -4634,15 +4634,83 @@ function followed(before, after) {
 // The melody from one tick to another, as steps of the key with how much each
 // says about the chord
 function stepWeights(notes, start, end, m) {
-    const {beat} = METERS[m.meter];
+    const {bar} = METERS[m.meter];
 
     return notes.map(n => {
         const from = Math.max(n.s, start);
         const long = Math.min(n.s + n.l, end) - from;
 
-        // A note on the beat says more than one between
-        return {step: n.d % 7, weight: long * (from % beat === 0 ? 1.5 : 1)};
+        // A note on the beat says more than one between, and one that begins with the bar the most
+        const strong = !isOnBeat(from, m) ? 1 : n.s >= start && quantized(from, 1) % bar === 0 ? 2 : 1.5;
+        return {step: n.d % 7, weight: long * strong};
     }).filter(n => n.weight > 0);
+}
+
+// The notes that chords are chosen for: those of the melodies that are turned on, or of
+// all of them when none is
+function chordNotes(m = melody) {
+    const on = tracksOf("melody", m).filter(name => m.tracks[name].on).flatMap(name => heardNotes(m, notesOf(name, m)));
+    return on.length ? on : allNotes(m);
+}
+
+// How well a chord goes with a part of the melody, from -1 to 1. A note of the melody just
+// above one of the chord, such as F on C or C on G, is what sounds wrong, and counts the most.
+// So does the third on a sus chord, which is without it to leave that open
+function chordFit(heard, chord, m) {
+    const scale = SCALES[m.scale];
+    const {step, kind} = readChord(chord, m);
+    const inside = KINDS[kind].steps.map(up => (step + up) % 7);
+    const whole = heard.reduce((sum, n) => sum + n.weight, 0);
+    const open = !inside.includes((step + 2) % 7);
+    const wrong = n => open && n === (step + 2) % 7 || inside.some(tone => (scale[n] - scale[tone] + 12) % 12 === 1);
+    const says = n => inside.includes(n) ? 1 : wrong(n) ? -1 : -0.4;
+
+    return whole ? heard.reduce((sum, n) => sum + n.weight * says(n.step), 0) / whole : 0;
+}
+
+// What the melody says about the chord in any part of the section. Chords that loop are
+// heard with every repeat of their loop, so they have to suit them all
+function melodyEar(m, style) {
+    const notes = chordNotes(m);
+    const loop = loopOf("chords", m) * METERS[m.meter].bar;
+    const starts = loop ? Array.from({length: Math.ceil(totalTicks(m) / loop)}, (_, i) => i * loop) : [0];
+    const known = new Map();
+
+    return ({s, l}) => {
+        const key = s + " " + l;
+
+        if (!known.has(key)) {
+            const heard = starts.flatMap(from => stepWeights(notes, from + s, from + s + l, m));
+
+            // For each step of the key its kinds in this style, how well they go with the melody
+            // and how well the best of them does when what is usual in the style counts too
+            const steps = [0, 1, 2, 3, 4, 5, 6].map(step => {
+                const most = Math.max(...style.kinds);
+                const found = kindsOn(step, m, style);
+                const kinds = (found.length ? found : [0]).map(kind => {
+                    const chord = step + 7 * kind;
+                    const fit = chordFit(heard, chord, m);
+                    return {chord, kind, fit, score: fit + 0.15 * Math.log((style.kinds[kind] || most) / most)};
+                });
+                return {step, kinds, best: kinds.reduce((a, b) => b.score > a.score ? b : a)};
+            });
+
+            // The same melody again is known by this, wherever it is
+            const same = heard.map(n => n.step + ":" + n.weight).sort().join();
+            known.set(key, {steps, silent: !heard.length, same});
+        }
+
+        return known.get(key);
+    };
+}
+
+// How welcome a step of the key is in a style after the chord before it
+function turnScore(step, before, m, style) {
+    const likes = style.likes[m.scale];
+    const weights = before === null ? STARTS[m.scale] : FOLLOWS[m.scale][before];
+
+    return LIKED[m.scale][step] + 0.1 * Math.log(likes[step] / Math.max(...likes))
+        + (step === before ? -0.15 : 0.1 * Math.log((weights[step] ?? 0.2) / 4));
 }
 
 // The style chosen for chords, or one that can be anything
@@ -4656,75 +4724,102 @@ function barOf(starts, chords, held = false) {
     return barEntry(starts.map((at, i) => ({at, chord: chords[i], tied: held && !i})).filter((_, i) => !i || chords[i] !== chords[i - 1]));
 }
 
-// Chords by how much of the melody is in them, and changes within a bar where
-// the style has them. Of its phrases, the one that fits best is taken
-function suggestChords(m = melody) {
+// The places for chords in a phrase that begins with a bar, without their chords. One that
+// is held through the next bar is as long as both
+function phraseSpans(letters, first, m) {
     const {bar} = METERS[m.meter];
-    const notes = allNotes(m);
-    const used = Math.ceil(Math.max(0, ...notes.map(n => n.s + n.l)) / bar);
-    const chords = Array(16).fill(null);
-    const style = chordStyleOf(m);
-    let before = null;
+    const spans = [];
 
-    for (let first = 0; first < used; first += 4) {
-        const letters = phrase => [...phrase].slice(0, used - first);
-        const tries = style.phrases.map(phrase => {
-            let last = before;
-            let score = 0;
-            const bars = letters(phrase).map((letter, j) => {
-                const starts = CHORD_BARS[letter][m.meter];
-                const found = starts.map((at, k) => {
-                    const end = starts[k + 1] ?? bar;
-                    const start = (first + j) * bar;
-                    const home = first + j === used - 1 && k === starts.length - 1;
-                    const only = letter === "s" ? last : null;
-                    const best = bestChord(stepWeights(notes, start + at, start + end, m), last, home, m, only);
-                    last = best.chord;
-                    score += best.score * (end - at) / bar;
-                    return best.chord;
-                });
+    [...letters].forEach((letter, i) => {
+        const starts = CHORD_BARS[letter][m.meter];
 
-                // A change has to be worth it
-                score -= 0.15 * (starts.length - 1);
-                return {starts, found, held: letter === "s"};
-            });
+        if (letter === "s" && spans.length) {
+            spans.at(-1).l += bar;
+        } else {
+            spans.push(...starts.map((at, k) => ({s: (first + i) * bar + at, l: (starts[k + 1] ?? bar) - at})));
+        }
+    });
 
-            return {bars, last, score};
-        });
-        const best = tries.reduce((a, b) => b.score > a.score ? b : a);
-
-        best.bars.forEach(({starts, found, held}, j) => {
-            chords[first + j] = barOf(starts, found.map(step => usualKind(step, m, style)), held);
-        });
-        before = best.last;
-    }
-
-    return chords;
+    return spans;
 }
 
-// The plain chord that suits a part of the melody, and how well it does. Where
-// only one chord will do, it is how well that one does
-function bestChord(heard, before, home, m, only = null) {
+// An entry for each bar from chords with their places. The same chord twice in a bar is
+// one, and the bars after the last have none
+function spanEntries(blocks, m) {
+    const {bar} = METERS[m.meter];
+    const end = blocks.length ? blocks.at(-1).s + blocks.at(-1).l : 0;
+    const joined = [];
 
-    // Where the melody is silent, the chord before goes on
-    if (!heard.length) {
-        return {chord: before ?? 0, score: 0};
-    }
+    for (const {s, l, chord} of blocks) {
 
-    const whole = heard.reduce((sum, n) => sum + n.weight, 0);
-    let best = {chord: 0, score: -Infinity};
-
-    for (const chord of only === null ? [0, 1, 2, 3, 4, 5, 6] : [only]) {
-        const inside = [chord, (chord + 2) % 7, (chord + 4) % 7];
-        const fits = heard.reduce((sum, n) => sum + (inside.includes(n.step) ? n.weight : -n.weight / 2), 0);
-        const score = fits / whole + LIKED[m.scale][chord] - (chord === before ? 0.15 : 0) + (home && chord === 0 ? 0.2 : 0);
-
-        if (score > best.score) {
-            best = {chord, score};
+        if (s % bar && joined.at(-1)?.chord === chord) {
+            joined.at(-1).l += l;
+        } else {
+            joined.push({s, l, chord});
         }
     }
 
-    return best;
+    return entriesOf([...joined, {s: end, l: totalTicks(m) - end, chord: null}].filter(({l}) => l > 0), Array(16).fill(null), m);
+}
+
+// The chords that go best with the melody and with one another, and changes within a bar
+// where the style has them. Every way through the section is weighed, so a chord is also
+// chosen for where it leads
+function suggestChords(m = melody) {
+    const {bar} = METERS[m.meter];
+    const style = chordStyleOf(m);
+    const ear = melodyEar(m, style);
+    const loop = loopOf("chords", m);
+    const bars = Math.min(loop || m.bars, Math.ceil(Math.max(0, ...chordNotes(m).map(n => n.s + n.l)) / bar));
+
+    // The best way to each chord so far, by the step it is on
+    let ways = new Map([[null, {score: 0, blocks: []}]]);
+
+    for (let first = 0; first < bars; first += 4) {
+        const next = new Map();
+
+        for (const phrase of new Set(style.phrases.map(letters => letters.slice(0, bars - first)))) {
+            const spans = phraseSpans(phrase, first, m);
+            let here = ways;
+
+            for (const span of spans) {
+                const {steps, silent} = ear(span);
+                const home = span.s + span.l === bars * bar;
+                const after = new Map();
+
+                for (const [before, way] of here) {
+
+                    // Where the melody is silent, the chord before goes on
+                    const able = silent ? [steps[before ?? 0]] : steps;
+
+                    for (const {step, best} of able) {
+
+                        // A change within a bar has to be worth it
+                        const score = way.score - (span.s % bar ? 0.15 : 0) + (silent ? 0
+                            : (best.score + turnScore(step, before, m, style)) * span.l / bar + (home && step === 0 ? 0.25 : 0));
+
+                        if (score > (after.get(step)?.score ?? -Infinity)) {
+                            after.set(step, {score, blocks: [...way.blocks, {...span, chord: best.chord}]});
+                        }
+                    }
+                }
+
+                here = after;
+            }
+
+            for (const [step, way] of here) {
+
+                if (way.score > (next.get(step)?.score ?? -Infinity)) {
+                    next.set(step, way);
+                }
+            }
+        }
+
+        ways = next;
+    }
+
+    const {blocks} = [...ways.values()].reduce((a, b) => b.score > a.score ? b : a);
+    return repeatedChords(spanEntries(blocks, m), loop, m);
 }
 
 function pick(list) {
@@ -4780,11 +4875,6 @@ function randomKind(step, m, style) {
     return step + 7 * (kinds.length ? pickWeighted(kinds, kind => style.kinds[kind] * (kind === 3 && step === 4 ? 3 : 1)) : 0);
 }
 
-// A chord on a step of the key, of the kind that is most usual in a style
-function usualKind(step, m, style) {
-    return step + 7 * kindsOn(step, m, style).reduce((best, kind) => style.kinds[kind] > style.kinds[best] ? kind : best, 0);
-}
-
 // A random progression as long as the melody. The first phrase comes back with a
 // new turn at the end, and sixteen bars have other chords in the third phrase
 function randomProgression(m, style) {
@@ -4829,35 +4919,67 @@ function randomProgression(m, style) {
     return [...inBars(phrase, chords), ...again, ...third ? inBars(other, kinds(third)) : inBars(phrase, chords), ...again].slice(0, m.bars);
 }
 
-// A random progression for the melody there is: one of those that fit it best
-// out of many. Without notes any will do. When any style will do too, it is
-// another one each time
+// A random progression led by the melody. Each chord is by chance, but the better it goes
+// with the notes there and the chord before, the more likely it is. Where the melody comes
+// back, its chords most often do too
+function ledProgression(m, style, ear, bars) {
+    const {bar} = METERS[m.meter];
+    const phrase = pick(style.phrases);
+    const blocks = [];
+    const chosen = [];
+    let score = 0;
+
+    for (let first = 0; first < bars; first += 4) {
+
+        for (const span of phraseSpans(phrase.slice(0, bars - first), first, m)) {
+            const {steps, silent, same} = ear(span);
+            const before = chosen.at(-1)?.step ?? null;
+            const again = silent ? null : chosen.findLast(c => c.l === span.l && c.same === same);
+            const earlier = chosen.find(c => c.s === span.s - 4 * bar);
+            const tries = steps.map(({step, kinds, best}) => ({step, kinds, score: best.score + turnScore(step, before, m, style)
+                + (again?.step === step ? 0.5 : 0) + (earlier?.step === step ? silent ? 0.4 : 0.1 : 0)}));
+            const taken = pickWeighted(tries, ({score}) => Math.exp(score / 0.15));
+            const chord = again?.step === taken.step ? again.chord : pickWeighted(taken.kinds, ({fit, kind}) =>
+                (style.kinds[kind] || 1) * Math.exp(fit / 0.2) * (kind === 3 && taken.step === 4 ? 3 : 1)).chord;
+
+            score += taken.score * span.l / bar;
+            blocks.push({...span, chord});
+            chosen.push({...span, step: taken.step, chord, same});
+        }
+    }
+
+    // It begins again from the end, and is dull with the same chord all the time
+    score += turnScore(chosen[0].step, chosen.at(-1).step, m, style);
+    score -= new Set(chosen.map(({step}) => step)).size < Math.min(3, chosen.length) ? 0.5 : 0;
+    return {chords: spanEntries(blocks, m).slice(0, m.bars), score};
+}
+
+// A random progression for the melody there is: one of those that suit it best out of
+// many. Without notes any will do. When any style will do too, it is another one each time
 function progressionFor(m = melody) {
-    const notes = allNotes(m);
     const style = {...chordStyleOf(m), ...m.settings.chordStyle ? {} : pick(Object.values(CHORD_STYLES))};
 
-    if (!notes.length) {
+    if (!chordNotes(m).length) {
         return randomProgression(m, style);
     }
 
-    const heard = new Map();
-    const heardIn = ({s, l}) => {
-        const key = s + " " + l;
-
-        if (!heard.has(key)) {
-            heard.set(key, stepWeights(notes, s, s + l, m));
-        }
-
-        return heard.get(key);
-    };
-    const fit = chords => chordParts(chords, m).reduce((sum, part) => heardIn(part).reduce((all, n) =>
-        all + (inChord(n.step, part.chord, m) ? n.weight : -n.weight / 2), sum), 0);
+    const ear = melodyEar(m, style);
+    const loop = loopOf("chords", m);
     const now = JSON.stringify(m.chords.slice(0, m.bars));
-    const tries = Array.from({length: 300}, () => randomProgression(m, style))
-        .filter(chords => JSON.stringify(chords) !== now)
-        .map(chords => ({chords, fits: fit(chords)}));
+    const found = new Map();
 
-    return tries.length ? pick(tries.sort((a, b) => b.fits - a.fits).slice(0, 6)).chords : randomProgression(m, style);
+    for (let i = 0; i < 100; i++) {
+        const {chords, score} = ledProgression(m, style, ear, loop || m.bars);
+        const whole = repeatedChords(chords, loop, m);
+        const key = JSON.stringify(whole);
+
+        if (key !== now && score > (found.get(key)?.score ?? -Infinity)) {
+            found.set(key, {chords: whole, score});
+        }
+    }
+
+    const best = [...found.values()].sort((a, b) => b.score - a.score).slice(0, 6);
+    return best.length ? pick(best).chords : randomProgression(m, style);
 }
 
 // The chords for a random melody. Those chosen are kept, and a progression
