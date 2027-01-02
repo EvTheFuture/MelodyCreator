@@ -2461,7 +2461,7 @@ input[type="range"] {
                 <div class="rest">
                     <button class="btn" id="melodySound" aria-expanded="false" aria-controls="synth" title="Choose or shape the sound of this track"></button>
                     <select class="field" id="style" data-only aria-label="Melody style" title="The kind of melody that Inspire melody and Inspire me make"></select>
-                    <button class="btn" id="melodyInspire" title="A random melody in this style that follows the chords, or goes on from the notes you have. The same as Inspire me beside Play">Inspire melody</button>
+                    <button class="btn" id="melodyInspire" title="A random melody in this style that follows the chords, or goes on from the notes you have. In a song it is made for the kind of section its name tells, such as Verse or Chorus. The same as Inspire me beside Play">Inspire melody</button>
                     <button class="btn" id="melodyRemove" hidden>Remove</button>
                 </div>
             </div>
@@ -5018,6 +5018,75 @@ function spareSteps(style, m) {
     return !style.five ? [] : m.scale === "major" ? [3, 6] : [1, 5];
 }
 
+// What a random melody is like in each part of a song, on top of its style. In any other
+// section it has the style alone. All but "word" may be left out:
+// word: what the part is called on the button
+// middle: the row it lies around
+// beside: how many rows above the melody of another part it lies instead, if there is one
+// climb: how many rows it has risen from its first bar to its last
+// reach: how large its moves up and down are
+// notes: few or many, and tries: out of how many rhythms the one with fewest or most is taken
+// hook: its first bar comes back at the same height, as what one remembers
+// full: how often it has notes that overlap
+// open: it does not end on the key's own note, so that one waits for what comes next
+// on: it goes on to the end of each phrase, without a long note to breathe
+// space: every fourth bar, the second of each phrase, is left empty
+// fresh: three bars of its own in each phrase instead of two
+const PART_FEELS = {
+    verse: {word: "verse", middle: 5.5, beside: {chorus: -3, drop: -3}, reach: 0.7, notes: "many", tries: 2, full: 0.6, open: true},
+    prechorus: {word: "pre-chorus", middle: 6, beside: {verse: 1, chorus: -2}, climb: 3, reach: 0.7, full: 0.8, open: true, on: true},
+    build: {word: "build-up", middle: 6, beside: {verse: 1, chorus: -2, drop: -2}, climb: 4, reach: 0.6, full: 0.6, open: true, on: true},
+    chorus: {word: "chorus", middle: 9, beside: {verse: 3}, notes: "few", tries: 2, hook: true, full: 1.5},
+    drop: {word: "drop", middle: 9, beside: {verse: 3}, hook: true, full: 1.3},
+    bridge: {word: "bridge", middle: 7.5, beside: {chorus: -1.5}, climb: 2, reach: 1.3, notes: "few", tries: 3, open: true},
+    break: {word: "break", middle: 6.5, reach: 0.8, notes: "few", tries: 4, full: 0.8, open: true, space: true},
+    solo: {word: "solo", middle: 8.5, reach: 1.6, notes: "many", tries: 4, full: 0.5, fresh: true},
+    intro: {word: "intro", middle: 6.5, reach: 0.8, notes: "few", tries: 3, full: 0.6, open: true, space: true},
+    outro: {word: "outro", middle: 6.5, climb: -3, reach: 0.7, notes: "few", tries: 3, full: 0.8, space: true},
+};
+
+// The part of a song that a section is, by its name, as a key of the above. Null for a name that
+// tells nothing
+function partOf(name) {
+    const role = /pre-?\s?chorus/i.test(name) ? "prechorus" : /bridge|development/i.test(name) ? "bridge"
+        : /\bdrop/i.test(name) ? "drop" : roleOf(name);
+    return role === "main" ? "chorus" : role;
+}
+
+// The part that the open section is. The name that every melody begins with says nothing
+// until there are other sections
+function openPart(m = melody) {
+    const name = sectionName(m.section, m);
+    return m.sections.length < 2 && name === "Verse" ? null : partOf(name);
+}
+
+// The row that the melody of a part lies around, in the octave of this section
+function partMiddle(part, views, m) {
+    const track = melodyTrack(m);
+    const heights = views.filter(view => partOf(sectionName(view.section, view)) === part).flatMap(view =>
+        topLine(heardNotes(view, notesOf(track, view))).map(n => ({d: n.d + 7 * (octaveOf(track, view) - octaveOf(track, m)), l: n.l})));
+    const long = heights.reduce((sum, n) => sum + n.l, 0);
+
+    return long ? heights.reduce((sum, n) => sum + n.d * n.l, 0) / long : null;
+}
+
+// Around which row a random melody lies in a part. It goes by the other parts that have a
+// melody, so that a chorus lifts from the verse there is
+function feelMiddle(feel, style, views, m) {
+    const near = Object.entries(feel.beside ?? {}).map(([part, above]) => ({row: partMiddle(part, views, m), above}))
+        .filter(({row}) => row !== null).map(({row, above}) => row + above);
+    const row = near.length ? near.reduce((sum, row) => sum + row, 0) / near.length : feel.middle + style.high + pick([-0.5, 0, 0.5]);
+
+    return Math.max(3, Math.min(11, row));
+}
+
+// A bar of notes without pitches, with as few or as many notes as the part likes
+function partRhythm(feel, m) {
+    const tries = Array.from({length: feel.tries ?? 1}, () => inspiredRhythm(m));
+    const sign = feel.notes === "few" ? 1 : -1;
+    return tries.reduce((best, rhythm) => (rhythm.length - best.length) * sign < 0 ? rhythm : best);
+}
+
 // A bar of notes without pitches: where each starts, and how long it is
 function inspiredRhythm(m) {
     const {bars} = styleOf(m);
@@ -5163,13 +5232,16 @@ function restOfBar(from, m) {
 // Phrases of four bars come back, and so do bars within them, as a melody
 // without repeats is hard to remember. Notes on a beat and long notes are
 // always from the chord they begin in. Others may lie between, and then move on by a
-// single step
-function inspiredNotes(chords, m = melody) {
+// single step. In a part of a song, such as a chorus, it is like such a part. "views" are
+// the sections to go by then
+function inspiredNotes(chords, m = melody, part = openPart(m), views = sectionViews(m).filter(view => view.section !== m.section)) {
     const {bar, beat} = METERS[m.meter];
     const from = goOnFrom(m);
     const form = {8: "AA", 16: "AABA"}[m.bars] ?? "A";
     const style = styleOf(m);
     const {near, far, same, between} = style;
+    const feel = PART_FEELS[part] ?? {};
+    const {climb = 0, reach = 1, full = 1} = feel;
     const themes = {};
     const notes = [];
     const spare = spareSteps(style, m);
@@ -5180,13 +5252,20 @@ function inspiredNotes(chords, m = melody) {
     let before = heardNotes(m).reduce((last, n) => last && last.s > n.s ? last : n, null)?.d ?? null;
     let outside = false;
 
-    for (const [letter, middle] of [["A", pick([6, 7, 8])], ["B", pick([9, 10])]]) {
-        const bars = [0, 1].map(() => {
-            const rhythm = inspiredRhythm(m);
+    const middles = part ? [feelMiddle(feel, style, views, m)] : [pick([6, 7, 8]) + style.high, pick([9, 10]) + style.high];
+
+    // In a hook, the first bar is heard at least twice in each phrase
+    const hooks = style.orders.filter(order => order.filter(j => j === 0).length * 2 >= order.length);
+    const orders = feel.fresh ? [[0, 1, 2, 1], [0, 1, 2, 0]] : feel.hook && hooks.length ? hooks : style.orders;
+
+    for (const [letter, middle] of [["A", middles[0]], ["B", middles[1] ?? Math.min(11, middles[0] + 1.5)]]) {
+        const bars = Array.from({length: feel.fresh ? 3 : 2}, () => {
+            const rhythm = partRhythm(feel, m);
             return {rhythm, shape: inspiredShape(rhythm.length, m)};
         });
-        themes[letter] = {middle: middle + style.high, bars, order: pick(style.orders),
-            rise: pick([[0, 1, 2, 0], [0, 2, 1, -1], [1, 0, 1, -1], [0, -1, 1, 0]])};
+        themes[letter] = {middle, bars, order: pick(orders),
+            rise: pick(feel.hook ? [[0, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0]]
+                : [[0, 1, 2, 0], [0, 2, 1, -1], [1, 0, 1, -1], [0, -1, 1, 0]])};
     }
 
     const started = startedTheme(m);
@@ -5198,11 +5277,16 @@ function inspiredNotes(chords, m = melody) {
 
     for (let i = 0; i < m.bars; i++) {
         const theme = themes[form[Math.floor(i / 4)]];
-        const ending = i % 4 === 3 && style.orders[0].length < 4 ? inspiredEnding(m) : null;
+        const ending = i % 4 === 3 && style.orders[0].length < 4 && !feel.on ? inspiredEnding(m) : null;
         let {rhythm, shape} = ending ? {rhythm: ending, shape: inspiredShape(ending.length, m)}
-            : theme.bars[theme.order[i % 4]];
+            : theme.bars[theme.order[i % 4] ?? 0];
 
         if ((i + 1) * bar <= from) {
+            continue;
+        }
+
+        // Room to breathe, but not in a bar that is begun, or in a section too short for it
+        if (feel.space && m.bars > 3 && i % 4 === 1 && i * bar >= from) {
             continue;
         }
 
@@ -5225,7 +5309,7 @@ function inspiredNotes(chords, m = melody) {
 
             // The chord may change while the note is held
             const later = chordAt(i * bar + s + l - 1);
-            const wish = theme.middle + theme.rise[i % 4] + shape[k];
+            const wish = theme.middle + theme.rise[i % 4] + shape[k] * reach + climb * (i / Math.max(1, m.bars - 1) - 0.5);
             const final = i === m.bars - 1 && k === rhythm.length - 1;
             const strong = s % beat === 0 || l > 2 || final;
             let rows = Array.from({length: ROWS}, (_, row) => row).filter(row => {
@@ -5238,9 +5322,12 @@ function inspiredNotes(chords, m = melody) {
                 return !strong && away === 1 && row > 1 && row < ROWS - 2;
             });
 
-            // The very end comes home to the key's own note where the chord has it
-            if (final && rows.some(row => row % 7 === 0)) {
-                rows = rows.filter(row => row % 7 === 0);
+            // The very end comes home to the key's own note where the chord has it. Before another
+            // part it ends on any other note instead
+            const isEnd = row => (row % 7 === 0) !== Boolean(feel.open);
+
+            if (final && rows.some(isEnd)) {
+                rows = rows.filter(isEnd);
             }
 
             const row = pickWeighted(rows, row => Math.exp(-0.9 * Math.abs(row - wish)
@@ -5257,12 +5344,13 @@ function inspiredNotes(chords, m = melody) {
 
     // By chance a melody with few rhythms can have nearly nothing that overlaps. Then try again,
     // but not in a style that is mostly without
-    const wanted = style.pair < 0.2 ? 0 : notes.length * (style.pair + style.ring) / 4;
+    const wanted = style.pair < 0.2 ? 0 : notes.length * (style.pair + style.ring) / 4 * Math.min(1, full);
     const long = list => list.reduce((sum, n) => sum + n.l, 0);
-    let voiced = withVoices(notes, chordAt, m);
+    const voices = () => withVoices(notes, chordAt, m, () => true, full);
+    let voiced = voices();
 
     for (let tries = 0; tries < 10 && voiced.length - notes.length < wanted / 2 && long(voiced) < long(notes) * 1.25; tries++) {
-        voiced = withVoices(notes, chordAt, m);
+        voiced = voices();
     }
 
     return [...notesOf(melodyTrack(m), m), ...voiced].sort(byPlace);
@@ -5274,8 +5362,8 @@ const MOST_VOICES = 3;
 // A melody with notes that overlap, as often as its style has them. Some that stand out get another
 // note of the chord below, and some are held while the melody goes on above them. The melody
 // is still the highest. Bars with the same rhythm get it in the same places. Notes that "may"
-// is not true for are left alone
-function withVoices(notes, chordAt, m, may = () => true) {
+// is not true for are left alone. With more or less than 1 in "full", it is done more or less often
+function withVoices(notes, chordAt, m, may = () => true, full = 1) {
     const {bar} = METERS[m.meter];
     const {pair, ring, ...style} = styleOf(m);
     const spare = spareSteps(style, m);
@@ -5297,7 +5385,7 @@ function withVoices(notes, chordAt, m, may = () => true) {
 
     const line = notes.map((n, i) => {
 
-        if (!may(n) || chance("ring", n) >= ring || !fits(n.d, n)) {
+        if (!may(n) || chance("ring", n) >= ring * full || !fits(n.d, n)) {
             return n;
         }
 
@@ -5323,7 +5411,7 @@ function withVoices(notes, chordAt, m, may = () => true) {
         const strong = isOnBeat(n.s, m) || notes[i].l > 2;
         const sounding = [...line.slice(0, i), ...under].filter(o => o.s < n.s + notes[i].l && o.s + o.l > n.s);
 
-        if (!may(n) || !strong || chance("pair", n) >= pair || sounding.length > MOST_VOICES - 2) {
+        if (!may(n) || !strong || chance("pair", n) >= pair * full || sounding.length > MOST_VOICES - 2) {
             return;
         }
 
@@ -5644,7 +5732,7 @@ function withFewerClashes(notes, chords, may, spare, m) {
 }
 
 // The last note comes home to the key's own note when that is near and in the chord, and is
-// not cut short
+// not cut short. In a part that leads on to another, such as a verse, it stays where it is
 function withHomeEnding(notes, chords, given, may, m) {
     const last = notes.at(-1);
 
@@ -5654,7 +5742,7 @@ function withHomeEnding(notes, chords, given, may, m) {
 
     const chord = chordFinder(chords, m)(last.s);
     const home = Math.min(ROWS - 1, Math.round(last.d / 7) * 7);
-    const near = Math.abs(home - last.d) <= 2 && (!given || inChord(home, chord, m));
+    const near = !PART_FEELS[openPart(m)]?.open && Math.abs(home - last.d) <= 2 && (!given || inChord(home, chord, m));
     const l = Math.max(last.l, Math.min(METERS[m.meter].beat, totalTicks(m) - last.s));
 
     return [...notes.slice(0, -1), {...last, d: near ? home : last.d, l}];
@@ -6698,6 +6786,8 @@ function drawTrack(name) {
     part("Remove").setAttribute("aria-label", "Remove " + shown);
 
     if (kind === "melody") {
+        const {word} = PART_FEELS[openPart()] ?? {};
+        part("Inspire").textContent = word ? `Inspire ${word} melody` : "Inspire melody";
         return;
     }
 
@@ -13395,7 +13485,7 @@ function inspiredContent(kind, m = melody) {
     }
 
     const {bars, hits} = chorus && !hasDrums(m) ? inspiredDrums(base) : drums;
-    return {...content, step: base.step, chords, notes: inspiredNotes(chords, base),
+    return {...content, step: base.step, chords, notes: inspiredNotes(chords, base, partOf(kind), sectionViews(m)),
         drums: {on: chorus || drums.on && !/bridge/i.test(kind), bars, hits}};
 }
 
@@ -13403,8 +13493,8 @@ function hasChords(chords, m = melody) {
     return chords.slice(0, m.bars).some(entry => chordsInBar(entry, m).some(({chord}) => chord !== null));
 }
 
-// A section with the chords and the melody it lacks
-function filled(m) {
+// A section with the chords and the melody it lacks, as the part of the song it is to be
+function filled(m, part = openPart(m)) {
 
     if (!hasChords(m.chords, m)) {
         m = {...m, chords: inspiredChords(m)};
@@ -13412,7 +13502,7 @@ function filled(m) {
 
     if (!allNotes(m).length) {
         m = {...m, step: styleStep(m)};
-        m = {...m, notes: inspiredNotes(m.chords, m), tracks: {...m.tracks, melody: {...m.tracks.melody, on: true}}};
+        m = {...m, notes: inspiredNotes(m.chords, m, part), tracks: {...m.tracks, melody: {...m.tracks.melody, on: true}}};
     }
 
     return m;
@@ -13424,7 +13514,7 @@ function inspiredSong() {
     const verse = melody.sections.find(s => /^verse/i.test(s.name))?.id ?? melody.section;
     let m = inSection(melody, verse);
     const kept = m.sections.filter(s => s.id === verse);
-    m = filled({...m, settings: {...m.settings, grid: "melody"}, sections: kept, song: []});
+    m = filled({...m, settings: {...m.settings, grid: "melody"}, sections: kept, song: []}, "verse");
 
     let all = m;
     const ids = {verse};
@@ -13906,7 +13996,8 @@ function partContent(part, m) {
 
     if (part.melody === "new" && content.tracks.melody.on) {
         content.step = styleStep(m);
-        content.notes = inspiredNotes(content.chords, withContent(base, {...content, notes: []}));
+        content.notes = inspiredNotes(content.chords, withContent(base, {...content, notes: []}),
+            partOf(part.name), sectionViews(m));
     }
 
     // Never a section without any sound
@@ -13929,7 +14020,11 @@ function arranged() {
 
     // With nothing in it there is nothing to build from
     if (!hasChords(main.chords, main) && !allNotes(main).length) {
-        main = filled({...main, settings: {...main.settings, grid: "melody"}});
+        const name = sectionName(main.section);
+
+        // The name that every melody begins with is only kept in a song with verses
+        main = filled({...main, settings: {...main.settings, grid: "melody"}},
+            partOf(own.length === 1 && name === "Verse" && !form.sung ? form.main : name));
         own = own.map(view => view.section === main.section ? main : view);
     }
 
@@ -13950,7 +14045,9 @@ function arranged() {
             // Without room for more sections, the verse is the fullest there is
             if (all.sections.length < MOST_SECTIONS) {
                 const id = add(form.main, made);
-                main = {...withContent(main, made), section: id};
+
+                // The parts made from it go by the melody of the verse too
+                main = {...withContent(main, made), section: id, sections: all.sections.map(s => s.id === id ? {...s, content: null} : s)};
                 own.push(main);
                 roles.set(id, "main");
             }
@@ -13960,6 +14057,7 @@ function arranged() {
             // The name that every melody begins with says nothing of its own
             if (own.length === 1 && sectionName(main.section) === "Verse") {
                 all.sections = all.sections.map(s => ({...s, name: form.main}));
+                main = {...main, sections: main.sections.map(s => s.id === main.section ? {...s, name: form.main} : s)};
             }
         }
     }

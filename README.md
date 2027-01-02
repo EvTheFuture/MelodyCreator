@@ -221,6 +221,16 @@ tracks, sounds and name. A line at the bottom says what was undone, and holding 
 - It keeps the notes that are there and goes on after them, with their rhythm and shape. Press again for
   another way to go on, or choose **All new instead** in the message.
 - When the melody already goes on to the end, it asks whether to make it longer or replace it.
+- In a song, the melody suits the kind of section it is made for, as told by the name of the section. The button then says so, such as
+  **Inspire chorus melody**. This goes for **Inspire song**, **Inspire it** and **Auto arrange** too:
+    - A **verse** lies lower, with more and smaller steps, and does not come to rest at the end.
+    - A **chorus** or **drop** lifts above the verse you have, with a hook that comes back, fuller notes and an end that comes home. In a
+      chorus the notes are longer too.
+    - A **pre-chorus** or **build-up** climbs from bar to bar and leads on without a pause.
+    - A **bridge** has larger moves and fewer notes, and rises towards what comes next.
+    - A **break**, **intro** or **outro** has few notes and leaves room between them. The outro sinks at the end.
+    - A **solo** has many notes and wide moves.
+- A section with another name, such as Part A, has the melody style alone. So has a new melody with nothing but its first section.
 - Notes may overlap: some have another note of the chord below them, and some are held while the melody goes on above. It
   depends on the style. Ambient, New age and Dreamy let many notes ring, and Minimal techno has mostly one at a time.
 - The list beside **Inspire melody** is the **melody style**, the kind of melody it makes, such as Pop, Blues, Jazz, Trap or Ambient. Each has its own
